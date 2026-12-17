@@ -1,5 +1,12 @@
 # Handoff — GMAT Platform
 
+## 2026-12-17: practice recovery and controls
+
+- Shared 300-question bound for active snapshots and completed session totals/attempts. No deck slicing, schema change, backfill, storage-key or version change. Existing v1 owner, deck, order, 7-day TTL and historical-test checks remain. The existing model is one active checkpoint per student, not parallel saved drafts.
+- Preserve the checkpoint until a successful session receipt. Incomplete or inconclusive duplicate checks return a retryable error. Serialize routine mirror writes, guard cleanup against a changed browser snapshot, and warn on failed sync. Results count submitted answers and show skips separately. App errors use the Next 16.3 retry callback to fetch new data. Moved student feedback to the header and public feedback to the footer.
+- Local verification: 993 tests / 121 files, type check, content validation, notices and webpack production build passed. Lint has one existing warning in scripts/send-consult-batch.ts. Scratch Chrome run with local synthetic auth and database: all five large banks resumed, 101 Algebra and 254 Critical Reasoning answers persisted and reopened, simulated sync/save/read failures recovered, and Feedback controls checked at 320/375/768/1440px. Logged-out live checks 20/20 and public sitemap 57/57 apply to the existing deployment only. No live Supabase schema credentials, real student writes, or authenticated production testing.
+- Branch `fix/practice-progress-recovery-20261217` includes the practice runner guard and history read-error handling. The local verification above included separate signup changes that are not part of this PR. No production migration or backfill is required.
+
 ## 2026-11-03: approved public-design publication
 
 Adam approved the rendered black-and-gold public design and explicitly requested commit/push, keeping student prep untouched. Publish on `design/product-led-homepage-20261009`; this authorizes branch publication only, not merge or production deployment. This supersedes the earlier local-only restrictions for the public design below.

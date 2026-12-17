@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest"
+import { getAllQuestions, getQuestionsBySetSlug } from "@/lib/content"
+import { MAX_PRACTICE_QUESTIONS } from "@/lib/practice-save"
 import {
   PRACTICE_RESUME_TTL_MS,
   parsePracticeResumeSnapshot,
@@ -51,6 +53,35 @@ function snapshot(overrides: Partial<PracticeResumeSnapshot> = {}): PracticeResu
 }
 
 describe("practice resume snapshots", () => {
+  it("restores every full topic drill from the v1 browser or server snapshot after reshuffling", () => {
+    for (const slug of new Set(getAllQuestions().map(q => q.setSlug))) {
+      const deck = getQuestionsBySetSlug(slug).filter(q => q.options.length > 0)
+      const saved = snapshot({
+        slug,
+        questionIds: deck.map(q => q.id),
+        states: deck.map((q, index) => ({
+          selected: q.twoPartColumns ? null : 0,
+          twoPartSelections: q.twoPartColumns?.map(() => 0),
+          submitted: index === 0,
+          elapsedMs: index === 0 ? 15_000 : 0,
+          hintsRevealed: 0,
+          confidence: "medium",
+          firstInteractionMs: 3000,
+        })),
+      })
+      expect(deck.length, slug).toBeLessThanOrEqual(MAX_PRACTICE_QUESTIONS)
+      const json = JSON.stringify(saved)
+      expect(Buffer.byteLength(json), slug).toBeLessThan(150_000)
+      for (const raw of [saved, json]) {
+        const restored = restorePracticeResume(raw, [...deck].reverse(), {
+          userId: saved.userId, slug, now: NOW + 1000,
+        })
+        expect(restored?.questions.map(q => q.id), slug).toEqual(saved.questionIds)
+        expect(restored?.snapshot.states, slug).toEqual(saved.states)
+      }
+    }
+  })
+
   it("restores order, position, answers, TPA selections, timer, and mode", () => {
     const restored = restorePracticeResume(JSON.stringify(snapshot()), questions, {
       userId: "user-1",
@@ -127,11 +158,11 @@ describe("practice resume snapshots", () => {
   it("bounds payload shape before it can enter user_state", () => {
     expect(parsePracticeResumeSnapshot(snapshot())).not.toBeNull()
     expect(parsePracticeResumeSnapshot({ ...snapshot(), states: [] })).toBeNull()
-    expect(
-      parsePracticeResumeSnapshot({
-        ...snapshot(),
-        questionIds: Array.from({ length: 101 }, (_, i) => `q${i}`),
-      })
-    ).toBeNull()
+    const longSet = (length: number) => snapshot({
+      questionIds: Array.from({ length }, (_, i) => `q${i}`),
+      states: Array(length).fill(snapshot().states[1]),
+    })
+    expect(parsePracticeResumeSnapshot(longSet(MAX_PRACTICE_QUESTIONS))).not.toBeNull()
+    expect(parsePracticeResumeSnapshot(longSet(MAX_PRACTICE_QUESTIONS + 1))).toBeNull()
   })
 })

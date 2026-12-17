@@ -1,6 +1,5 @@
 import Navbar from "@/components/shared/Navbar"
 import Footer from "@/components/shared/Footer"
-import MarketingFeedbackButton from "@/components/shared/MarketingFeedbackButton"
 import publicTheme from "@/components/marketing/PublicTheme.module.css"
 import PublicMotion from "@/components/marketing/PublicMotion"
 
@@ -17,7 +16,6 @@ export default function MarketingLayout({
       <Navbar />
       <main id="main-content" className="marketing-editorial"><PublicMotion>{children}</PublicMotion></main>
       <Footer />
-      <MarketingFeedbackButton />
     </div>
   )
 }

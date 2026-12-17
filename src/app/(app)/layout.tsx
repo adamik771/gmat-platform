@@ -413,7 +413,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           className="flex items-center justify-between px-4 sm:px-6 h-14 border-b border-white/[0.07] flex-shrink-0"
           style={{ backgroundColor: "#0B0B0A" }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-1.5 rounded-[4px] text-[#888888] hover:text-[#C0C0C0]"
@@ -435,13 +435,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <PanelLeftClose className="h-[18px] w-[18px]" aria-hidden="true" />
               )}
             </button>
-            <p className="text-[13px] font-semibold text-[#F0F0F0]">
+            <p className="truncate text-[13px] font-semibold text-[#F0F0F0]">
               {currentLabel}
             </p>
           </div>
 
-          {/* Right cluster: study timer + user menu */}
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+            <FeedbackWidget />
             <StudyTimer />
 
           {/* User menu */}
@@ -462,7 +462,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </AvatarFallback>
               </Avatar>
               {userName && (
-                <span className="hidden sm:block text-sm text-[#888888]">{userName}</span>
+                <span className="hidden max-w-32 truncate sm:block text-sm text-[#888888]">{userName}</span>
               )}
               <ChevronDown className="w-3.5 h-3.5 text-[#888888]" />
             </DropdownMenuTrigger>
@@ -516,10 +516,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Floating beta-feedback launcher — globally available across
-          every authenticated page. The widget is fixed-position so it
-          doesn't disrupt the layout. */}
-      <FeedbackWidget />
       {/* The purchase_completed conversion now fires on /purchase-success
           itself, AFTER server-side session verification (PurchaseTracker) —
           never off editable query params, so ?purchase=success spoofing and

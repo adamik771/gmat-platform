@@ -16,6 +16,10 @@
  * Extracted pure (no React/DOM) so the semantics are unit-testable.
  */
 
+// Topic drills use the entire bank (currently up to 254). Bound both the
+// checkpoint and the completed session without splitting or trimming a deck.
+export const MAX_PRACTICE_QUESTIONS = 300
+
 export interface AnsweredSummary<A> {
   attempts: A[]
   totalQuestions: number
