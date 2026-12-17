@@ -1382,6 +1382,7 @@ export default function SessionClient({
     "idle" | "saving" | "saved" | "error" | "unauthorized"
   >("idle")
   const [savedSessionId, setSavedSessionId] = useState<string | null>(null)
+  const saveInFlight = useRef(false)
   /** True while running a redo-missed replay — the save marks the slug. */
   const [isReplay, setIsReplay] = useState(false)
   /** Single polite live region for the runner: question transitions and
@@ -1423,21 +1424,53 @@ export default function SessionClient({
   }, [currentIdx, isReplay, mode, questionStart, questions, slug, states, userId])
 
   const resumeSnapshotRef = useRef<PracticeResumeSnapshot | null>(null)
+  const lastCheckpoint = useRef<string | null>(null)
+  const pendingMirror = useRef<Promise<void>>(Promise.resolve())
+  const [resumeWarning, setResumeWarning] = useState("")
   resumeSnapshotRef.current =
     resumeHydrated && hasStarted && !finished ? makeResumeSnapshot() : null
 
+  // Serialize writes from this runner. A slow checkpoint must not arrive
+  // after the final delete and bring a completed drill back on refresh.
+  const mirrorCheckpoint = useCallback((body: string | null, storedLocally = false) => {
+    pendingMirror.current = pendingMirror.current.then(async () => {
+      if (body !== null && body !== lastCheckpoint.current) return
+      let ok = false
+      try {
+        const response = await fetch("/api/practice-resume", {
+          ...(body === null
+            ? { method: "DELETE", keepalive: true }
+            : { method: "POST", headers: { "Content-Type": "application/json" }, body }),
+          signal: AbortSignal.timeout(15_000),
+        })
+        ok = response.ok && !response.redirected
+      } catch {
+        // Keep the local copy and let subsequent checkpoints retry.
+      }
+      if (body && body === lastCheckpoint.current) {
+        setResumeWarning(ok ? "" : storedLocally
+          ? "Progress saved on this device only."
+          : "Progress could not be saved. Keep this tab open.")
+      }
+    })
+  }, [])
+
   const clearActiveResume = useCallback(() => {
     resumeSnapshotRef.current = null
+    const previous = lastCheckpoint.current
+    lastCheckpoint.current = null
+    setResumeWarning("")
+    if (!previous) return
     try {
+      // A different drill may have started in another tab during the save.
+      const stored = window.localStorage.getItem(resumeStorageKey)
+      if (stored && stored !== previous) return
       window.localStorage.removeItem(resumeStorageKey)
     } catch {
       // Storage unavailable — server cleanup still proceeds.
     }
-    void fetch("/api/practice-resume", {
-      method: "DELETE",
-      keepalive: true,
-    }).catch(() => undefined)
-  }, [resumeStorageKey])
+    mirrorCheckpoint(null)
+  }, [mirrorCheckpoint, resumeStorageKey])
 
   // Local write-through is immediate. The server mirror is debounced so an
   // option click + confidence click + submit burst becomes one request.
@@ -1445,24 +1478,22 @@ export default function SessionClient({
     if (!resumeHydrated || !hasStarted || finished) return
     const snapshot = makeResumeSnapshot()
     resumeSnapshotRef.current = snapshot
+    const body = JSON.stringify(snapshot)
+    lastCheckpoint.current = body
+    let storedLocally = false
     try {
-      window.localStorage.setItem(resumeStorageKey, JSON.stringify(snapshot))
+      window.localStorage.setItem(resumeStorageKey, body)
+      storedLocally = true
     } catch {
       // Private browsing / quota — server sync remains available.
     }
-    const timer = window.setTimeout(() => {
-      void fetch("/api/practice-resume", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(snapshot),
-        keepalive: true,
-      }).catch(() => undefined)
-    }, 700)
+    const timer = window.setTimeout(() => mirrorCheckpoint(body, storedLocally), 700)
     return () => window.clearTimeout(timer)
   }, [
     finished,
     hasStarted,
     makeResumeSnapshot,
+    mirrorCheckpoint,
     resumeHydrated,
     resumeStorageKey,
   ])
@@ -1473,16 +1504,19 @@ export default function SessionClient({
     function onPageHide() {
       const snapshot = resumeSnapshotRef.current
       if (!snapshot) return
-      const fresh = { ...snapshot, updatedAt: Date.now() }
+      const body = JSON.stringify({ ...snapshot, updatedAt: Date.now() })
       try {
-        window.localStorage.setItem(resumeStorageKey, JSON.stringify(fresh))
+        const stored = window.localStorage.getItem(resumeStorageKey)
+        if (stored && stored !== lastCheckpoint.current) return
+        window.localStorage.setItem(resumeStorageKey, body)
       } catch {
         // Storage unavailable.
       }
+      lastCheckpoint.current = body
       void fetch("/api/practice-resume", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fresh),
+        body,
         keepalive: true,
       }).catch(() => undefined)
     }
@@ -1503,7 +1537,7 @@ export default function SessionClient({
     // In-flight guard: a double-click on "Retry save" fired two identical
     // POSTs (duplicate sessions). The server's recent-duplicate check is
     // the backstop; this kills the common path.
-    if (saveStatus === "saving") return
+    if (saveInFlight.current || saveStatus === "saved") return
     // Persist SUBMITTED questions only — see summarizeAnsweredAttempts for the
     // why (blanks used to be recorded as wrong answers and the stored totals
     // were inconsistent).
@@ -1531,6 +1565,7 @@ export default function SessionClient({
     )
     // Nothing answered — there is no session worth recording.
     if (!summary) return
+    saveInFlight.current = true
     setSaveStatus("saving")
     try {
       const res = await fetch("/api/practice-sessions", {
@@ -1550,19 +1585,16 @@ export default function SessionClient({
         }),
       })
       if (res.ok) {
-        setSaveStatus("saved")
-        clearActiveResume()
-        let sessionId: string | null = null
-        try {
-          const json = (await res.json()) as { sessionId?: string }
-          if (json.sessionId) {
-            sessionId = json.sessionId
-            setSavedSessionId(json.sessionId)
-          }
-        } catch {
-          // Body parse failed — save still succeeded; the session-id-
-          // dependent CTA will simply not render.
+        // A dropped response or a redirect to a login page is not a receipt.
+        // Keep the recoverable attempt until the API confirms a session ID.
+        const { sessionId } = (await res.json()) as { sessionId?: unknown }
+        if (typeof sessionId !== "string" || !sessionId.trim()) {
+          setSaveStatus("error")
+          return
         }
+        setSaveStatus("saved")
+        setSavedSessionId(sessionId)
+        clearActiveResume()
         // Activation signal: fires once per successful persist (the effect
         // below only calls saveSession while saveStatus is "idle", so a
         // rerender or a results-screen refresh cannot re-fire it). This is
@@ -1571,12 +1603,14 @@ export default function SessionClient({
           section,
           topic,
           questions: summary.totalQuestions,
-          ...(sessionId ? { session_id: sessionId } : {}),
+          session_id: sessionId,
         })
       } else if (res.status === 401) setSaveStatus("unauthorized")
       else setSaveStatus("error")
     } catch {
       setSaveStatus("error")
+    } finally {
+      saveInFlight.current = false
     }
   }
 
@@ -1609,7 +1643,8 @@ export default function SessionClient({
    * it finishes.
    */
   function restartSession(qs: SessionQuestion[], opts: { replay?: boolean } = {}) {
-    if (qs.length === 0) return
+    // The previous save must settle before its response can touch a new run.
+    if (qs.length === 0 || saveInFlight.current) return
     // The finished attempt is normally already saved — but when the save
     // failed, this reset would silently destroy the only copy of it while
     // the error banner is still promising the answers are recoverable.
@@ -1660,7 +1695,11 @@ export default function SessionClient({
    *  engagement with the item," not "time to submit." */
   function markFirstInteraction(curr: QuestionState): QuestionState {
     if (curr.firstInteractionMs !== null) return curr
-    return { ...curr, firstInteractionMs: Date.now() - questionStart }
+    // A sleeping tab must not invalidate the entire checkpoint on wake.
+    return {
+      ...curr,
+      firstInteractionMs: Math.min(Math.max(Date.now() - questionStart, 0), MAX_QUESTION_MS),
+    }
   }
 
   function handleSelect(index: number) {
@@ -1897,7 +1936,7 @@ export default function SessionClient({
         : null
 
     // One-sentence performance read — specific when the data supports it
-    let headline = "Session complete"
+    let headline = "No answers submitted"
     if (answeredCount > 0) {
       if (accuracy >= 85) {
         headline = correctCount === total ? "Clean sweep." : "Strong session."
@@ -1990,15 +2029,20 @@ export default function SessionClient({
             <div>
               <p className="text-[10px] uppercase tracking-widest text-[#888888]">Accuracy</p>
               <p className="text-3xl font-bold mt-2" style={{ color: "#C9A84C" }}>
-                {accuracy}%
+                {answeredCount ? `${accuracy}%` : "Not scored"}
               </p>
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-widest text-[#888888]">Correct</p>
               <p className="text-3xl font-bold mt-2 text-[#F0F0F0]">
                 {correctCount}
-                <span className="text-base font-normal text-[#888888]"> / {total}</span>
+                {answeredCount > 0 && (
+                  <span className="text-base font-normal text-[#888888]"> / {answeredCount}</span>
+                )}
               </p>
+              {answeredCount < total && (
+                <p className="mt-1 text-xs text-[#A6A299]">{total - answeredCount} skipped</p>
+              )}
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-widest text-[#888888]">Total time</p>
@@ -2688,7 +2732,7 @@ export default function SessionClient({
                         key={key}
                         type="button"
                         onClick={action.onClick}
-                        disabled={action.disabled}
+                        disabled={action.disabled || saveStatus === "saving"}
                         className={className + " disabled:opacity-60"}
                         style={style}
                       >
@@ -2885,9 +2929,9 @@ export default function SessionClient({
                 ? "Exam mode: explanations come at the end — answers lock as you go."
                 : "Study mode: explanation after every question — immediate feedback is how corrections stick. Use exam mode to rehearse timed conditions."}
             </p>
-            <p className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: "#3ECF8E" }}>
-              <Check className="w-3 h-3" aria-hidden />
-              Progress saves automatically
+            <p role="status" className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: resumeWarning ? "#E8C97A" : "#3ECF8E" }}>
+              {resumeWarning ? <AlertTriangle className="w-3 h-3" aria-hidden /> : <Check className="w-3 h-3" aria-hidden />}
+              {resumeWarning || "Progress saves automatically"}
             </p>
           </div>
         )}
@@ -3183,7 +3227,7 @@ export default function SessionClient({
                     !window.confirm(
                       `End the session now? ${total - answeredCount} unanswered question${
                         total - answeredCount === 1 ? "" : "s"
-                      } will be recorded as skipped.`
+                      } will not count toward your score.`
                     )
                   ) {
                     return

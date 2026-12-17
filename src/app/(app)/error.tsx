@@ -8,10 +8,10 @@
  * instead of rendering empty-but-valid-looking data.
  */
 export default function AppError({
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string }
-  reset: () => void
+  retry: () => void
 }) {
   return (
     <div className="max-w-2xl mx-auto mt-16 p-8 rounded-2xl border border-white/[0.06] bg-[#0F0F0F] text-center">
@@ -30,7 +30,7 @@ export default function AppError({
       </p>
       <button
         type="button"
-        onClick={reset}
+        onClick={retry}
         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:opacity-90"
         style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
       >

@@ -1,6 +1,6 @@
 import { createSupabaseServer } from "@/lib/supabase/server"
 import { blockIfNoAccess } from "@/lib/entitlements"
-import { dropBlankAttempts } from "@/lib/practice-save"
+import { dropBlankAttempts, MAX_PRACTICE_QUESTIONS } from "@/lib/practice-save"
 import { getUserStateForWrite, patchUserState } from "@/lib/user-state"
 import { reportDataFailure } from "@/lib/server-data-observability"
 import {
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     !isStr(body?.slug, 120) ||
     !isStr(body?.topic) ||
     !isStr(body?.section, 40) ||
-    !intIn(body.totalQuestions, 0, 100) ||
+    !intIn(body.totalQuestions, 0, MAX_PRACTICE_QUESTIONS) ||
     !intIn(body.correctCount, 0, body.totalQuestions) ||
     typeof body.accuracy !== "number" ||
     body.accuracy < 0 ||
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
     typeof body.totalTimeMs !== "number" ||
     !Number.isFinite(body.totalTimeMs) ||
     !Array.isArray(body.attempts) ||
-    body.attempts.length > 100
+    body.attempts.length > MAX_PRACTICE_QUESTIONS
   ) {
     return Response.json({ error: "Invalid session payload" }, { status: 400 })
   }
@@ -169,17 +169,20 @@ export async function POST(request: Request) {
       .from("practice_attempts")
       .select("id", { count: "exact", head: true })
       .eq("session_id", recentDupe.id)
-    // Fail SAFE on an errored count: treat the row as a real duplicate
-    // rather than deleting a session that may well have attempts.
-    if (dupeCountError) {
-      reportDataFailure(dupeCountError, {
+    // Only an explicit zero proves an orphan. An inconclusive read must
+    // neither delete the row nor tell the client to discard its checkpoint.
+    if (dupeCountError || dupeAttempts == null || !Number.isInteger(dupeAttempts) || dupeAttempts < 0) {
+      reportDataFailure(dupeCountError ?? new Error("missing attempt count"), {
         surface: "practice-session",
         operation: "check-duplicate-attempts",
         table: "practice_attempts",
       })
-      return Response.json({ sessionId: recentDupe.id })
+      return Response.json({ error: "could not verify the session save; retry" }, { status: 503 })
     }
-    if ((dupeAttempts ?? 0) > 0) {
+    if (dupeAttempts > 0) {
+      if (dupeAttempts !== body.attempts.length) {
+        return Response.json({ error: "incomplete session save; retry" }, { status: 503 })
+      }
       return Response.json({ sessionId: recentDupe.id })
     }
     // Attemptless orphan — remove it so this payload can land cleanly.

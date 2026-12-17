@@ -7,10 +7,11 @@
  * Finished sessions are never restored.
  */
 
+import { MAX_PRACTICE_QUESTIONS } from "./practice-save"
+
 export const PRACTICE_RESUME_VERSION = 1 as const
 export const PRACTICE_RESUME_TTL_MS = 7 * 24 * 60 * 60_000
 const MAX_QUESTION_MS = 30 * 60_000
-const MAX_QUESTIONS = 100
 
 export type ResumeConfidence = "low" | "medium" | "high"
 
@@ -79,7 +80,7 @@ export function parsePracticeResumeSnapshot(
     v.slug.length > 160 ||
     !Array.isArray(v.questionIds) ||
     v.questionIds.length < 1 ||
-    v.questionIds.length > MAX_QUESTIONS ||
+    v.questionIds.length > MAX_PRACTICE_QUESTIONS ||
     !v.questionIds.every(
       (id) => typeof id === "string" && id.length > 0 && id.length <= 160
     ) ||

@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowRight, Mail } from "lucide-react"
 import ConsentSettingsButton from "@/components/analytics/ConsentSettingsButton"
+import MarketingFeedbackButton from "@/components/shared/MarketingFeedbackButton"
 import { SITE_CONTACT_EMAIL } from "@/lib/site"
 
 const platformLinks = [
@@ -70,6 +71,7 @@ export default function Footer({ homeHref = "/", resourcesHref = "/resources" }:
               >
                 <Mail className="w-4 h-4 text-[color:var(--public-muted,#888888)] hover:text-[color:var(--public-accent,#C9A84C)] transition-colors" />
               </a>
+              <MarketingFeedbackButton />
             </div>
           </div>
 

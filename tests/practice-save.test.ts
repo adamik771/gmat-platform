@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest"
+import { readFileSync } from "node:fs"
 import {
   dropBlankAttempts,
   summarizeAnsweredAttempts,
@@ -6,6 +7,40 @@ import {
 
 // Minimal attempt stub — the helper is generic over the attempt shape.
 const att = (id: number) => ({ id })
+
+describe("practice save and restart ordering", () => {
+  const source = readFileSync("src/app/(app)/practice/session/[slug]/SessionClient.tsx", "utf8")
+
+  it("locks a save synchronously and releases it on every outcome", () => {
+    const save = source.slice(source.indexOf("const saveSession = async"), source.indexOf("// Persist the session results"))
+    expect(save).toContain('if (saveInFlight.current || saveStatus === "saved") return')
+    expect(save.indexOf("saveInFlight.current = true")).toBeLessThan(save.indexOf('fetch("/api/practice-sessions"'))
+    expect(save).toMatch(/finally\s*\{\s*saveInFlight.current = false/)
+  })
+
+  it("cannot reset answers or checkpoints until the previous save settles", () => {
+    const restart = source.slice(source.indexOf("function restartSession("), source.indexOf("const current = questions[currentIdx]"))
+    const guard = restart.indexOf("if (qs.length === 0 || saveInFlight.current) return")
+    expect(guard).toBeGreaterThan(-1)
+    expect(guard).toBeLessThan(restart.indexOf("clearActiveResume()"))
+    expect(guard).toBeLessThan(restart.indexOf("setStates(freshStates(qs))"))
+    expect(source).toContain('disabled={action.disabled || saveStatus === "saving"}')
+  })
+
+  it("keeps the checkpoint until a session ID is confirmed", () => {
+    const save = source.slice(source.indexOf("const saveSession = async"), source.indexOf("// Persist the session results"))
+    const confirm = save.indexOf('typeof sessionId !== "string"')
+    expect(confirm).toBeGreaterThan(save.indexOf("if (res.ok)"))
+    expect(save.indexOf("clearActiveResume()")).toBeGreaterThan(confirm)
+    expect(save.slice(confirm, save.indexOf('setSaveStatus("saved")'))).toMatch(/setSaveStatus\("error"\)\s+return/)
+  })
+
+  it("shows the attempted denominator and reports skipped questions separately", () => {
+    expect(source).toContain(" / {answeredCount}</span>")
+    expect(source).toContain("{total - answeredCount} skipped")
+    expect(source).not.toContain(" / {total}</span>")
+  })
+})
 
 const item = (submitted: boolean, correct: boolean, id: number) => ({
   submitted,

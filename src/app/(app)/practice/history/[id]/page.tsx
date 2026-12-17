@@ -42,7 +42,7 @@ export default async function SessionHistoryPage({
   } = await supabase.auth.getUser()
   if (!user) notFound()
 
-  const [{ data: session }, { data: attempts }, state] = await Promise.all([
+  const [{ data: session, error: sessionError }, { data: attempts, error: attemptsError }, state] = await Promise.all([
     supabase
       .from("practice_sessions")
       .select(
@@ -60,6 +60,10 @@ export default async function SessionHistoryPage({
       .order("created_at", { ascending: true }),
     getUserState(supabase, user),
   ])
+  // A database failure is retryable, not evidence that a saved session vanished.
+  if (sessionError || attemptsError) {
+    throw new Error("practice history: session detail read failed")
+  }
   if (!session) notFound()
 
   const savedForReview = readSavedForReview(state)
