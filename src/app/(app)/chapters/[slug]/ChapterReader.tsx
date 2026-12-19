@@ -38,6 +38,7 @@ import ReaderThemeToggle, { useReadingTheme } from "@/components/shared/ReaderTh
 import ChapterSidebarNav from "./ChapterSidebarNav"
 import ChapterRightPanel from "./ChapterRightPanel"
 import ChapterMobileTOC from "./ChapterMobileTOC"
+import styles from "./ChapterReader.module.css"
 import type { Difficulty, Section } from "@/types"
 
 /**
@@ -1235,7 +1236,7 @@ export default function ChapterReader({
             className={
               focusMode
                 ? "max-w-4xl mx-auto"
-                : "lg:grid lg:grid-cols-[210px_minmax(0,1fr)_290px] lg:gap-x-8 lg:items-start"
+                : styles.columns
             }
           >
             {!focusMode && (
@@ -1887,7 +1888,7 @@ function SectionCard({
   return (
     <article
       id={s.id}
-      className="rounded-2xl border transition-colors scroll-mt-6"
+      className={cn(styles.part, "rounded-2xl border transition-colors scroll-mt-6")}
       style={{
         backgroundColor: "var(--read-bg-elevated)",
         borderColor: read ? "var(--read-border)" : "var(--read-border-strong)",
@@ -1935,7 +1936,7 @@ function SectionCard({
       <div className="px-6 sm:px-8 py-7 space-y-6">
         {s.intro && (
           <div
-            className="p-5 rounded-xl border text-[14px] leading-[1.75]"
+            className={cn(styles.intro, "p-5 rounded-xl border text-[14px] leading-[1.75]")}
             style={{
               borderColor: "var(--read-gold-strong)",
               backgroundColor: "var(--read-gold-soft)",
@@ -2377,7 +2378,7 @@ function InlineQuestion({
 
   return (
     <div
-      className="rounded-xl border overflow-hidden"
+      className={cn(styles.question, "rounded-xl border overflow-hidden")}
       style={{
         borderColor: state.submitted
           ? isCorrect
