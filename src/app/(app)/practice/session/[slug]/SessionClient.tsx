@@ -2,8 +2,10 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import ui from "./SessionClient.module.css"
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -286,19 +288,14 @@ const PromptBlock = memo(function PromptBlock({
 })
 
 function DIMethodCardBanner({ questionType }: { questionType: string }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const card = DI_METHOD_CARDS[questionType]
   if (!card) return null
   return (
-    <div
-      className="mb-4 rounded-xl border"
-      style={{
-        borderColor: "rgba(95,168,255,0.2)",
-        backgroundColor: "rgba(95,168,255,0.04)",
-      }}
-    >
+    <div className={ui.method}>
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left"
       >
@@ -307,17 +304,7 @@ function DIMethodCardBanner({ questionType }: { questionType: string }) {
             className="w-4 h-4 flex-shrink-0"
             style={{ color: "#5FA8FF" }}
           />
-          <div>
-            <p
-              className="text-[10px] uppercase tracking-widest mb-0.5"
-              style={{ color: "#5FA8FF" }}
-            >
-              Method card
-            </p>
-            <p className="text-sm font-semibold text-[#F0F0F0]">
-              {card.title}
-            </p>
-          </div>
+          <span className="text-xs font-medium text-[#B7D6F6]">{card.title}</span>
         </div>
         <ChevronDown
           className={cn(
@@ -444,33 +431,16 @@ function ConfidencePanel({
   const needsConfidence = !submitted && hasAnswer && value === null
 
   return (
-    <div
-      className="mt-4 p-4 rounded-lg border transition-all duration-200"
-      style={{
-        borderColor: needsConfidence
-          ? "rgba(232,201,122,0.62)"
-          : value
-            ? "rgba(201,168,76,0.34)"
-            : "rgba(201,168,76,0.16)",
-        backgroundColor: needsConfidence
-          ? "rgba(201,168,76,0.10)"
-          : value
-            ? "rgba(201,168,76,0.055)"
-            : "rgba(201,168,76,0.025)",
-        boxShadow: needsConfidence
-          ? "inset 3px 0 0 #E8C97A, 0 0 0 1px rgba(232,201,122,0.08)"
-          : "none",
-      }}
-    >
+    <div className={ui.confidence} data-ready={needsConfidence}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p
-          className="text-[11px] font-semibold uppercase tracking-widest"
+          className="text-xs font-semibold"
           style={{ color: needsConfidence ? "#F2D98F" : value ? "#E8C97A" : "#A0A0A0" }}
         >
           {submitted ? "Your confidence" : "How confident are you?"}
-          <span className="font-normal normal-case tracking-normal ml-2" style={{ color: "#8E8E8E" }}>
-            (optional — trains metacognition)
-          </span>
+          {(!submitted || !value) && (
+            <span className="font-normal">{submitted ? "Not rated" : "Optional"}</span>
+          )}
         </p>
         <div className="flex gap-2">
           {levels.map((l) => {
@@ -479,6 +449,7 @@ function ConfidencePanel({
               <button
                 key={l.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelect(l.id)}
                 disabled={submitted}
                 className="min-w-16 px-3.5 py-2 rounded-md text-xs font-semibold border transition-all hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-80 disabled:hover:translate-y-0"
@@ -493,7 +464,7 @@ function ConfidencePanel({
                         backgroundColor: needsConfidence
                           ? "rgba(10,10,10,0.38)"
                           : "transparent",
-                        color: submitted ? "#444444" : needsConfidence ? "#D0D0D0" : "#929292",
+                        color: "#B8B6B2",
                         borderColor: needsConfidence
                           ? "rgba(255,255,255,0.18)"
                           : "rgba(255,255,255,0.10)",
@@ -812,8 +783,8 @@ function ContextPanel({
     .replace(/^##\s+(?:Passage|Set)\s+[^\n]+\n+/m, "")
     .replace(/^###\s+Tab\s+\d+:\s*/gm, "")
   return (
-    <div className="p-5 rounded-xl border border-white/[0.08] bg-[#111111] max-h-[70vh] overflow-y-auto">
-      <p className="text-[10px] uppercase tracking-widest text-[#888888] mb-3">Reference</p>
+    <div className={ui.reference}>
+      <p className={ui.label}>{questionType === "Reading Comprehension" ? "Passage" : "Reference"}</p>
       <PromptBlock text={cleaned} sortableTables={sortableTables} />
     </div>
   )
@@ -1926,6 +1897,11 @@ export default function SessionClient({
     return () => window.removeEventListener("keydown", onKey)
   }, [showResults])
 
+  const explanationRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    document.getElementById("main-content")?.scrollTo({ top: 0 })
+  }, [currentIdx, showResults])
+
   if (showResults) {
     const accuracy = answeredCount === 0 ? 0 : Math.round((correctCount / answeredCount) * 100)
     // Banked answering time — frozen by construction, not a running clock.
@@ -2807,166 +2783,130 @@ export default function SessionClient({
     startedAt: questionStart,
     now,
   })
-  const progressPct = Math.round(((currentIdx + (currentState.submitted ? 1 : 0)) / total) * 100)
-  const hasContext = !!current.context && current.context.length > 0
+  // Keep passages next to the question, or use that space for the prompt
+  // when the question itself is the reference (e.g. an argument or chart).
+  const splitPrompt = !current.context && (
+    current.section === "Verbal" ||
+    current.type === "Critical Reasoning" ||
+    current.type === "Data Sufficiency" ||
+    !!current.chartSpec
+  )
+  const wide = splitPrompt || !!current.context
+  const prompt = (
+    <>
+      <div className={ui.questionLine}>
+        <span>Question {currentIdx + 1} of {total}</span>
+        <span>{current.difficulty}</span>
+        {current.type !== topic && <span>{current.type}</span>}
+        {typeof skillLevel === "number" &&
+          typeof skillAttempts === "number" &&
+          skillAttempts >= MIN_ATTEMPTS_FOR_ADAPTIVE && (
+            <span
+              className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-[0.16em] font-semibold"
+              style={{
+                backgroundColor: "rgba(95,168,255,0.10)",
+                color: "#5FA8FF",
+              }}
+              title={`Adaptive ordering · ${skillAttempts} attempts on this topic`}
+            >
+              {levelLabel(skillLevel)}
+            </span>
+          )}
+      </div>
+      {hasMethodCard(current.type) && <DIMethodCardBanner questionType={current.type} />}
+      {current.chartSpec && <QuestionChart spec={current.chartSpec} />}
+      <PromptBlock
+        text={current.prompt}
+        className={ui.stem}
+        sortableTables={current.type === "Table Analysis"}
+      />
+    </>
+  )
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className={ui.session} data-wide={wide}>
       {/* One persistently-mounted polite live region for the whole runner
           (question moves, submit outcomes). Mounted always — a region
           inserted on demand is announced unreliably. */}
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
       </div>
-      {/* Header */}
-      <div>
-        <Link
-          href="/practice"
-          className="inline-flex items-center gap-1.5 text-xs text-[#888888] hover:text-[#F0F0F0] transition-colors"
-        >
-          <ArrowLeft className="w-3 h-3" />
-          Exit Session
+      <div className={ui.crumbs}>
+        <Link href="/practice">
+          <ArrowLeft size={14} aria-hidden /> Exit session
         </Link>
-        {/* flex-wrap: the mode toggle + pacing badge + clock + tutor cluster
-            has ~395px min-content — without wrapping it panned the whole
-            page horizontally at 375/390px. */}
-        <div className="flex items-center justify-between mt-3 flex-wrap gap-y-2">
-          <div>
-            {setLabel ? (
-              <p className="text-[10px] uppercase tracking-widest text-[#C9A84C] mb-1">
-                {setLabel}
-              </p>
-            ) : null}
-            <h1 className="text-xl font-bold text-[#F0F0F0]">{topic}</h1>
-            <p className="text-xs text-[#888888] mt-0.5">
-              Question{" "}
-              <span className="font-display tabular-nums text-[#C0C0C0]">
-                {currentIdx + 1}
-              </span>{" "}
-              of{" "}
-              <span className="font-display tabular-nums text-[#C0C0C0]">
-                {total}
-              </span>{" "}
-              · <span style={{ color: "#C9A84C" }}>{current.difficulty}</span> ·{" "}
-              {current.type}
-              {/* Adaptive level pill — visible only when there's enough
-                  signal. Shows the topic tier ("Foundation" / "Building"
-                  / "Proficient" / "Advanced") so the student knows the
-                  session is being ordered for their current level. */}
-              {typeof skillLevel === "number" &&
-                typeof skillAttempts === "number" &&
-                skillAttempts >= MIN_ATTEMPTS_FOR_ADAPTIVE && (
-                  <span
-                    className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-[0.16em] font-semibold"
-                    style={{
-                      backgroundColor: "rgba(95,168,255,0.10)",
-                      color: "#5FA8FF",
-                    }}
-                    title={`Adaptive ordering · ${skillAttempts} attempts on this topic`}
-                  >
-                    {levelLabel(skillLevel)}
-                  </span>
-                )}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-sm text-[#888888] flex-wrap justify-end">
-            {current.section === "DI" && <DataInsightsCalculator compact />}
-            {/* Exam/Study feedback-mode toggle. Study reveals each
-                explanation (the default for learning drills); exam defers
-                feedback to the end for assessment-shaped sets. */}
-            <div
-              className="inline-flex rounded-lg border overflow-hidden"
-              style={{ borderColor: "rgba(255,255,255,0.10)" }}
-              role="group"
-              aria-label="Feedback mode"
-            >
-              {(["exam", "study"] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => switchMode(m)}
-                  className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors"
-                  style={
-                    mode === m
-                      ? {
-                          backgroundColor: "rgba(201,168,76,0.14)",
-                          color: "#C9A84C",
-                        }
-                      : { color: "#666666" }
-                  }
-                  title={
-                    m === "exam"
-                      ? "Explanations at the end — answers lock as you go"
-                      : "Explanation after each question"
-                  }
-                  aria-pressed={mode === m}
-                >
-                  {m === "exam" ? "Exam" : "Study"}
-                </button>
-              ))}
-            </div>
-            {/* compact: drops the "· on pace" label (~50px) — the header
-                cluster is the tightest row on the 375px runner. */}
-            <PacingBadge
-              compact
-              section={section}
-              elapsedMs={
-                currentState.submitted
-                  ? currentState.elapsedMs
-                  : now - questionStart
-              }
-            />
-            <div className="inline-flex items-center gap-1.5">
-              <Clock className="w-4 h-4" />
-              <span className="font-mono">{formatDuration(sessionElapsed)}</span>
-            </div>
-            {/* AI tutor — hidden in exam mode until the session is finished
-                (a tutor mid-exam would reveal the answer); always visible in
-                study mode. The drawer slides in from the right and preserves
-                the question's full context server-side. */}
-            {reveal && (
+        {setLabel && <span>{setLabel}</span>}
+        {!finished && (
+          <p data-alert={!!resumeWarning} role="status" className="inline-flex items-center gap-1.5">
+            {resumeWarning ? <AlertTriangle size={14} aria-hidden /> : <Check size={14} aria-hidden />}
+            {resumeWarning || "Autosave on"}
+          </p>
+        )}
+      </div>
+      <div className={ui.head}>
+        <h1 className="text-xl font-bold text-[#F0F0F0]">{topic}</h1>
+        <div className={ui.tools}>
+          {reveal && (
             <button
               onClick={() => setTutorOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold uppercase tracking-[0.18em] border transition-colors hover:bg-white/[0.04]"
-              style={{
-                borderColor: "rgba(201,168,76,0.28)",
-                color: "#C9A84C",
-                backgroundColor: "rgba(201,168,76,0.06)",
-              }}
+              className={ui.tutor}
               aria-label="Open AI tutor"
               title="Ask the tutor about this question"
             >
-              <Sparkles className="w-3 h-3" aria-hidden />
-              Tutor
+              <Sparkles size={14} aria-hidden />
+              <span>Tutor</span>
             </button>
-            )}
+          )}
+          {current.section === "DI" && <DataInsightsCalculator compact />}
+          <div className={ui.mode} role="group" aria-label="Feedback mode">
+            {(["exam", "study"] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => switchMode(m)}
+                title={
+                  m === "exam"
+                    ? "Explanations at the end, answers lock as you go"
+                    : "Explanation after each question"
+                }
+                aria-pressed={mode === m}
+              >
+                {m === "exam" ? "Exam" : "Study"}
+              </button>
+            ))}
+          </div>
+          <div className={ui.watch}>
+            <span>Question</span>
+            <PacingBadge
+              compact
+              section={section}
+              elapsedMs={currentState.submitted ? currentState.elapsedMs : now - questionStart}
+            />
+          </div>
+          <div className={ui.watch}>
+            <span>Session</span>
+            <span>
+              <Clock size={14} aria-hidden />
+              <span className="font-mono">{formatDuration(sessionElapsed)}</span>
+            </span>
           </div>
         </div>
-
-        {/* Progress bar */}
-        <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden mt-4">
-          <div
-            className="h-full rounded-full transition-all duration-300"
-            style={{
-              width: `${progressPct}%`,
-              background: "linear-gradient(90deg, #C9A84C, #E8C97A)",
-            }}
-          />
-        </div>
-        {!finished && (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px]" style={{ color: "#666666" }}>
-              {mode === "exam"
-                ? "Exam mode: explanations come at the end — answers lock as you go."
-                : "Study mode: explanation after every question — immediate feedback is how corrections stick. Use exam mode to rehearse timed conditions."}
-            </p>
-            <p role="status" className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: resumeWarning ? "#E8C97A" : "#3ECF8E" }}>
-              {resumeWarning ? <AlertTriangle className="w-3 h-3" aria-hidden /> : <Check className="w-3 h-3" aria-hidden />}
-              {resumeWarning || "Progress saves automatically"}
-            </p>
-          </div>
+      </div>
+      <div
+        className={ui.track}
+        role="progressbar"
+        aria-label="Questions answered"
+        aria-valuenow={answeredCount}
+        aria-valuemin={0}
+        aria-valuemax={total}
+      >
+        {total > 1 && total <= 25 ? (
+          states.map((item, i) => (
+            <span key={i} data-done={item.submitted} data-current={i === currentIdx} />
+          ))
+        ) : (
+          <span data-done style={{ width: `${100 * answeredCount / total}%` }} />
         )}
       </div>
-
       {resumeRestored && !finished && (
         <div
           className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3"
@@ -2990,30 +2930,22 @@ export default function SessionClient({
           </button>
         </div>
       )}
-
-      {/* Body: passage (if grouped) + question. Mobile: stack
-          (passage above question); desktop: side-by-side. */}
-      <div className={hasContext ? "grid grid-cols-1 lg:grid-cols-2 gap-6" : ""}>
-        {hasContext && current.context && (
-          <ContextPanel
-            text={current.context}
-            sortableTables={current.type === "Table Analysis"}
-            questionType={current.type}
-          />
-        )}
-
-        <div className="space-y-6">
-          <div className="p-6 rounded-xl border border-white/[0.08] bg-[#111111]">
-            {hasMethodCard(current.type) && (
-              <DIMethodCardBanner questionType={current.type} />
-            )}
-            {current.chartSpec && <QuestionChart spec={current.chartSpec} />}
-            <PromptBlock
-              text={current.prompt}
-              className="mb-5"
-              sortableTables={current.type === "Table Analysis"}
-            />
-
+      <div className={ui.surface}>
+        <div className={ui.body}>
+          {wide && (
+            <div className={ui.source}>
+              {current.context ? (
+                <ContextPanel
+                  key={current.context}
+                  text={current.context}
+                  sortableTables={current.type === "Table Analysis"}
+                  questionType={current.type}
+                />
+              ) : prompt}
+            </div>
+          )}
+          <div className={ui.task}>
+            {splitPrompt ? <p className={ui.label}>Answer choices</p> : prompt}
             {isTwoPart ? (
               <TwoPartGrid
                 question={current}
@@ -3022,7 +2954,7 @@ export default function SessionClient({
                 onSelect={handleTwoPartSelect}
               />
             ) : (
-              <div className="space-y-2">
+              <div className={ui.choices}>
                 {current.options.map((option, i) => {
                   const isSelected = currentState.selected === i
                   const isCorrect = i === current.correctAnswer
@@ -3030,43 +2962,17 @@ export default function SessionClient({
                   const showCorrect = showResult && isCorrect
                   const showIncorrect = showResult && isSelected && !isCorrect
 
-                  let borderColor = "rgba(255,255,255,0.08)"
-                  let bgColor = "transparent"
-                  if (showCorrect) {
-                    borderColor = "rgba(62,207,142,0.4)"
-                    bgColor = "rgba(62,207,142,0.06)"
-                  } else if (showIncorrect) {
-                    borderColor = "rgba(255,68,68,0.4)"
-                    bgColor = "rgba(255,68,68,0.06)"
-                  } else if (isSelected) {
-                    borderColor = "rgba(201,168,76,0.4)"
-                    bgColor = "rgba(201,168,76,0.06)"
-                  }
-
                   return (
                     <button
                       key={i}
                       onClick={() => handleSelect(i)}
                       disabled={currentState.submitted}
+                      aria-pressed={isSelected}
                       data-kb-space="submit"
-                      className="w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-colors hover:bg-white/[0.02] disabled:cursor-default"
-                      style={{ borderColor, backgroundColor: bgColor }}
+                      className={ui.choice}
+                      data-result={showCorrect ? "correct" : showIncorrect ? "incorrect" : undefined}
                     >
-                      <div
-                        className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 text-xs font-semibold"
-                        style={{
-                          backgroundColor: showCorrect
-                            ? "#3ECF8E"
-                            : showIncorrect
-                            ? "#FF4444"
-                            : isSelected
-                            ? "#C9A84C"
-                            : "rgba(255,255,255,0.06)",
-                          color: showCorrect || showIncorrect || isSelected ? "#0A0A0A" : "#888888",
-                        }}
-                      >
-                        {letterFor(i)}
-                      </div>
+                      <span className={ui.letter}>{letterFor(i)}</span>
                       <PromptBlock text={option} className="flex-1 min-w-0" />
                       {/* sr-only outcome text: the Check/X icons are
                           aria-hidden and the colors carry the only signal
@@ -3092,191 +2998,197 @@ export default function SessionClient({
                 })}
               </div>
             )}
-
-            <ConfidencePanel
-              value={currentState.confidence}
-              submitted={currentState.submitted}
-              hasAnswer={canSubmit(current, currentState)}
-              wasCorrect={isQuestionCorrect(current, currentState)}
-              revealOutcome={reveal}
-              onSelect={handleConfidence}
-            />
-
-            {mode === "study" && current.hints && current.hints.length > 0 && (
-              <HintPanel
-                hints={current.hints}
-                revealed={currentState.hintsRevealed}
-                onReveal={handleRevealHint}
-                submitted={currentState.submitted}
-              />
-            )}
-
-            {currentState.submitted && reveal && current.explanation && (
-              <div
-                className="mt-5 p-4 rounded-lg border transition-all duration-150 animate-in fade-in-0 zoom-in-95"
-                style={{
-                  borderColor: "rgba(201,168,76,0.15)",
-                  backgroundColor: "rgba(201,168,76,0.03)",
-                }}
-              >
-                <div className="flex items-center gap-2.5 mb-3">
-                  <p className="text-[10px] uppercase tracking-widest text-[#888888]">
-                    Explanation
-                  </p>
-                  {!isQuestionCorrect(current, currentState) &&
-                    currentState.selected !== null &&
-                    !isTwoPart && (
-                      <>
-                        <span className="text-[10px] text-[#333333]">&middot;</span>
-                        <span
-                          className="text-[10px]"
-                          style={{ color: "rgba(255,107,107,0.75)" }}
-                        >
-                          You chose {letterFor(currentState.selected)}
-                        </span>
-                        <span className="text-[10px] text-[#333333]">&middot;</span>
-                        <span
-                          className="text-[10px]"
-                          style={{ color: "rgba(62,207,142,0.75)" }}
-                        >
-                          Correct: {current.correctAnswerLetter}
-                        </span>
-                      </>
-                    )}
-                </div>
-                <PromptBlock text={current.explanation} />
-                <QuestionFeedbackBar key={current.id} questionId={current.id} variant="explanation" />
-                {(() => {
-                  const wrongLetter =
-                    !isQuestionCorrect(current, currentState) &&
-                    currentState.selected !== null &&
-                    !isTwoPart
-                      ? (String.fromCharCode(65 + currentState.selected) as
-                          | "A"
-                          | "B"
-                          | "C"
-                          | "D"
-                          | "E"
-                          | "F")
-                      : null
-                  const wrongMistake = wrongLetter
-                    ? current.mistakeAnalysis?.[wrongLetter] ?? null
-                    : null
-                  if (
-                    !current.fastestPath &&
-                    !current.commonTrap &&
-                    !current.takeaway &&
-                    !wrongMistake
-                  )
-                    return null
-                  return (
-                    <FullAnalysis
-                      fastestPath={current.fastestPath}
-                      commonTrap={current.commonTrap}
-                      wrongLetter={wrongLetter}
-                      wrongMistake={wrongMistake}
-                      takeaway={current.takeaway}
-                    />
-                  )
-                })()}
-              </div>
-            )}
-
-            {currentState.submitted && reveal && (
-              <PostSubmitUnderstandingRow
-                key={`understanding-${current.id}`}
-                questionId={current.id}
-              />
-            )}
-            {currentState.submitted && (
-              <div className="mt-3 flex items-center justify-end">
-                <SaveForReviewButton
-                  key={`save-${current.id}`}
-                  questionId={current.id}
-                  initialSaved={savedIds.has(current.id)}
-                  onToggle={(saved) =>
-                    setSavedIds((prev) => {
-                      const next = new Set(prev)
-                      if (saved) next.add(current.id)
-                      else next.delete(current.id)
-                      return next
-                    })
-                  }
-                  variant="ghost"
-                />
-              </div>
-            )}
           </div>
-
-          {/* Action bar */}
-          <div className="flex items-center justify-between gap-3">
+        </div>
+        {mode === "study" && current.hints && current.hints.length > 0 && (
+          <HintPanel
+            hints={current.hints}
+            revealed={currentState.hintsRevealed}
+            onReveal={handleRevealHint}
+            submitted={currentState.submitted}
+          />
+        )}
+        <div className={ui.controls}>
+          <button
+            onClick={handlePrev}
+            disabled={currentIdx === 0}
+            className={ui.previous}
+          >
+            <ArrowLeft size={16} aria-hidden /> Previous
+          </button>
+          <ConfidencePanel
+            value={currentState.confidence}
+            submitted={currentState.submitted}
+            hasAnswer={canSubmit(current, currentState)}
+            wasCorrect={isQuestionCorrect(current, currentState)}
+            revealOutcome={reveal}
+            onSelect={handleConfidence}
+          />
+          {currentState.submitted ? (
             <button
-              onClick={handlePrev}
-              disabled={currentIdx === 0}
-              className="px-4 py-2 rounded-lg text-sm font-medium border border-white/[0.08] text-[#888888] hover:text-[#F0F0F0] hover:border-white/[0.16] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              onClick={handleNext}
+              className={ui.primary}
             >
-              Previous
+              {currentIdx < total - 1 ? "Next question" : "Finish session"} <ArrowRight size={16} aria-hidden />
             </button>
-
-            {currentState.submitted ? (
-              <button
-                onClick={handleNext}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-90"
-                style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
-              >
-                {currentIdx < total - 1 ? "Next Question" : "Finish Session"}
-              </button>
-            ) : finished ? (
-              /* Post-finish, unsubmitted question (reached via the results
-                 review list): the session is saved and closed — answering
-                 now would never persist, so offer the way back instead of
-                 a Submit that silently diverges screen from DB. */
-              <button
-                onClick={() => setShowResults(true)}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-90"
-                style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
-              >
-                Back to results
-              </button>
-            ) : (
-              <button
-                onClick={handleSubmit}
-                disabled={!canSubmit(current, currentState)}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
-              >
-                Submit Answer
-              </button>
-            )}
-
-            {!finished && (
-              <button
-                onClick={() => {
-                  if (
-                    answeredCount < total &&
-                    !window.confirm(
-                      `End the session now? ${total - answeredCount} unanswered question${
-                        total - answeredCount === 1 ? "" : "s"
-                      } will not count toward your score.`
-                    )
-                  ) {
-                    return
-                  }
-                  setFinished(true)
-                  setShowResults(true)
-                }}
-                className="px-4 py-2 rounded-lg text-sm font-medium border border-white/[0.08] text-[#888888] hover:text-[#F0F0F0] hover:border-white/[0.16] transition-colors"
-              >
-                End
-              </button>
-            )}
-          </div>
-          {!isTwoPart && (
-            <p className="text-[11px] text-[#888888] mt-3 text-center">
-              Shortcuts: <kbd className="px-1 rounded bg-white/[0.06] font-mono">1</kbd>–<kbd className="px-1 rounded bg-white/[0.06] font-mono">{Math.min(current.options.length, 5)}</kbd> select · <kbd className="px-1 rounded bg-white/[0.06] font-mono">space</kbd> {currentState.submitted ? "next" : "submit"} · <kbd className="px-1 rounded bg-white/[0.06] font-mono">←</kbd>/<kbd className="px-1 rounded bg-white/[0.06] font-mono">→</kbd> nav
-            </p>
+          ) : finished ? (
+            /* Post-finish, unsubmitted question (reached via the results
+               review list): the session is saved and closed — answering
+               now would never persist, so offer the way back instead of
+               a Submit that silently diverges screen from DB. */
+            <button
+              onClick={() => setShowResults(true)}
+              className={ui.primary}
+            >
+              Back to results
+            </button>
+          ) : (
+            <button
+              onClick={handleSubmit}
+              disabled={!canSubmit(current, currentState)}
+              className={ui.primary}
+            >
+              Submit answer <ArrowRight size={16} aria-hidden />
+            </button>
           )}
         </div>
+      </div>
+      <div className={ui.foot}>
+        {currentState.submitted && reveal && current.explanation ? (
+          <button
+            className={ui.jump}
+            onClick={() => {
+              explanationRef.current?.focus({ preventScroll: true })
+              explanationRef.current?.scrollIntoView({ block: "start" })
+            }}
+          >
+            <ArrowDown size={15} aria-hidden /> View explanation
+          </button>
+        ) : (
+          <span>
+            {!finished && (mode === "exam"
+              ? "Answers lock on submission. Explanations follow the test."
+              : "Explanations follow each answer.")}
+          </span>
+        )}
+        {!finished && (
+          <button
+            onClick={() => {
+              if (
+                answeredCount < total &&
+                !window.confirm(
+                  `End the session now? ${total - answeredCount} unanswered question${
+                    total - answeredCount === 1 ? "" : "s"
+                  } will not count toward your score.`
+                )
+              ) {
+                return
+              }
+              setFinished(true)
+              setShowResults(true)
+            }}
+            className={ui.end}
+          >
+            End session
+          </button>
+        )}
+      </div>
+      <div className={ui.feedback} ref={explanationRef} tabIndex={-1}>
+        {currentState.submitted && reveal && current.explanation && (
+          <div
+            className="mt-5 p-4 rounded-lg border transition-all duration-150 animate-in fade-in-0 zoom-in-95"
+            style={{
+              borderColor: "rgba(201,168,76,0.15)",
+              backgroundColor: "rgba(201,168,76,0.03)",
+            }}
+          >
+            <div className="flex items-center gap-2.5 mb-3">
+              <p className="text-[10px] uppercase tracking-widest text-[#888888]">
+                Explanation
+              </p>
+              {!isQuestionCorrect(current, currentState) &&
+                currentState.selected !== null &&
+                !isTwoPart && (
+                  <>
+                    <span className="text-[10px] text-[#333333]">&middot;</span>
+                    <span
+                      className="text-[10px]"
+                      style={{ color: "rgba(255,107,107,0.75)" }}
+                    >
+                      You chose {letterFor(currentState.selected)}
+                    </span>
+                    <span className="text-[10px] text-[#333333]">&middot;</span>
+                    <span
+                      className="text-[10px]"
+                      style={{ color: "rgba(62,207,142,0.75)" }}
+                    >
+                      Correct: {current.correctAnswerLetter}
+                    </span>
+                  </>
+                )}
+            </div>
+            <PromptBlock text={current.explanation} />
+            <QuestionFeedbackBar key={current.id} questionId={current.id} variant="explanation" />
+            {(() => {
+              const wrongLetter =
+                !isQuestionCorrect(current, currentState) &&
+                currentState.selected !== null &&
+                !isTwoPart
+                  ? (String.fromCharCode(65 + currentState.selected) as
+                      | "A"
+                      | "B"
+                      | "C"
+                      | "D"
+                      | "E"
+                      | "F")
+                  : null
+              const wrongMistake = wrongLetter
+                ? current.mistakeAnalysis?.[wrongLetter] ?? null
+                : null
+              if (
+                !current.fastestPath &&
+                !current.commonTrap &&
+                !current.takeaway &&
+                !wrongMistake
+              )
+                return null
+              return (
+                <FullAnalysis
+                  fastestPath={current.fastestPath}
+                  commonTrap={current.commonTrap}
+                  wrongLetter={wrongLetter}
+                  wrongMistake={wrongMistake}
+                  takeaway={current.takeaway}
+                />
+              )
+            })()}
+          </div>
+        )}
+
+        {currentState.submitted && reveal && (
+          <PostSubmitUnderstandingRow
+            key={`understanding-${current.id}`}
+            questionId={current.id}
+          />
+        )}
+        {currentState.submitted && (
+          <div className="mt-3 flex items-center justify-end">
+            <SaveForReviewButton
+              key={`save-${current.id}`}
+              questionId={current.id}
+              initialSaved={savedIds.has(current.id)}
+              onToggle={(saved) =>
+                setSavedIds((prev) => {
+                  const next = new Set(prev)
+                  if (saved) next.add(current.id)
+                  else next.delete(current.id)
+                  return next
+                })
+              }
+              variant="ghost"
+            />
+          </div>
+        )}
       </div>
       {/* AI tutor drawer — out-of-flow; rendered last so its overlay
           stacks above the rest of the session UI. */}
