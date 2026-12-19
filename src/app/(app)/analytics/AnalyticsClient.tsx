@@ -1,5 +1,8 @@
 "use client"
 
+import { useState } from "react"
+import { describePractice, type PracticeWeek as ScoreTrendPoint } from "@/lib/practice-trend"
+import { TOPIC_TO_SET } from "@/lib/topic-chapter-map"
 import Link from "next/link"
 import dynamic from "next/dynamic"
 import {
@@ -17,15 +20,7 @@ import EmptyState from "@/components/shared/EmptyState"
 import type { CalibrationReport } from "@/lib/calibration"
 import type { Section } from "@/types"
 
-export interface ScoreTrendPoint {
-  weekKey: string
-  weekLabel: string
-  index: number
-  overallAccuracy: number | null
-  quant: number | null
-  verbal: number | null
-  di: number | null
-}
+export type { ScoreTrendPoint }
 
 export interface TopicRow {
   topic: string
@@ -61,15 +56,8 @@ export interface ErrorPatternSummary {
   totalLabelled: number
 }
 
-// Shared class snippets for the editorial card shell. Non-chart cards
-// lift and gain a gold-tinted shadow on hover; charts stay still because
-// the crosshair + tooltip interaction is its own response.
-const CARD_BASE =
-  "relative rounded-2xl border border-white/[0.06] bg-[#0D0D0D] p-6 transition-all duration-300"
-const CARD_HOVER =
-  "hover:border-[#C9A84C]/20 hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_rgba(201,168,76,0.12)]"
-const EYEBROW =
-  "text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C9A84C]"
+const CARD_BASE = "relative rounded-lg border border-white/[0.08] bg-[#0D0D0D] p-4 sm:p-6"
+const EYEBROW = "text-xs font-semibold text-[#C9A84C]"
 
 // Lazy-load the recharts chart so the ~97KB charting library stays out of the
 // /analytics initial bundle and loads after the page hydrates. The placeholder
@@ -96,157 +84,132 @@ export default function AnalyticsClient({
   calibration: CalibrationReport | null
   hasData: boolean
 }) {
-  const trendWithData = scoreTrend.filter((p) => p.overallAccuracy !== null)
-  const hasTrend = trendWithData.length >= 2
-  const firstAccuracy = hasTrend ? trendWithData[0].overallAccuracy : null
-  const lastAccuracy = hasTrend
-    ? trendWithData[trendWithData.length - 1].overallAccuracy
-    : null
-  const trendRangeLabel =
-    hasTrend && firstAccuracy !== null && lastAccuracy !== null
-      ? `${firstAccuracy}% → ${lastAccuracy}% over ${trendWithData.length} week${
-          trendWithData.length === 1 ? "" : "s"
-        }`
-      : null
-
-  // Display up to 10 topics (by attempt count) — matches what the old mock
-  // showed, keeps the page scannable without a dedicated topic drill-down.
-  const displayedTopics = topicRows.slice(0, 10)
+  const [section, setSection] = useState<Section | "Overall">("Overall")
+  const [expanded, setExpanded] = useState(false)
+  const { latest, previous, points, seconds } = describePractice(scoreTrend, section)
+  const topics = topicRows.filter(t => section === "Overall" || t.section === section)
+  const displayedTopics = expanded ? topics : topics.slice(0, 5)
+  const candidate = topics.filter(t => t.attempts >= 10 && t.accuracy < 75)
+    .sort((a, b) => a.accuracy - b.accuracy || b.attempts - a.attempts)[0]
+  const drill = candidate && TOPIC_TO_SET[candidate.topic]
+  const paceLabel = (seconds: number | null) => seconds === null ? "" :
+    ` · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} per question`
+  const headline = points === null ? "Practice accuracy"
+    : points === 0 ? "Accuracy held steady"
+    : `Accuracy ${points > 0 ? "rose" : "fell"} by ${Math.abs(points)} percentage ${Math.abs(points) === 1 ? "point" : "points"}`
+  const pace = seconds === null ? null : seconds === 0 ? "Time per question stayed the same."
+    : `Each answer took ${Math.abs(seconds)} ${Math.abs(seconds) === 1 ? "second" : "seconds"} ${seconds > 0 ? "longer" : "less"} on average.`
+  const nextMove = candidate
+    ? `Your all-time accuracy here is ${candidate.accuracy}% across ${candidate.attempts} attempts. ${seconds !== null && seconds > 0
+      ? "Try five questions. On each one, note where you hesitated and check how much time that step took."
+      : "Redo one miss without the solution, then try a fresh question on the same skill."}`
+    : points !== null && points < 0
+    ? "Compare two recent misses. Did you choose the wrong method, or make a mistake applying it?"
+    : "Try a mixed set to check whether you can choose the right method without a topic cue."
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">
-      {/* Hero — atmospheric editorial header with eyebrow + Fraunces H1 */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0A0A0A] px-6 py-10 sm:px-10 sm:py-14">
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 60% at 50% -10%, rgba(201,168,76,0.14) 0%, transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div
-          className="absolute inset-0 pointer-events-none bg-grain opacity-[0.03] mix-blend-overlay"
-          aria-hidden
-        />
-        <div className="relative">
-          <p className={EYEBROW + " mb-4"}>Analytics</p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.02]">
-            Your performance,{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              rendered.
-            </span>
-          </h1>
-          <p className="mt-4 max-w-2xl text-[15px] text-[#C0C0C0] leading-[1.75]">
-            Every attempt, every minute, every miss — compiled into honest
-            accuracy, pacing, and review patterns. Signal over vanity.
-          </p>
+      <section aria-label="Weekly accuracy trajectory">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#f0f0f0]">Practice trends</h1>
+          <div role="group" aria-label="Section" className="flex max-w-full items-center gap-1">
+            {(["Overall", "Quant", "Verbal", "DI"] as const).map(key => (
+              <button type="button" key={key} aria-pressed={key === section}
+                aria-label={key === "DI" ? "Data Insights" : key}
+                onClick={() => { setSection(key); setExpanded(false) }}
+                className="min-h-10 min-w-10 rounded-md px-2 text-[13px] font-medium text-[#b5b3ae] hover:text-[#f0f0f0] aria-pressed:bg-[#C9A84C]/15 aria-pressed:text-[#e8c97a] sm:px-4">
+                {key === "DI" ? <><span className="sm:hidden">DI</span><span className="hidden sm:inline">Data Insights</span></> : key}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid gap-y-6 pt-6 lg:grid-cols-[minmax(0,1.9fr)_minmax(260px,1fr)] lg:gap-8">
+          <div className="min-w-0">
+            <div aria-live="polite">
+              <p className="text-[13px] text-[#b5b3ae]">{section === "DI" ? "Data Insights" : section} · {latest ? `Week of ${latest.date} · ${latest.questions} answered${paceLabel(latest.seconds)}` : "Last 8 weeks"}</p>
+              {latest && (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-2">
+                  <strong className="font-display text-[42px] font-semibold text-[#e8c97a] leading-tight">{latest.accuracy}%</strong>
+                  <div>
+                    <h2 className="text-base font-semibold text-[#f0f0f0]">{headline}</h2>
+                    {pace && <p className="text-[13px] text-[#c0c0c0]">{pace}</p>}
+                  </div>
+                </div>
+              )}
+              {previous && (
+                <p className="mt-2 text-xs text-[#b5b3ae]">
+                  Week of {previous.date}: {previous.accuracy}% on {previous.questions} questions{paceLabel(previous.seconds)}.
+                  {points === null && " Too few answers to compare reliably."}
+                </p>
+              )}
+            </div>
+            {previous ? (
+              <div className="mt-5">
+                <ScoreTrajectoryChart data={scoreTrend} section={section} />
+                <div className="flex flex-wrap gap-4 text-xs text-[#b5b3ae]">
+                  {section === "Overall" && Object.entries({ Overall: "#C9A84C", Quant: "#c0c0c0", Verbal: "#e8c97a", DI: "#3ecf8e" }).map(([label,color]) =>
+                    <span key={label} className="inline-flex items-center gap-1.5">
+                      <span className="w-4 border-t-2" style={{ borderColor: color, borderStyle: label === "Overall" ? "solid" : "dashed" }} />{label}
+                    </span>
+                  )}
+                  <span className="ml-auto">Active weeks · Last 8 weeks · No replays</span>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-[#b5b3ae]">
+                {latest ? "One active week so far. A second week will give you a comparison." : "No scored practice in this view yet."}
+              </p>
+            )}
+          </div>
+          <aside className="border-t border-white/10 pt-5 lg:border-t-0 lg:border-l lg:pl-7 lg:pt-0">
+            <p className="text-[13px] font-medium text-[#C9A84C]">Next practice</p>
+            <h2 className="mt-2 font-display text-2xl font-semibold text-[#f0f0f0]">
+              {candidate ? candidate.topic : points !== null && points < 0 ? "Review your misses" : "Mixed practice"}
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#c0c0c0]">{nextMove}</p>
+            <Link className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md bg-[#C9A84C] px-4 text-sm font-semibold text-[#0b0b0a] hover:bg-[#e8c97a]"
+              href={drill ? `/practice/session/${drill}` : candidate || (points !== null && points < 0) ? "/error-log" : "/test-builder"}>
+              {drill ? "Practice this topic" : candidate || (points !== null && points < 0) ? "Open error log" : "Build a test"} <ArrowRight size={16} aria-hidden />
+            </Link>
+          </aside>
         </div>
       </section>
 
-      {/* Score trajectory */}
-      <div className={CARD_BASE}>
-        <p className={EYEBROW + " mb-2"}>Accuracy Trajectory</p>
-        <h2 className="font-display text-2xl sm:text-[1.75rem] font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.1]">
-          Your weekly{" "}
-          <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-            arc.
-          </span>
-        </h2>
-        <p className="mt-2 text-[13px] text-[#888888] leading-relaxed">
-          {hasTrend
-            ? trendRangeLabel
-            : trendWithData.length === 1
-              ? "One week of data so far — keep practicing to see a trend."
-              : "Complete practice sets over a few weeks to see your accuracy trajectory."}
-        </p>
-        <div className="mt-6">
-          {hasTrend ? (
-            <ScoreTrajectoryChart data={trendWithData} />
-          ) : (
-            <EmptyState
-              icon={BarChart3}
-              title="Not enough data yet"
-              description="Your weekly overall and section accuracy will plot here once you've run practice sets across two or more weeks."
-              ctaHref="/test-builder"
-              ctaLabel="Build a test"
-              size="sm"
-            />
-          )}
+      <section className="border-t border-white/10 pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-semibold text-[#f0f0f0]">Topic accuracy</h2>
+          <p className="text-xs text-[#b5b3ae]">{section === "Overall" ? "All sections" : section} · All time · At least 5 attempts</p>
         </div>
-      </div>
+        {topics.length > 0 ? (
+          <div className="mt-4 divide-y divide-white/[0.06]">
+            {displayedTopics.map(t => {
+              const color = t.accuracy >= 75 ? "#3ecf8e" : t.accuracy >= 65 ? "#c9a84c" : "#ff6b6b"
+              const slug = TOPIC_TO_SET[t.topic]
+              return (
+                <Link key={t.section + t.topic} href={slug ? `/practice/session/${slug}` : "/practice"}
+                  className="group grid grid-cols-[minmax(0,1fr)_5rem_3.25rem_auto] items-center gap-2 py-3 text-sm sm:grid-cols-[minmax(10rem,1fr)_minmax(5rem,2fr)_6rem_4rem_auto] sm:gap-5">
+                  <span className="text-[#f0f0f0] group-hover:text-[#e8c97a]">{t.topic}</span>
+                  <span className="hidden h-1.5 rounded-full bg-white/10 sm:block">
+                    <span className="block h-full rounded-full" style={{ width: t.accuracy+"%", backgroundColor: color }} />
+                  </span>
+                  <span className="text-right text-xs text-[#b5b3ae]">{t.attempts} attempts</span>
+                  <strong className="text-right tabular-nums" style={{ color }}>{t.accuracy}%</strong>
+                  <ArrowRight size={15} color="#C9A84C" aria-hidden />
+                </Link>
+              )
+            })}
+            {topics.length > 5 && (
+              <button onClick={() => setExpanded(v => !v)} aria-expanded={expanded} className="pt-4 text-sm text-[#e8c97a]">
+                {expanded ? "Show fewer topics" : `View all ${topics.length} topics`}
+              </button>
+            )}
+          </div>
+        ) : <p className="mt-3 text-sm text-[#b5b3ae]">No topics with enough attempts in this section.</p>}
+      </section>
 
-      {/* Topic accuracy */}
-      <div className={CARD_BASE + " " + CARD_HOVER}>
-        <p className={EYEBROW + " mb-2"}>Accuracy by Topic</p>
-        <h2 className="font-display text-2xl sm:text-[1.75rem] font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.1]">
-          Where you{" "}
-          <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-            land.
-          </span>
-        </h2>
-        <p className="mt-2 text-[13px] text-[#888888] leading-relaxed">
-          {displayedTopics.length > 0
-            ? `Top ${displayedTopics.length} topics by volume (5+ attempts each).`
-            : "Topics with at least 5 attempts will appear here."}
-        </p>
-        <div className="mt-6">
-          {displayedTopics.length > 0 ? (
-            <div className="space-y-3">
-              {displayedTopics.map((t) => {
-                const color =
-                  t.accuracy >= 75
-                    ? "#3ECF8E"
-                    : t.accuracy >= 65
-                      ? "#C9A84C"
-                      : "#FF4444"
-                return (
-                  <div key={`${t.section}|${t.topic}`} className="flex items-center gap-4">
-                    <p className="text-[13px] text-[#C0C0C0] w-40 flex-shrink-0 truncate">
-                      <span className="text-[#888888] mr-1.5 text-[11px] uppercase tracking-wider">
-                        {t.section}
-                      </span>
-                      {t.topic}
-                    </p>
-                    <div className="flex-1 h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-700"
-                        style={{
-                          width: `${t.accuracy}%`,
-                          backgroundColor: color,
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-baseline gap-2 w-24 flex-shrink-0 justify-end">
-                      <span
-                        className="font-display text-lg font-semibold tabular-nums"
-                        style={{ color }}
-                      >
-                        {t.accuracy}
-                      </span>
-                      <span className="text-[11px] text-[#888888] tabular-nums">
-                        · {t.attempts}q
-                      </span>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <EmptyState
-              icon={BarChart3}
-              title="No topic data yet"
-              description="Accuracy per topic appears once you've attempted at least 5 questions in a topic."
-              ctaHref="/practice"
-              ctaLabel="Practice"
-              size="sm"
-            />
-          )}
-        </div>
-      </div>
-
+      <h2 className="border-t border-white/10 pt-6 font-display text-2xl font-semibold text-[#f0f0f0]">All sections · Detailed reports</h2>
       {/* Pacing */}
-      <div className={CARD_BASE + " " + CARD_HOVER}>
+      <div className={CARD_BASE}>
           <p className={EYEBROW + " mb-2"}>Section Pacing</p>
           <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
             Time per question
@@ -324,7 +287,7 @@ export default function AnalyticsClient({
       {/* Calibration — confidence rating vs actual accuracy, pulled from
           ChapterReader's per-question confidence capture. */}
       {calibration && calibration.totalRated > 0 && (
-        <div className={CARD_BASE + " " + CARD_HOVER}>
+        <div className={CARD_BASE}>
           <p className={EYEBROW + " mb-2"}>Calibration</p>
           <div className="flex items-start gap-3">
             <Brain
@@ -475,7 +438,7 @@ export default function AnalyticsClient({
 
       {/* Error pattern breakdown — efficient / labored / rushed / stuck */}
       {errorPatterns && errorPatterns.totalLabelled > 0 && (
-        <div className={CARD_BASE + " " + CARD_HOVER}>
+        <div className={CARD_BASE}>
           <p className={EYEBROW + " mb-2"}>Tempo × accuracy</p>
           <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
             How you{" "}
@@ -524,7 +487,7 @@ export default function AnalyticsClient({
 
       {/* Per-difficulty timing — how long on easy vs hard in each section */}
       {difficultyTimingRows.length > 0 && (
-        <div className={CARD_BASE + " " + CARD_HOVER}>
+        <div className={CARD_BASE}>
           <p className={EYEBROW + " mb-2"}>Time by Difficulty</p>
           <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
             Easy, medium, hard.

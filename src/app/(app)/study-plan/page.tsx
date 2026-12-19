@@ -5,6 +5,7 @@ import {
   weeklyHoursAdvice,
 } from "@/lib/study-hours"
 import { daysUntil, localDayIso } from "@/lib/utils"
+import { deriveExamRoadmap, parseOfficialExamEntries } from "@/lib/official-exams"
 import { getUserTz } from "@/lib/tz"
 import { isChapterRead } from "@/lib/chapter-progress-merge"
 import {
@@ -15,12 +16,10 @@ import {
   CheckCircle,
   Clock,
   ExternalLink,
-  FlaskConical,
   RotateCcw,
   Sparkles,
   Target,
   TrendingDown,
-  Flame,
   Wrench,
 } from "lucide-react"
 import { getAllChapters, getAllQuestions } from "@/lib/content"
@@ -104,6 +103,8 @@ export default async function StudyPlanPage({
   let plan: StudyPlanOutput | null = null
   let baselineExamDate: string | null = null
   let officialExamCount = 0
+  let officialEntries: ReturnType<typeof parseOfficialExamEntries> = []
+  let siteMockCount = 0
   let masteries: TopicMastery[] = []
   let officialBaseline: number | null = null
   let persona: PersonaProfile | null = null
@@ -121,6 +122,7 @@ export default async function StudyPlanPage({
 
     if (user) {
       const state = await getUserState(supabase, user)
+      officialEntries = parseOfficialExamEntries(state)
       examDate = (user.user_metadata?.exam_date as string | null) ?? null
       const rawTarget = user.user_metadata?.target_score
       targetScore =
@@ -290,8 +292,11 @@ export default async function StudyPlanPage({
       // replace the "completed the lesson = done" heuristic with the
       // research-report criteria. Needs session metadata to classify mixed
       // sessions and attempt timing to compute median pace.
+      const mockDates = new Set<string>()
       const sessionsById = new Map<string, MasterySession>()
       for (const s of masterySessions ?? []) {
+        const mockDay = /^mock-(\d{4}-\d{2}-\d{2})-/.exec(s.slug ?? "")
+        if (mockDay) mockDates.add(mockDay[1])
         sessionsById.set(s.id as string, {
           id: s.id as string,
           slug: (s.slug as string | null) ?? null,
@@ -299,6 +304,7 @@ export default async function StudyPlanPage({
           created_at: s.created_at as string,
         })
       }
+      siteMockCount = mockDates.size
       const questionIndex = new Map(
         getAllQuestions().map((q) => [q.id, q])
       )
@@ -903,9 +909,6 @@ export default async function StudyPlanPage({
   // hardcoded "01"/"02" labels left a gap at "04" whenever weak-areas
   // had no data, which read as an unfinished build.
   const renderedNumberedSections: string[] = []
-  if (plan && plan.todaysFocus.length > 0)
-    renderedNumberedSections.push("todays-focus")
-  renderedNumberedSections.push("this-week")
   if (plan && plan.weakAreas.length > 0)
     renderedNumberedSections.push("weak-areas")
   if (masteries.length > 0) renderedNumberedSections.push("mastery")
@@ -913,259 +916,176 @@ export default async function StudyPlanPage({
   const sectionNum = (key: string) =>
     String(renderedNumberedSections.indexOf(key) + 1).padStart(2, "0")
 
-  return (
-    <div className="max-w-5xl mx-auto space-y-10">
-      {welcomeBanner}
-      <section
-        className="relative overflow-hidden rounded-2xl border border-white/[0.06] px-6 py-10 sm:px-10 sm:py-14"
-        style={{ backgroundColor: "#0D0D0D" }}
-      >
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 60% at 20% -10%, rgba(201,168,76,0.14) 0%, transparent 60%), radial-gradient(ellipse 70% 60% at 110% 110%, rgba(201,168,76,0.08) 0%, transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div
-          className="absolute inset-0 pointer-events-none bg-grain opacity-[0.035] mix-blend-overlay"
-          aria-hidden
-        />
-        <div className="relative">
-          <div className="flex items-center gap-3 mb-4">
-            <p
-              className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-              style={{ color: "#C9A84C" }}
-            >
-              Adaptive plan
-            </p>
-            <div
-              className="h-px w-12"
-              style={{
-                background:
-                  "linear-gradient(to right, rgba(201,168,76,0.4), transparent)",
-              }}
-              aria-hidden
-            />
-          </div>
-          <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05]">
-            Your weekly{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              cadence.
-            </span>
-          </h1>
-          <p className="text-[15px] leading-[1.75] text-[#C0C0C0] mt-4 max-w-2xl">
-            {daysUntilExam !== null && daysUntilExam > 0
-              ? `${daysUntilExam} day${daysUntilExam === 1 ? "" : "s"} until your exam — the plan below ranks today's focus, weak topics, and a seven-day cadence drawn from your real activity.`
-              : daysUntilExam !== null && daysUntilExam <= 0
-                ? "Exam day has passed or is here — update your date in Settings to re-anchor the countdown."
-                : "Set an exam date in Settings to anchor a countdown — the plan adapts to whatever runway you have left."}
-          </p>
-        </div>
-      </section>
+  const roadmap = deriveExamRoadmap({ todayIso, examDate, entries: officialEntries, siteMockCount })
+  const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("en-US", {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  })
+  const finalWeek = daysUntilExam !== null && daysUntilExam >= 0 && daysUntilExam <= 7
+  const upcomingDate = daysUntilExam !== null && daysUntilExam >= 0 ? examDate : null
+  const checkpoint = finalWeek ? "Light review"
+    : roadmap.kind === "classify" ? "Tag your scores"
+    : roadmap.kind === "setup" ? "Update exam date"
+    : roadmap.isRetake ? "Optional retake"
+    : roadmap.officialNumber && roadmap.officialTargetDate ? `Official exam ${roadmap.officialNumber}`
+    : "Mock exam"
+  const milestones = [
+    { label: "Baseline", title: officialBaseline === null ? "First attempt needed" : String(officialBaseline),
+      detail: baselineExamDate ? dateLabel(baselineExamDate) : "View official scores", href: "/mock", done: officialBaseline !== null },
+    { label: "Course", title: `${chaptersDoneCount} of ${totalChapters}`, detail: "Chapters read", href: "/chapters", done: chaptersDoneCount === totalChapters && totalChapters > 0 },
+    { label: finalWeek ? "Final week" : "Checkpoint", title: checkpoint,
+      detail: finalWeek ? "Short timed sets" : roadmap.officialTargetDate
+        ? roadmap.officialTargetDate < todayIso ? "Due for review" : dateLabel(roadmap.officialTargetDate)
+        : "View exam plan",
+      href: finalWeek ? "/review" : roadmap.kind === "setup" ? "/settings" : "/mock" },
+    { label: "Exam day", title: upcomingDate ? dateLabel(upcomingDate) : examDate ? "Update date" : "Set a date",
+      detail: targetScore ? `Target ${targetScore}` : "Set a target", href: "/settings" },
+  ]
+  const focus = plan?.todaysFocus[0]
+  // A full queue can span several ten-question review sessions.
+  const startWithReview = focus?.type === "review" && plan && plan.reviewDueCount > 10
+  function studyBlock(action: FocusAction) {
+    if (action.type === "mock" || action.type === "baseline") return "2 h 15 min"
+    if (action.type === "weak-topic-chapter") {
+      const chapter = pathChapters.find(ch => action.href === "/chapters/" + ch.slug)
+      return chapter?.estimatedMinutes ? `About ${chapter.estimatedMinutes} min` : null
+    }
+    if (action.type === "review" && plan?.reviewDueCount) {
+      return `About ${Math.max(5, Math.min(plan.reviewDueCount, 10) * 2)} min`
+    }
+    return "About 15 min"
+  }
 
-      {/* One primary action. Lower-ranked recommendations remain available as
-          compact optional follow-ups instead of competing task cards. */}
-      {plan && plan.todaysFocus.length > 0 && (
-        <section>
-          <div className="flex items-center gap-3 mb-5">
-            <span
-              className="font-display text-[11px] font-semibold tabular-nums"
-              style={{ color: "rgba(201,168,76,0.55)" }}
-              aria-hidden
-            >
-              {sectionNum("todays-focus")}
-            </span>
-            <p
-              className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-              style={{ color: "#C9A84C" }}
-            >
-              Today&apos;s focus
-            </p>
-            <div
-              className="h-px flex-1"
-              style={{
-                background:
-                  "linear-gradient(to right, rgba(201,168,76,0.3), transparent)",
-              }}
-              aria-hidden
-            />
-          </div>
-          <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.1] mb-5">
-            Today&apos;s{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              focus.
-            </span>
-          </h2>
-          <FocusCard action={plan.todaysFocus[0]} primary />
-          {plan.todaysFocus.length > 1 && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#666666]">
-                After that, optional
+  return (
+    <div className="max-w-5xl mx-auto space-y-8">
+      {welcomeBanner}
+      <header>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-3xl font-semibold text-[#f0f0f0] sm:text-4xl">Your study plan</h1>
+          <Link href="/study-plan/adaptive" className="inline-flex items-center gap-2 py-2 text-[13px] font-medium text-[#e8c97a]">
+            <CalendarDays size={16} aria-hidden /> Multi-week plan <ArrowRight size={14} aria-hidden />
+          </Link>
+        </div>
+        <p className="mt-2 text-sm text-[#b5b3ae]">
+          {upcomingDate && daysUntilExam !== null
+            ? daysUntilExam === 0 ? "Your exam is today." : `${daysUntilExam} ${daysUntilExam === 1 ? "day" : "days"} until your exam`
+            : examDate ? "Update your exam date in Settings." : "Set an exam date to schedule your official practice exams."}
+        </p>
+        <ol aria-label="Study milestones" className="mt-6 grid gap-y-4 grid-cols-2 sm:grid-cols-4">
+          {milestones.map(step => (
+            <li key={step.label} className="relative border-t border-white/15 pt-4">
+              <span aria-hidden className={`absolute -top-2 left-0 inline-flex size-4 items-center justify-center rounded-full border ${step.done ? "border-[#3ecf8e] bg-[#3ecf8e] text-[#0b0b0a]" : "border-[#c9a84c] bg-[#0b0b0a]"}`}>
+                {step.done ? <Check size={12} strokeWidth={3} /> : step.label === "Course" && <span className="size-2 rounded-full bg-[#c9a84c]" />}
               </span>
-              {plan.todaysFocus.slice(1).map((action, i) => (
-                <Link
-                  key={`${action.type}-${i}`}
-                  href={action.href}
-                  className="inline-flex items-center gap-1.5 text-[12px] text-[#888888] hover:text-[#C9A84C] transition-colors"
-                >
-                  {action.title}
-                  <ArrowRight className="h-3 w-3" aria-hidden />
-                </Link>
-              ))}
+              <Link href={step.href} className="group block pr-3">
+                <p className="text-xs text-[#b5b3ae]">{step.label}</p>
+                <p className="mt-1 font-display text-lg font-semibold leading-tight text-[#f0f0f0] group-hover:text-[#e8c97a]">
+                  {step.title}
+                </p>
+                <p className="mt-1 text-[13px] text-[#b5b3ae]">{step.detail}</p>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </header>
+
+      <div className="grid gap-6 border-y border-white/10 py-6 lg:grid-cols-[1.65fr_1fr] lg:gap-10">
+        {focus && plan && (
+          <section>
+            <div className="flex items-center gap-4 text-[13px]">
+              <p className="font-medium text-[#e8c97a]">Today’s focus</p>
+              {studyBlock(focus) && <span className="inline-flex items-center gap-1.5 text-[#b5b3ae]">
+                <Clock size={14} aria-hidden />{studyBlock(focus)}
+              </span>}
+            </div>
+            <h2 className="mt-2 font-display text-2xl font-semibold leading-tight text-[#f0f0f0] sm:text-[28px]">
+              {startWithReview ? "Start with 10 review questions" : focus.title}
+            </h2>
+            <p className="mt-2 max-w-[64ch] text-sm leading-relaxed text-[#c0c0c0]">
+              {startWithReview
+                ? `${plan.reviewDueCount} questions are due. Pick one section and retry the first ten before checking the solutions.`
+                : focus.subtitle}
+            </p>
+            <Link href={focus.href} className="mt-5 inline-flex min-h-11 items-center gap-3 rounded-md bg-[#c9a84c] px-4 text-sm font-semibold text-[#0b0b0a] hover:bg-[#e8c97a]">
+              {focus.cta} <ArrowRight size={16} aria-hidden />
+            </Link>
+            {plan.todaysFocus.length > 1 && (
+              <div className="mt-5">
+                <p className="text-xs text-[#b5b3ae]">Optional follow-up</p>
+                {plan.todaysFocus.slice(1).map(action => (
+                  <Link key={action.type + action.href} href={action.href} className="flex items-center gap-2 py-2 text-[13px] text-[#f0f0f0] hover:text-[#e8c97a]">
+                    <span className="flex-1">{action.title}</span>
+                    <span className="text-[#b5b3ae]">{studyBlock(action)}</span>
+                    <ArrowRight size={14} color="#c9a84c" aria-hidden />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+        <section className="border-t border-white/10 pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[13px] font-medium text-[#e8c97a]">Study time · last 7 days</h2>
+            <Link href="/onboarding" className="py-1 text-xs text-[#b5b3ae] underline underline-offset-4">{weeklyHoursTarget ? "Edit goal" : "Set goal"}</Link>
+          </div>
+          <p className="mt-2 font-display text-3xl font-semibold text-[#f0f0f0]">
+            {roundedStudyHours.toFixed(1)} h
+            {weeklyHoursTarget !== null && <span className="text-lg font-normal text-[#b5b3ae]"> / {weeklyHoursTarget} h</span>}
+          </p>
+          {weeklyStudyProgress !== null && (
+            <div role="progressbar" aria-label="Weekly study target progress" aria-valuenow={weeklyStudyProgress}
+              className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-[#c9a84c]" style={{ width: weeklyStudyProgress + "%" }} />
             </div>
           )}
+          <p className="mt-3 text-sm text-[#f0f0f0]">
+            {weeklyHoursRemaining === null ? "Includes reading and practice"
+              : studyHoursWeek >= (weeklyHoursTarget ?? 0) ? "Rolling weekly goal met"
+              : weeklyHoursRemaining < 0.1 ? "Less than 6 minutes to your rolling goal" : `${weeklyHoursRemaining.toFixed(1)} h to your rolling goal`}
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#b5b3ae]">{studyDays30Count} active {studyDays30Count === 1 ? "day" : "days"} in the last 30 days</p>
+          {weeklyHoursTarget !== null && (
+            <details className="mt-4 text-[13px] leading-relaxed text-[#b5b3ae]">
+              <summary className="cursor-pointer text-[#e8c97a]">Daily budget · {dailyStudyBudgetLabel(weeklyHoursTarget)}</summary>
+              <p className="mt-2">{weeklyHoursAdvice(weeklyHoursTarget)}</p>
+            </details>
+          )}
         </section>
-      )}
+      </div>
 
-      {/* Weekly Calendar — real activity dots for the current week */}
       <section>
-        <div className="flex items-center gap-3 mb-5">
-          <span
-            className="font-display text-[11px] font-semibold tabular-nums"
-            style={{ color: "rgba(201,168,76,0.55)" }}
-            aria-hidden
-          >
-            {sectionNum("this-week")}
-          </span>
-          <p
-            className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-            style={{ color: "#C9A84C" }}
-          >
-            This week
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-semibold text-[#f0f0f0]">This week</h2>
+          <p className="text-[13px] text-[#b5b3ae]">
+            {weekDays.filter(day => day.hasActivity).length} of 7 days active
           </p>
-          <div
-            className="h-px flex-1"
-            style={{
-              background:
-                "linear-gradient(to right, rgba(201,168,76,0.3), transparent)",
-            }}
-            aria-hidden
-          />
         </div>
-        {weeklyHoursTarget !== null && (
-          <p className="text-[12px] text-[#888888] leading-relaxed mb-4 max-w-2xl">
-            Planned around your{" "}
-            <span className="text-[#C0C0C0]">
-              {weeklyHoursTarget} hr/week
-            </span>{" "}
-            target (~{dailyStudyBudgetLabel(weeklyHoursTarget)}).{" "}
-            {weeklyHoursAdvice(weeklyHoursTarget)}{" "}
-            <Link
-              href="/onboarding"
-              className="underline underline-offset-2"
-              style={{ color: "#C9A84C" }}
-            >
-              Change it
-            </Link>
-            .
-          </p>
-        )}
-        <div className="overflow-x-auto -mx-1 px-1">
-          <div className="grid grid-cols-7 gap-2 min-w-[560px]">
-          {weekDays.map((day) => {
+        <div className="grid gap-2 sm:grid-cols-7">
+          {weekDays.map(day => {
             const { weekdayLabel, date, isToday, isPast, hasActivity } = day
-            const borderColor = isToday
-              ? "rgba(201,168,76,0.3)"
-              : hasActivity
-              ? "rgba(62,207,142,0.2)"
-              : "rgba(255,255,255,0.06)"
-            const bg = isToday
-              ? "rgba(201,168,76,0.05)"
-              : hasActivity
-              ? "rgba(62,207,142,0.04)"
-              : "#0D0D0D"
             return (
-              <div key={day.key} className="flex flex-col gap-2">
-                <p
-                  className={`text-[10px] text-center font-semibold uppercase tracking-[0.18em] ${
-                    isToday ? "text-[#C9A84C]" : "text-[#888888]"
-                  }`}
-                >
-                  {weekdayLabel}{" "}
-                  <span className="font-display text-[11px] normal-case tracking-normal text-[#888888] tabular-nums">
-                    {date.getDate()}
+              <div key={day.key} aria-current={isToday ? "date" : undefined}
+                className={`flex min-w-0 items-center gap-3 rounded-md border px-3 py-3 sm:flex-col sm:items-start sm:px-2 lg:px-3 ${isToday ? "border-[#C9A84C]/50 bg-[#C9A84C]/[0.06]" : "border-white/[0.08] bg-[#0d0d0d]"}`}>
+                <span className={`w-16 shrink-0 text-[13px] font-medium sm:w-auto ${isToday ? "text-[#e8c97a]" : "text-[#c0c0c0]"}`}>
+                  {weekdayLabel} {date.getUTCDate()}
+                </span>
+                {hasActivity ? (
+                  <span className="flex flex-wrap items-center gap-1 text-xs text-[#c0c0c0]">
+                    <CheckCircle size={15} color="#3ecf8e" aria-hidden />{isToday ? "Active today" : "Studied"}
                   </span>
-                </p>
-                <div
-                  className="rounded-2xl p-3 border min-h-[96px] flex flex-col gap-2 transition-all duration-300 hover:-translate-y-0.5"
-                  style={{ borderColor, backgroundColor: bg }}
-                >
-                  {hasActivity ? (
-                    <>
-                      <CheckCircle
-                        className="w-3.5 h-3.5"
-                        style={{ color: "#3ECF8E" }}
-                      />
-                      <p className="text-xs text-[#C0C0C0] leading-snug">
-                        Practiced
-                      </p>
-                    </>
-                  ) : isToday ? (
-                    <>
-                      <div
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: "#C9A84C" }}
-                      />
-                      {/* Defer to Today's Focus instead of prescribing a
-                          chapter here — the two used to disagree on the
-                          same page. */}
-                      <p className="text-xs text-[#C0C0C0] leading-snug">
-                        See Today&apos;s focus above
-                      </p>
-                    </>
-                  ) : isPast ? (
-                    <p className="text-xs text-[#888888]">No activity</p>
-                  ) : (
-                    <SuggestionCell suggestion={suggestionByKey.get(day.key) ?? null} />
-                  )}
-                </div>
+                ) : isToday ? (
+                  <span className="text-xs text-[#e8c97a]">Today</span>
+                ) : isPast ? (
+                  <span className="text-xs text-[#b5b3ae]">No activity</span>
+                ) : upcomingDate && day.key >= upcomingDate ? (
+                  <span className="text-xs text-[#e8c97a]">{day.key === upcomingDate ? "Exam day" : "Open"}</span>
+                ) : (
+                  <SuggestionCell suggestion={suggestionByKey.get(day.key) ?? null} />
+                )}
               </div>
             )
           })}
-          </div>
         </div>
       </section>
-
-      {/* Progress cards use directly observed counts and time only. Practice
-          accuracy is not converted into a GMAT total score. */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard
-          icon={BookOpen}
-          color="#C9A84C"
-          label="Chapters read"
-          value={`${chaptersDoneCount} / ${totalChapters}`}
-          detail="Reading completion"
-        />
-        <StatCard
-          icon={Clock}
-          color="#C9A84C"
-          label="Study time · last 7 days"
-          value={
-            weeklyHoursTarget !== null
-              ? `${roundedStudyHours.toFixed(1)} / ${weeklyHoursTarget} hrs`
-              : roundedStudyHours >= 0.1
-                ? `${roundedStudyHours.toFixed(1)} hrs`
-                : "—"
-          }
-          detail={
-            weeklyHoursRemaining === null
-              ? "Includes reading and practice"
-              : weeklyHoursRemaining === 0
-                ? "Weekly target met"
-                : `${weeklyHoursRemaining.toFixed(1)} hrs to your rolling target`
-          }
-          progress={weeklyStudyProgress}
-        />
-        <StatCard
-          icon={Flame}
-          color="#C9A84C"
-          label="Active days (30d)"
-          value={studyDays30Count > 0 ? `${studyDays30Count}` : "—"}
-          detail="Days with recorded study"
-        />
-      </div>
 
       {/* Official-ready status — surfaces when the user has cleared the
           official-exam readiness bar. */}
@@ -1193,72 +1113,6 @@ export default async function StudyPlanPage({
           tags={persona.tags}
         />
       )}
-
-      {/* Baseline attribution — only when an official score exists, so the
-          plan is visibly rooted in real data. Tiny line; clicks through to
-          the exam plan. */}
-      {officialExamCount > 0 && baselineExamDate && (
-        <Link
-          href="/mock"
-          className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-white/[0.06] bg-[#0D0D0D] hover:border-white/[0.12] transition-all duration-300 hover:shadow-[0_10px_30px_-15px_rgba(201,168,76,0.18)]"
-        >
-          <p className="text-[13px] text-[#C0C0C0]">
-            <span className="text-[#888888]">
-              Plan anchored to your latest official exam
-              {officialBaseline !== null ? ` (${officialBaseline})` : ""}
-            </span>
-            <span className="mx-2 text-[#333333]">·</span>
-            {new Date(baselineExamDate).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-          <span
-            className="text-[11px] font-semibold uppercase tracking-[0.18em]"
-            style={{ color: "#C9A84C" }}
-          >
-            View report →
-          </span>
-        </Link>
-      )}
-
-      {/* Adaptive multi-week plan link — synthesises every signal source
-          (official exams, mocks, practice, timing, confidence, mistakes,
-          spaced queue) into a 2-4 week schedule. Sits above today's
-          focus so students can choose between zoomed-in (today) and
-          zoomed-out (week) views. */}
-      <Link
-        href="/study-plan/adaptive"
-        className="group flex items-center justify-between gap-4 p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-0.5"
-        style={{
-          borderColor: "rgba(201,168,76,0.18)",
-          backgroundColor: "#0D0D0D",
-          boxShadow:
-            "0 0 40px rgba(201,168,76,0.05), inset 0 1px 0 rgba(255,255,255,0.04)",
-        }}
-      >
-        <div className="flex items-start gap-3">
-          <CalendarDays
-            className="w-4 h-4 mt-0.5 flex-shrink-0"
-            style={{ color: "#C9A84C" }}
-          />
-          <div>
-            <p className="text-[15px] font-semibold tracking-tight text-[#F0F0F0]">
-              Open your adaptive multi-week plan
-            </p>
-            <p className="text-[13px] text-[#C0C0C0] leading-[1.65] mt-1">
-              Synthesised from your official exams, mocks, practice attempts,
-              timing patterns, confidence log, and mistake-log patterns.
-              Re-runs every visit so the schedule stays current.
-            </p>
-          </div>
-        </div>
-        <ArrowRight
-          className="w-4 h-4 flex-shrink-0 text-[#C9A84C] group-hover:translate-x-0.5 transition-transform"
-          aria-hidden
-        />
-      </Link>
 
 
       {/* Weak areas — topic-level accuracy deficit driven from real attempts.
@@ -1605,88 +1459,15 @@ function SuggestionCell({
   return (
     <Link
       href={suggestion.href}
-      className="flex flex-col gap-1 text-left hover:opacity-90 transition-opacity"
+      className="flex min-w-0 flex-wrap items-center gap-1 text-left hover:opacity-90 sm:flex-col sm:items-start"
     >
       <Icon className="w-3 h-3" style={{ color }} />
       <p className="text-[9px] uppercase tracking-[0.22em] text-[#888888] font-semibold">
         {typeLabel[suggestion.type]}
       </p>
-      <p className="text-[11px] text-[#C0C0C0] leading-snug line-clamp-2">
+      <p className="text-xs text-[#C0C0C0] leading-snug [overflow-wrap:anywhere]">
         {suggestion.label}
       </p>
-    </Link>
-  )
-}
-
-/**
- * Large card for a Today's Focus action. The first (primary) card is
- * highlighted with the gold accent so the student can see at a glance
- * what the single most-important next action is.
- */
-function FocusCard({
-  action,
-  primary,
-}: {
-  action: FocusAction
-  primary: boolean
-}) {
-  const Icon = (() => {
-    switch (action.type) {
-      case "baseline":
-        return FlaskConical
-      case "review":
-        return RotateCcw
-      case "weak-topic-chapter":
-        return Sparkles
-      case "mock":
-        return Target
-      case "practice":
-      default:
-        return Wrench
-    }
-  })()
-
-  return (
-    <Link
-      href={action.href}
-      className="group p-5 rounded-2xl border flex items-start gap-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-18px_rgba(201,168,76,0.22)]"
-      style={{
-        borderColor: primary
-          ? "rgba(201,168,76,0.3)"
-          : "rgba(255,255,255,0.08)",
-        backgroundColor: primary ? "rgba(201,168,76,0.04)" : "#0F0F0F",
-      }}
-    >
-      <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
-        style={{
-          backgroundColor: primary
-            ? "rgba(201,168,76,0.12)"
-            : "rgba(255,255,255,0.04)",
-        }}
-      >
-        <Icon
-          className="w-5 h-5"
-          style={{ color: primary ? "#C9A84C" : "#888888" }}
-        />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-semibold tracking-tight text-[#F0F0F0] mb-1">
-          {action.title}
-        </p>
-        <p className="text-[13px] text-[#C0C0C0] leading-relaxed">
-          {action.subtitle}
-        </p>
-      </div>
-      <span
-        className="flex-shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold tracking-tight transition-all duration-200 group-hover:scale-[1.02]"
-        style={{
-          backgroundColor: primary ? "#C9A84C" : "rgba(201,168,76,0.12)",
-          color: primary ? "#0A0A0A" : "#C9A84C",
-        }}
-      >
-        {action.cta}
-      </span>
     </Link>
   )
 }
@@ -2338,61 +2119,6 @@ function PersonaCard({ persona }: { persona: PersonaProfile }) {
           <ArrowRight className="w-3 h-3" />
         </Link>
       )}
-    </div>
-  )
-}
-
-function StatCard({
-  icon: Icon,
-  color,
-  label,
-  value,
-  detail,
-  progress,
-}: {
-  icon: typeof BookOpen
-  color: string
-  label: string
-  value: string
-  detail?: string
-  progress?: number | null
-}) {
-  return (
-    <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#0F0F0F] flex items-center gap-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.12] hover:shadow-[0_10px_30px_-15px_rgba(201,168,76,0.18)]">
-      <div
-        className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-        style={{ backgroundColor: `${color}15` }}
-      >
-        <Icon className="w-4 h-4" style={{ color }} />
-      </div>
-      <div className="min-w-0">
-        <p className="font-display text-2xl font-semibold text-[#F0F0F0] tracking-[-0.02em] tabular-nums leading-none">
-          {value}
-        </p>
-        <p className="text-[11px] text-[#888888] mt-1.5 uppercase tracking-[0.18em]">
-          {label}
-        </p>
-        {detail ? (
-          <p className="mt-1 text-[11px] leading-snug text-[#66635D]">
-            {detail}
-          </p>
-        ) : null}
-        {progress !== null && progress !== undefined ? (
-          <div
-            className="mt-2 h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-white/[0.06]"
-            role="progressbar"
-            aria-label="Weekly study target progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.max(0, Math.min(100, progress))}
-          >
-            <div
-              className="h-full rounded-full bg-[#C9A84C]"
-              style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
-            />
-          </div>
-        ) : null}
-      </div>
     </div>
   )
 }

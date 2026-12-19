@@ -136,9 +136,6 @@ export default async function AnalyticsPage() {
       // ---------- Score trajectory ----------
       const eightWeeksAgo = new Date(Date.now() - 56 * 86400000).toISOString()
 
-      // Per-session accuracy is the right unit here; if a user does 3 sessions
-      // in a week, the weekly average means "average accuracy across sessions
-      // that week", which we then scale to a Focus total.
       // The score-trajectory sessions read and the attempt aggregates are
       // independent (both scoped to this user) so fetch them concurrently. The
       // per-topic / pacing / per-difficulty / behaviour / accuracy /
@@ -148,7 +145,7 @@ export default async function AnalyticsPage() {
       const [sessionsRes, aggregatesRes] = await Promise.all([
         supabase
           .from("practice_sessions")
-          .select("slug, topic, section, created_at, total_questions, correct_count")
+          .select("slug, topic, section, created_at, total_questions, correct_count, total_time_ms")
           .eq("user_id", user.id)
           .gte("created_at", eightWeeksAgo)
           .order("created_at", { ascending: true }),
@@ -182,9 +179,9 @@ export default async function AnalyticsPage() {
         // weekly accuracy): an unweighted mean of session accuracies let a
         // 2-question review replay of past misses count like a 45-question
         // set and systematically dragged the trajectory down.
-        type Tally = { correct: number; total: number }
+        type Tally = { correct: number; total: number; ms: number | null }
         type Bucket = { overall: Tally; Quant: Tally; Verbal: Tally; DI: Tally }
-        const newTally = (): Tally => ({ correct: 0, total: 0 })
+        const newTally = (): Tally => ({ correct: 0, total: 0, ms: 0 })
         const weeks = new Map<string, Bucket>()
         for (const s of sessions) {
           if (isReplaySession(s.slug as string, (s as { topic?: string }).topic))
@@ -206,13 +203,18 @@ export default async function AnalyticsPage() {
             }
           const total = (s.total_questions as number) ?? 0
           const correct = (s.correct_count as number) ?? 0
-          bucket.overall.total += total
-          bucket.overall.correct += correct
-          const sec = s.section as Section | string
-          if (sec === "Quant" || sec === "Verbal" || sec === "DI") {
-            bucket[sec].total += total
-            bucket[sec].correct += correct
+          const record = (tally: Tally) => {
+            tally.total += total
+            tally.correct += correct
+            if (total > 0) {
+              const ms = s.total_time_ms
+              tally.ms = tally.ms !== null && typeof ms === "number" && ms > 1000 * total
+                ? tally.ms + ms : null
+            }
           }
+          record(bucket.overall)
+          const sec = s.section as string
+          if (sec === "Quant" || sec === "Verbal" || sec === "DI") record(bucket[sec])
           weeks.set(key, bucket)
         }
 
@@ -224,12 +226,14 @@ export default async function AnalyticsPage() {
             const pct = (tal: Tally) =>
               tal.total > 0 ? (tal.correct / tal.total) * 100 : null
             const overallAcc = pct(b.overall)
+            const sample = (t: Tally) => ({
+              questions: t.total,
+              seconds: t.ms === null || t.total === 0 ? null : Math.round(t.ms / 1000 / t.total),
+            })
             return {
               weekKey,
-              weekLabel:
-                weekDate.toLocaleDateString("en-US", {
-                  month: "short",
-                }) + ` W${Math.ceil(weekDate.getDate() / 7)}`,
+              weekLabel: weekDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+              samples: { Overall: sample(b.overall), Quant: sample(b.Quant), Verbal: sample(b.Verbal), DI: sample(b.DI) },
               index: i,
               overallAccuracy: overallAcc !== null ? Math.round(overallAcc) : null,
               quant: pct(b.Quant) !== null ? Math.round(pct(b.Quant)!) : null,

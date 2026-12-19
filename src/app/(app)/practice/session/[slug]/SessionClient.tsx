@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import ResultsOverview from "./ResultsOverview"
 import ui from "./SessionClient.module.css"
 import {
   AlertTriangle,
@@ -1941,26 +1942,15 @@ export default function SessionClient({
         ? Math.round(incorrectPairs.reduce((s, p) => s + p.state.elapsedMs, 0) / incorrectPairs.length)
         : null
 
-    // One-sentence performance read — specific when the data supports it
-    let headline = "No answers submitted"
-    if (answeredCount > 0) {
-      if (accuracy >= 85) {
-        headline = correctCount === total ? "Clean sweep." : "Strong session."
-      } else if (accuracy >= 70) {
-        const weakDiff = difficultyBreakdown.find((d) => d.total >= 2 && d.correct / d.total < 0.6)
-        headline = weakDiff
-          ? `Solid overall — ${weakDiff.diff.toLowerCase()} questions are the gap.`
-          : "Solid session."
-      } else if (accuracy >= 50) {
-        const strongDiff = difficultyBreakdown.find(
-          (d) => d.total >= 2 && d.correct / d.total >= 0.85
-        )
-        headline = strongDiff
-          ? `${strongDiff.diff} questions are solid — push into the harder ones.`
-          : "Work in progress."
-      } else {
-        headline = "The foundation needs more work."
-      }
+    const resultRows = questions.map((q, i) => ({
+      outcome: !states[i].submitted ? "skipped" as const
+        : isQuestionCorrect(q, states[i]) ? "correct" as const : "incorrect" as const,
+      elapsedMs: states[i].elapsedMs,
+      confident: states[i].confidence === "high",
+    }))
+    const reviewQuestion = (index: number) => {
+      goTo(index)
+      setShowResults(false)
     }
 
     // Pacing note — only surfaces when the ratio is meaningfully off
@@ -1974,88 +1964,44 @@ export default function SessionClient({
       }
     }
 
-    // Next-step recommendation keyed to accuracy band. When the student
-    // performed well and the server identified a weak topic, name it
-    // directly — eliminates the "which area?" follow-up navigation.
-    // In the mid-accuracy band (LOW–SOLID), also surface the cross-topic
-    // weak area when it differs from the current topic: students building on
-    // one topic deserve to know which gap is costing them the most overall.
     const nextStepNote =
-      accuracy < LOW_ACCURACY
-        ? "Accuracy below 60% signals a concept gap. Revisiting the chapter before more practice compounds better."
+      answeredCount < total
+        ? `${total - answeredCount} skipped. Your score only reflects submitted answers. Try the full set before drawing conclusions about this topic.`
+        : accuracy < LOW_ACCURACY
+        ? "Review the method behind your misses before trying another set."
         : accuracy < SOLID_ACCURACY
-        ? weakestTopic && weakestTopic.topic !== topic
-          ? `Accuracy is building — one more focused session here will sharpen this topic. Across your full history, ${weakestTopic.topic} sits at ${Math.round(weakestTopic.accuracy * 100)}% accuracy. That's the highest-leverage target once this topic is solid.`
-          : "Accuracy is building. One more focused session on this topic before moving on."
-        : weakestTopic
-        ? `This topic is solid. Based on your practice history, ${weakestTopic.topic} is your weakest area right now — ${Math.round(weakestTopic.accuracy * 100)}% accuracy. That's where the points are.`
-        : "This topic is solid. Investing time in a weaker area is the highest-leverage move now."
+        ? "Try your missed questions again, then check the same skill on a fresh set."
+        : weakestTopic && weakestTopic.topic !== topic
+        ? `Your practice history shows ${Math.round(weakestTopic.accuracy * 100)}% accuracy on ${weakestTopic.topic}. Include it in your next set.`
+        : "Try a mixed set to see whether you can identify the right approach without a topic cue."
+    const insight = computeInsight(questions, states, section)
+    const hasDetails = difficultyBreakdown.length >= 2 || pacingNote || insight ||
+      (typeof skillLevel === "number" && typeof skillAttempts === "number" && skillAttempts > 0) ||
+      incorrectPairs.some(p => p.q.subtopic?.trim())
 
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <Link
-            href="/practice"
-            className="inline-flex items-center gap-1.5 text-xs text-[#888888] hover:text-[#F0F0F0] transition-colors"
-          >
-            <ArrowLeft className="w-3 h-3" />
-            Back to Practice
-          </Link>
-          <h1 className="text-2xl font-bold text-[#F0F0F0] mt-3">{headline}</h1>
-          <p className="text-sm text-[#888888] mt-1">
-            {topic} · {section}
-          </p>
-        </div>
-
-        <SaveStatusBanner status={saveStatus} onRetry={saveSession} />
-
-        {savedSessionId && (
-          <p className="text-[11px] text-[#888888]">
-            Session saved — revisit these results anytime at{" "}
-            <Link
-              href={`/practice/history/${savedSessionId}`}
-              className="underline underline-offset-2"
-              style={{ color: "#C9A84C" }}
-            >
-              session results
+      <div className="max-w-5xl mx-auto space-y-6">
+        <header>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#b5b3ae]">
+            <Link href="/practice" className="inline-flex items-center gap-1.5 hover:text-[#F0F0F0]">
+              <ArrowLeft size={14} aria-hidden /> Back to Practice
             </Link>
-            .
-          </p>
-        )}
-
-        {/* Core metrics + insight breakdown */}
-        <div
-          className="p-6 rounded-xl border"
-          style={{
-            borderColor: "rgba(201,168,76,0.2)",
-            backgroundColor: "rgba(201,168,76,0.04)",
-          }}
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-[#888888]">Accuracy</p>
-              <p className="text-3xl font-bold mt-2" style={{ color: "#C9A84C" }}>
-                {answeredCount ? `${accuracy}%` : "Not scored"}
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-[#888888]">Correct</p>
-              <p className="text-3xl font-bold mt-2 text-[#F0F0F0]">
-                {correctCount}
-                {answeredCount > 0 && (
-                  <span className="text-base font-normal text-[#888888]"> / {answeredCount}</span>
-                )}
-              </p>
-              {answeredCount < total && (
-                <p className="mt-1 text-xs text-[#A6A299]">{total - answeredCount} skipped</p>
-              )}
-            </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-[#888888]">Total time</p>
-              <p className="text-3xl font-bold mt-2 text-[#F0F0F0]">{formatDuration(totalTime)}</p>
-            </div>
+            {savedSessionId && (
+              <Link href={`/practice/history/${savedSessionId}`} className="inline-flex items-center gap-1.5 hover:text-[#e8c97a]">
+                <Check size={14} color="#3ecf8e" aria-hidden /> Saved in history <ArrowRight size={13} aria-hidden />
+              </Link>
+            )}
           </div>
+          <p className="mt-5 text-sm font-medium text-[#C9A84C]">{section} · Session results</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold text-[#F0F0F0] sm:text-4xl">{topic}</h1>
+        </header>
+        <SaveStatusBanner status={saveStatus} onRetry={saveSession} />
+        <ResultsOverview rows={resultRows} totalTime={totalTime} formatTime={formatDuration} onReview={reviewQuestion} />
 
+        {hasDetails && answeredCount > 0 && (
+          <details className="border-y border-white/10 py-4 text-sm text-[#c0c0c0]">
+            <summary className="cursor-pointer font-medium hover:text-[#e8c97a]">Session breakdown</summary>
+            <div className="space-y-4 pt-2">
           {/* Difficulty breakdown — only when questions span 2+ levels */}
           {difficultyBreakdown.length >= 2 && (
             <div className="mt-6 pt-5 border-t border-white/[0.06]">
@@ -2229,14 +2175,10 @@ export default function SessionClient({
                 </div>
               )
             })()}
-        </div>
 
-        {(() => {
-          const insight = computeInsight(questions, states, section)
-          if (!insight) return null
-          return (
-            <div className="p-5 rounded-xl border border-white/[0.08] bg-[#111111]">
-              <p className="text-[10px] uppercase tracking-widest text-[#888888] mb-3">
+          {insight && (
+            <div className="py-3">
+              <p className="text-xs font-medium text-[#e8c97a] mb-2">
                 {insight.label}
               </p>
               <p className="text-sm text-[#C0C0C0] leading-relaxed">{insight.observation}</p>
@@ -2245,93 +2187,7 @@ export default function SessionClient({
                 <p className="text-xs text-[#888888] leading-relaxed">{insight.nextStep}</p>
               </div>
             </div>
-          )
-        })()}
-
-        {/* High-confidence misses — surfaces only when the student rated a question
-            "high" and got it wrong. These are the most important mistakes in the
-            session: the gap between felt certainty and actual error reveals a
-            misconception, not just a knowledge gap. Reviewing them first is the
-            highest-leverage post-session action. */}
-        {(() => {
-          const hcMisses = questions
-            .map((q, i) => ({ q, state: states[i], idx: i }))
-            .filter(
-              ({ q, state }) =>
-                state.submitted &&
-                state.confidence === "high" &&
-                !isQuestionCorrect(q, state)
-            )
-          if (hcMisses.length === 0) return null
-          return (
-            <div
-              className="p-5 rounded-xl border"
-              style={{
-                borderColor: "rgba(255,153,102,0.22)",
-                backgroundColor: "rgba(255,100,50,0.03)",
-              }}
-            >
-              <p
-                className="text-[10px] uppercase tracking-widest mb-1"
-                style={{ color: "#FF9966" }}
-              >
-                High-confidence misses &middot; {hcMisses.length}
-              </p>
-              <p className="text-xs leading-relaxed mb-4" style={{ color: "#888888" }}>
-                {hcMisses.length === 1
-                  ? "You rated this question as high-confidence, then got it wrong."
-                  : `You rated these ${hcMisses.length} questions as high-confidence, then got them wrong.`}{" "}
-                That gap between certainty and error is the highest-signal data in a session — it points to a specific misconception, not a knowledge gap. Review {hcMisses.length === 1 ? "it" : "them"} before anything else.
-              </p>
-              <div className="space-y-2">
-                {hcMisses.map(({ q, state, idx }) => (
-                  <button
-                    key={q.id}
-                    onClick={() => {
-                      goTo(idx)
-                      setShowResults(false)
-                    }}
-                    className="w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-colors hover:bg-white/[0.02] group"
-                    style={{
-                      borderColor: "rgba(255,153,102,0.12)",
-                      backgroundColor: "rgba(255,68,68,0.025)",
-                    }}
-                  >
-                    <div
-                      className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                      style={{ backgroundColor: "rgba(255,68,68,0.1)" }}
-                    >
-                      <X className="w-3.5 h-3.5" style={{ color: "#FF4444" }} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs" style={{ color: "#888888" }}>
-                        Q{idx + 1} &middot; {q.subtopic} &middot; {q.difficulty}
-                      </p>
-                      <p className="text-sm text-[#F0F0F0] truncate mt-0.5">
-                        {q.prompt.replace(/\s+/g, " ").slice(0, 90)}
-                      </p>
-                      {state.selected !== null && (
-                        <p
-                          className="text-xs mt-1 truncate"
-                          style={{ color: "rgba(255,153,102,0.75)" }}
-                        >
-                          You chose {letterFor(state.selected)}
-                          {q.options[state.selected]
-                            ? ` — ${q.options[state.selected].replace(/\s+/g, " ").slice(0, 55)}`
-                            : ""}
-                        </p>
-                      )}
-                    </div>
-                    <ArrowRight
-                      className="w-4 h-4 flex-shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-                      style={{ color: "#FF9966" }}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )
-        })()}
+          )}
 
         {(() => {
           // Subtopic-level breakdown of wrong answers — surfaces the
@@ -2385,6 +2241,10 @@ export default function SessionClient({
           )
         })()}
 
+            </div>
+          </details>
+        )}
+
         {savedSessionId && answeredCount - correctCount > 0 && (
           <Link
             href={`/error-log?session_id=${savedSessionId}`}
@@ -2419,47 +2279,28 @@ export default function SessionClient({
           </Link>
         )}
 
-        {/* Review list — wrong answers only by default, toggle to show all */}
         {(() => {
-          const wrongIndices = questions
-            .map((q, i) => ({ q, i, state: states[i] }))
-            .filter(({ q, state }) => state.submitted && !isQuestionCorrect(q, state))
-          const displayItems = showAllReview
-            ? questions.map((q, i) => ({ q, i, state: states[i] }))
-            : wrongIndices
-          const hasWrong = wrongIndices.length > 0
+          const all = questions.map((q, i) => ({ q, i, state: states[i] }))
+          const pending = all.filter(({ i }) => resultRows[i].outcome !== "correct")
+          const includeAll = showAllReview || pending.length === 0
+          const displayItems = includeAll ? all : pending
 
           return (
             <div>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-sm font-semibold uppercase tracking-widest text-[#888888]">
-                  {showAllReview
-                    ? `All questions · ${questions.length}`
-                    : hasWrong
-                    ? `Incorrect · ${wrongIndices.length}`
-                    : "All correct"}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 className="text-lg font-display font-semibold text-[#f0f0f0]">
+                  {includeAll ? `All questions · ${total}`
+                    : answeredCount === correctCount ? `Skipped · ${pending.length}`
+                    : answeredCount < total ? `Incorrect or skipped · ${pending.length}`
+                    : `Incorrect · ${pending.length}`}
                 </h2>
-                {hasWrong && (
-                  <button
-                    onClick={() => setShowAllReview((v) => !v)}
-                    className="text-[11px] transition-colors"
-                    style={{ color: "#888888" }}
-                  >
-                    {showAllReview ? "Wrong only" : `Show all ${questions.length}`}
+                {pending.length > 0 && pending.length < total && (
+                  <button onClick={() => setShowAllReview(v => !v)} className="py-2 text-sm text-[#e8c97a]">
+                    {includeAll ? "Needs review only" : `Show all ${total}`}
                   </button>
                 )}
               </div>
-
-              {!hasWrong ? (
-                <div
-                  className="p-5 rounded-xl border border-white/[0.06] text-center"
-                  style={{ backgroundColor: "rgba(62,207,142,0.03)" }}
-                >
-                  <p className="text-sm text-[#3ECF8E] font-semibold">All correct</p>
-                  <p className="text-xs text-[#888888] mt-1">Nothing to review here.</p>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-white/[0.08] bg-[#111111] overflow-hidden">
+              <div className="rounded-lg border border-white/[0.08] bg-[#111111] overflow-hidden">
                   {displayItems.map(({ q, i, state }, listIdx) => {
                     const isCorrect = isQuestionCorrect(q, state)
                     const isWrong = state.submitted && !isCorrect
@@ -2467,10 +2308,7 @@ export default function SessionClient({
                     return (
                       <button
                         key={q.id}
-                        onClick={() => {
-                          goTo(i)
-                          setShowResults(false)
-                        }}
+                        onClick={() => reviewQuestion(i)}
                         className={`w-full flex items-center justify-between p-4 hover:bg-white/[0.02] transition-colors text-left ${
                           !isLast ? "border-b border-white/[0.05]" : ""
                         }`}
@@ -2500,9 +2338,9 @@ export default function SessionClient({
                           <div className="min-w-0">
                             <p
                               className="text-xs"
-                              style={{ color: isWrong ? "rgba(255,107,107,0.75)" : "#555555" }}
+                              style={{ color: isWrong ? "#FF8888" : "#b5b3ae" }}
                             >
-                              Q{i + 1} · {q.subtopic} · {q.difficulty}
+                              Q{i + 1} · {q.subtopic && `${q.subtopic} · `}{q.difficulty}
                               {isWrong && state.confidence && state.confidence !== "low" && (
                                 <span
                                   className="ml-1.5 inline-flex items-center px-1 py-px rounded text-[9px] font-semibold uppercase tracking-wide"
@@ -2523,15 +2361,14 @@ export default function SessionClient({
                         </div>
                         <span
                           className="text-xs flex-shrink-0 ml-3"
-                          style={{ color: isWrong ? "rgba(255,107,107,0.6)" : "#888888" }}
+                          style={{ color: isWrong ? "#FF8888" : "#b5b3ae" }}
                         >
                           {state.submitted ? formatDuration(state.elapsedMs) : "skipped"}
                         </span>
                       </button>
                     )
                   })}
-                </div>
-              )}
+              </div>
             </div>
           )
         })()}
@@ -2835,6 +2672,11 @@ export default function SessionClient({
         <Link href="/practice">
           <ArrowLeft size={14} aria-hidden /> Exit session
         </Link>
+        {finished && currentState.submitted && (
+          <button type="button" className="py-2 text-[#e8c97a]" onClick={() => setShowResults(true)}>
+            Back to results
+          </button>
+        )}
         {setLabel && <span>{setLabel}</span>}
         {!finished && (
           <p data-alert={!!resumeWarning} role="status" className="inline-flex items-center gap-1.5">
