@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import ResultsOverview from "@/app/(app)/practice/session/[slug]/ResultsOverview"
 import { readFileSync } from "node:fs"
 import {
   dropBlankAttempts,
@@ -36,9 +39,16 @@ describe("practice save and restart ordering", () => {
   })
 
   it("shows the attempted denominator and reports skipped questions separately", () => {
-    expect(source).toContain(" / {answeredCount}</span>")
-    expect(source).toContain("{total - answeredCount} skipped")
-    expect(source).not.toContain(" / {total}</span>")
+    expect(source).toContain("<ResultsOverview rows={resultRows}")
+    const outcomes = ["correct", "incorrect", "correct", "skipped"] as const
+    const html = renderToStaticMarkup(createElement(ResultsOverview, {
+      rows: outcomes.map(outcome => ({ outcome, elapsedMs: 60000, confident: false })),
+      totalTime: 240000, formatTime: String, onReview: () => {},
+    }))
+    expect(html).toContain("2 of 3 correct")
+    expect(html).toContain("1 skipped")
+    expect(html).toContain("67%")
+    expect(html).not.toContain("2 of 4 correct")
   })
 })
 
