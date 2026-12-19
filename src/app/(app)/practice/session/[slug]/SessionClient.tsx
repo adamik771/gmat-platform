@@ -1286,6 +1286,7 @@ export default function SessionClient({
   const [resumeHydrated, setResumeHydrated] = useState(false)
   const [resumeRestored, setResumeRestored] = useState(false)
   const [resumePreviousVersion, setResumePreviousVersion] = useState(false)
+  const [restoredAt, setRestoredAt] = useState(0)
   const restoredRef = useRef(false)
   // Restore the full attempt — not just deck order — from the newer local
   // write-through copy, falling back to the server copy for another device.
@@ -1322,6 +1323,7 @@ export default function SessionClient({
         setQuestionStart(startedAt)
         setNow(Date.now())
         setResumeRestored(true)
+        setRestoredAt(restored.snapshot.updatedAt)
         setResumePreviousVersion(restored.previousVersion)
       }
     } catch {
@@ -1419,12 +1421,17 @@ export default function SessionClient({
       currentElapsedMs: runningMs,
       mode,
       isReplay,
-      updatedAt: Date.now(),
+      ...(slug === "custom" ? { customTopic: topic, customSection: section } : {}),
+      ...(slug === "custom" && isReplay ? { customSourceIds: questionsProp.map(q => q.id) } : {}),
+      // A second device's clock may be slightly ahead. Never demote the
+      // validated checkpoint below an older server copy on the next refresh.
+      updatedAt: Math.max(restoredAt, Date.now()),
     }
-  }, [currentIdx, isReplay, mode, questionStart, questions, slug, states, userId])
+  }, [currentIdx, isReplay, mode, questionStart, questions, questionsProp, restoredAt, section, slug, states, topic, userId])
 
   const resumeSnapshotRef = useRef<PracticeResumeSnapshot | null>(null)
   const lastCheckpoint = useRef<string | null>(null)
+  const pendingCheckpoint = useRef<(() => void) | null>(null)
   const pendingMirror = useRef<Promise<void>>(Promise.resolve())
   const [resumeWarning, setResumeWarning] = useState("")
   resumeSnapshotRef.current =
@@ -1435,6 +1442,14 @@ export default function SessionClient({
   const mirrorCheckpoint = useCallback((body: string | null, storedLocally = false) => {
     pendingMirror.current = pendingMirror.current.then(async () => {
       if (body !== null && body !== lastCheckpoint.current) return
+      if (body !== null && storedLocally) {
+        try {
+          // A newer tab may have replaced or completed this pending attempt.
+          if (window.localStorage.getItem(resumeStorageKey) !== body) return
+        } catch {
+          // Storage can become unavailable after a successful local write.
+        }
+      }
       let ok = false
       try {
         const response = await fetch("/api/practice-resume", {
@@ -1453,10 +1468,11 @@ export default function SessionClient({
           : "Progress could not be saved. Keep this tab open.")
       }
     })
-  }, [])
+  }, [resumeStorageKey])
 
   const clearActiveResume = useCallback(() => {
     resumeSnapshotRef.current = null
+    pendingCheckpoint.current = null
     const previous = lastCheckpoint.current
     lastCheckpoint.current = null
     setResumeWarning("")
@@ -1487,7 +1503,13 @@ export default function SessionClient({
     } catch {
       // Private browsing / quota — server sync remains available.
     }
-    const timer = window.setTimeout(() => mirrorCheckpoint(body, storedLocally), 700)
+    const send = () => {
+      if (pendingCheckpoint.current !== send) return
+      pendingCheckpoint.current = null
+      mirrorCheckpoint(body, storedLocally)
+    }
+    pendingCheckpoint.current = send
+    const timer = window.setTimeout(send, 700)
     return () => window.clearTimeout(timer)
   }, [
     finished,
@@ -1498,13 +1520,19 @@ export default function SessionClient({
     resumeStorageKey,
   ])
 
+  // Client-side navigation unmounts the runner without firing pagehide. Flush
+  // only the still-debounced write, not a finished or already-synced session.
+  useEffect(() => () => {
+    if (resumeSnapshotRef.current) pendingCheckpoint.current?.()
+  }, [])
+
   // Capture the live timer as the page leaves. The local copy is exact to the
   // latest render; keepalive gives the server copy the same best-effort update.
   useEffect(() => {
     function onPageHide() {
       const snapshot = resumeSnapshotRef.current
       if (!snapshot) return
-      const body = JSON.stringify({ ...snapshot, updatedAt: Date.now() })
+      const body = JSON.stringify({ ...snapshot, updatedAt: Math.max(snapshot.updatedAt, Date.now()) })
       try {
         const stored = window.localStorage.getItem(resumeStorageKey)
         if (stored && stored !== lastCheckpoint.current) return
@@ -1660,6 +1688,8 @@ export default function SessionClient({
     // reinforcement, but not fresh evidence. Marking the saved slug
     // (`redo-…`) lets accuracy metrics and adaptivity exclude them.
     setIsReplay(opts.replay ?? false)
+    setRestoredAt(0)
+    setResumeRestored(false)
     // A deliberate new attempt must not resurrect the previous checkpoint.
     clearActiveResume()
     setQuestions(qs)

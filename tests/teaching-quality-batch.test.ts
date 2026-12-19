@@ -97,11 +97,16 @@ describe("teaching corrections and their delivery", () => {
         { id: "test2", label: "Test 2", count: 10, questionIds: [], estimatedMinutes: 20, difficultyMix: { easy: 0, medium: 0, hard: 10 } },
       ] },
     ]
-    const html = renderToStaticMarkup(createElement(PracticeClient, { chapterGroups: groups, targetScore: 735, lockTestsBeyond: 1, attemptsBySlug: { test1: { lastCorrect: 4, lastTotal: 8, attempts: 1 } } }))
+    const sessionId = "143d91c5-6b24-48cb-aafa-4f2819f603e0"
+    const html = renderToStaticMarkup(createElement(PracticeClient, { chapterGroups: groups, targetScore: 735, lockTestsBeyond: 1, attemptsBySlug: { test1: { sessionId, lastCorrect: 4, lastTotal: 8, attempts: 1 } } }))
     expect(html).toContain("Goal 735")
     expect(html).not.toContain("means scoring")
     expect(html).not.toContain("aim ")
     expect(html).toContain("last 50%")
+    expect(html).toContain(`href="/practice/history/${sessionId}"`)
+    expect(html).toContain('href="/practice/session/test1"')
+    expect(html).toContain("Retake")
+    expect(html).not.toContain('href="/practice/session/test2"')
     expect(html).toContain('href="/chapters/quant-04-method-selection"')
     expect(html).toContain('href="/pricing"')
     expect(html).not.toContain("Coming soon")
