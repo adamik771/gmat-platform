@@ -16,19 +16,15 @@ import {
   CheckCircle,
   Clock,
   ExternalLink,
-  RotateCcw,
   Sparkles,
   Target,
   TrendingDown,
-  Wrench,
 } from "lucide-react"
-import { getAllChapters, getAllQuestions } from "@/lib/content"
+import { getAllChapters, getAllQuestions, getQuestionSets } from "@/lib/content"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
-  buildWeeklyCadence,
   computeStudyPlan,
   pickNextChapters,
-  type DailySuggestion,
   type FocusAction,
   type StudyPlanOutput,
   type WeakArea,
@@ -51,23 +47,30 @@ import {
   type PersonaTag,
 } from "@/lib/personas"
 import { gatherFlaggedQuestionIds } from "@/lib/mock"
-import { getUserState } from "@/lib/user-state"
+import { getUserStateForWrite } from "@/lib/user-state"
+import { defaultPreferences, readSavedPlan, validDay } from "@/lib/planner-preferences"
+import type { Lesson, PlannerInput } from "@/lib/weekly-planner"
+import WeeklyPlanner from "./WeeklyPlanner"
 import { buildActivitySummary } from "@/lib/activity-summary"
 
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 export default async function StudyPlanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ welcome?: string }>
+  searchParams: Promise<{ welcome?: string; view?: string }>
 }) {
   // One-time "you're all set" confirmation when arriving from onboarding
   // (?welcome=1) — the visible "your plan adapted" signal beta testers wanted.
   // Rendered in BOTH the pre-baseline early-return and the full plan below, so
   // a brand-new user (officialExamCount === 0) still sees it.
-  const justOnboarded = (await searchParams).welcome === "1"
+  const params = await searchParams
+  const justOnboarded = params.welcome === "1"
+  const details = params.view === "details"
   const tz = await getUserTz()
-  const welcomeBanner = justOnboarded ? (
+  const welcomeBanner = details ? (
+    <Link href="/study-plan" className="text-sm text-[#e3c578]">Back to weekly plan</Link>
+  ) : justOnboarded ? (
     <div
       className="flex items-start gap-3 px-5 py-4 rounded-2xl border"
       style={{
@@ -121,7 +124,8 @@ export default async function StudyPlanPage({
     } = await supabase.auth.getUser()
 
     if (user) {
-      const state = await getUserState(supabase, user)
+      const { state, errored } = await getUserStateForWrite(supabase, user)
+      if (errored) return <PlanUnavailable />
       officialEntries = parseOfficialExamEntries(state)
       examDate = (user.user_metadata?.exam_date as string | null) ?? null
       const rawTarget = user.user_metadata?.target_score
@@ -129,8 +133,7 @@ export default async function StudyPlanPage({
         typeof rawTarget === "number" && Number.isInteger(rawTarget)
           ? rawTarget
           : null
-      // The onboarding wizard's hours-per-week answer — shapes the weekly
-      // cadence (weak-areas-first when low, a rest day when high).
+      // Use the onboarding goal until the learner sets a custom weekly schedule.
       const rawHours = (
         user.user_metadata?.onboarding as { weeklyHours?: unknown } | undefined
       )?.weeklyHours
@@ -157,6 +160,7 @@ export default async function StudyPlanPage({
       // baseline" card sat permanently on top of Today's Focus even after
       // the student had entered their exam (friend-reported bug).
       const metaOfficial = state.official_exam_scores
+      if (Array.isArray(metaOfficial) && metaOfficial.length > 0 && !officialEntries.length) return <PlanUnavailable />
       const officialScores: Array<{
         date?: unknown
         total?: unknown
@@ -183,6 +187,65 @@ export default async function StudyPlanPage({
         const latest = firstAttempts[firstAttempts.length - 1]
         officialBaseline = latest.total as number
         baselineExamDate = latest.date as string
+      }
+
+      const saved = readSavedPlan(state.weekly_planner)
+      if (saved) {
+        const minutes = saved.slots.reduce((n, m) => n + m, 0)
+        weeklyHoursTarget = minutes ? Math.round(minutes / 6) / 10 : null
+      }
+      if (!details) {
+        if (state.weekly_planner != null && !saved) return <PlanUnavailable />
+        const todayIso = localDayIso(new Date(), tz)
+        const [signals, recent] = await Promise.all([
+          computeStudyPlan(supabase, user.id, {
+            targetScore, examDate, flaggedQuestionIds: gatherFlaggedQuestionIds(state), officialExamCount,
+          }),
+          supabase.from("practice_sessions").select("slug, created_at, total_questions")
+            .eq("user_id", user.id).order("created_at", { ascending: false }).limit(500),
+        ])
+        if (recent.error) return <PlanUnavailable />
+        const bank = new Map(getAllQuestions().map(q => [q.id, q]))
+        const chapters = getAllChapters()
+        const read = (ch: typeof chapters[number]) => isChapterRead(ch.sections, readProgress[ch.slug]?.sectionsRead)
+        const { readingQueue } = pickNextChapters(chapters, read, ch =>
+          Object.values(readProgress[ch.slug]?.sectionsRead ?? {}).some(Boolean))
+        const curriculum: Lesson[] = [...readingQueue, ...chapters.filter(read)].map(ch => {
+          const pretest = ch.sections.flatMap(s => s.pretestQuestionIds)
+            .map(id => bank.get(id)).filter(q => q && !q.twoPartColumns && q.options.length)
+          const progress = readProgress[ch.slug] as {
+            questions?: Record<string,{submitted?:boolean;selected?:number;skipped?:boolean}>
+          } | undefined
+          const submitted = pretest.filter(q => q && progress?.questions?.[q.id]?.submitted)
+          const passed = pretest.length >= 2 && pretest.every(q => {
+            if (!q) return false
+            const answer = progress?.questions?.[q.id]
+            return answer?.submitted && !answer.skipped && answer.selected === q.correctAnswer
+          })
+          return {
+            key: "chapter-"+ch.slug, title: ch.title, section: ch.section, read: read(ch),
+            href: "/chapters/"+ch.slug,
+            pretest: pretest.length < 2 ? undefined : passed ? "passed" :
+              submitted.length === pretest.length ? "attempted" : "ready",
+          }
+        })
+        const practice = recent.data.map(r => ({
+          day: localDayIso(new Date(r.created_at), tz), count: Number(r.total_questions), slug: String(r.slug),
+        }))
+        const input: PlannerInput = {
+          todayIso, examDate: validDay(examDate) ? examDate : null, target: targetScore, baseline: officialBaseline,
+          mockCount: new Set(practice.filter(r=>r.slug.startsWith("mock-")).map(r=>r.day)).size,
+          official: officialEntries, weak: signals.weakAreas, reviews: signals.reviewDueCount,
+          chapters: curriculum, practice: practice.filter(r => r.day >= new Date(Date.parse(todayIso)-7*86400000).toISOString().slice(0,10)),
+          drills: getQuestionSets().map(set => ({
+            key: "drill-"+set.slug, section: set.section, title: set.topic, href: "/practice/session/"+set.slug,
+          })),
+        }
+        return <>
+          {welcomeBanner}
+          <WeeklyPlanner key={user.id+todayIso+(saved?.revision ?? "")} owner={user.id}
+            input={input} initial={saved ?? defaultPreferences(weeklyHoursTarget)} revision={saved?.revision ?? null} />
+        </>
       }
 
       const activityNow = new Date()
@@ -428,8 +491,9 @@ export default async function StudyPlanPage({
       }
     }
   } catch {
-    // Supabase unavailable — render with empty defaults.
+    return <PlanUnavailable />
   }
+  if (!details) return <PlanUnavailable />
 
   // ---------- Derived: next chapters on the guided path ----------
   // getAllChapters() returns the guided-path order; a chapter is read when
@@ -455,30 +519,11 @@ export default async function StudyPlanPage({
   // "Welcome to the GMAT" as next after they've moved on (see pickNextChapters).
   const {
     upcoming: upcomingChapters,
-    readingQueue: nextReadingQueue,
   } = pickNextChapters(pathChapters, isChapterReadHere, isChapterEngaged)
   const chaptersDoneCount = pathChapters.length - incompleteChapters.length
   const totalChapters = pathChapters.length
 
-  // ---------- Adaptive weekly cadence ----------
-  // Adapts to the student's state: injects review days when the queue is
-  // hot, and weak-topic chapter days when weak areas exist. Falls back
-  // to guided-path chapter reads / practice if nothing else signals.
-  const adaptivePlan =
-    plan ??
-    ({
-      todaysFocus: [],
-      weakAreas: [],
-      reviewDueCount: pendingMistakeCount,
-    } as StudyPlanOutput)
-  const weeklyCadence = buildWeeklyCadence(
-    adaptivePlan,
-    nextReadingQueue.map((ch) => ({ slug: ch.slug, title: ch.title })),
-    weeklyHoursTarget
-  )
-  const suggestionByKey = new Map<string, DailySuggestion>()
-
-  // ---------- Derived: calendar for the current week (Sun → Sat) ----------
+  // ---------- Derived: calendar for the current week (Mon → Sun) ----------
   // The USER's current week (tz cookie), not the server's — on UTC
   // production servers the whole calendar could sit on the wrong day for
   // evening users. Day arithmetic runs on date-only ISO strings parsed
@@ -486,7 +531,7 @@ export default async function StudyPlanPage({
   const todayIso = localDayIso(new Date(), tz)
   const todayMs = Date.parse(todayIso)
   const DAY_MS = 86400000
-  const todayDow = new Date(todayMs).getUTCDay()
+  const todayDow = (new Date(todayMs).getUTCDay() + 6) % 7
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const dMs = todayMs + (i - todayDow) * DAY_MS
     const key = new Date(dMs).toISOString().slice(0, 10)
@@ -498,23 +543,6 @@ export default async function StudyPlanPage({
       isPast: dMs < todayMs,
       hasActivity: activityDays.has(key),
     }
-  })
-
-  // Walk future days and assign a pre-computed suggestion from the
-  // adaptive cadence. Today isn't given a calendar suggestion — the
-  // "Today's focus" card above owns that.
-  //
-  // Index by WEEKDAY POSITION, not a running counter: the counter version
-  // gave the first future day cadence[0] every day, so the whole week's
-  // suggestions silently shifted forward one cell each real day ("Wed:
-  // Practice set" became "Wed: read chapter X" when Wednesday arrived),
-  // and slot 6 — the high-band "Light review + rest" day — was
-  // unreachable (max 6 future days). Weekday-anchored, a given day keeps
-  // its suggestion all week and the rest day lands on Saturday.
-  weekDays.forEach((day, i) => {
-    if (day.isPast || day.isToday) return
-    const suggestion = weeklyCadence[i]
-    if (suggestion) suggestionByKey.set(day.key, suggestion)
   })
 
   // ---------- Derived: exam readiness ----------
@@ -1025,7 +1053,7 @@ export default async function StudyPlanPage({
         <section className="border-t border-white/10 pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[13px] font-medium text-[#e8c97a]">Study time · last 7 days</h2>
-            <Link href="/onboarding" className="py-1 text-xs text-[#b5b3ae] underline underline-offset-4">{weeklyHoursTarget ? "Edit goal" : "Set goal"}</Link>
+            <Link href="/study-plan" className="py-1 text-xs text-[#b5b3ae] underline underline-offset-4">Weekly plan</Link>
           </div>
           <p className="mt-2 font-display text-3xl font-semibold text-[#f0f0f0]">
             {roundedStudyHours.toFixed(1)} h
@@ -1079,7 +1107,7 @@ export default async function StudyPlanPage({
                 ) : upcomingDate && day.key >= upcomingDate ? (
                   <span className="text-xs text-[#e8c97a]">{day.key === upcomingDate ? "Exam day" : "Open"}</span>
                 ) : (
-                  <SuggestionCell suggestion={suggestionByKey.get(day.key) ?? null} />
+                  <Link href="/study-plan" className="text-xs text-[#e8c97a]">View plan</Link>
                 )}
               </div>
             )
@@ -1421,55 +1449,12 @@ export default async function StudyPlanPage({
   )
 }
 
-/**
- * Inline suggestion card for a future day in the weekly calendar. Each
- * DailySuggestion from the adaptive engine maps to a one-icon + one-label
- * cell that links directly to the suggested surface.
- */
-function SuggestionCell({
-  suggestion,
-}: {
-  suggestion: DailySuggestion | null
-}) {
-  if (!suggestion) {
-    return <p className="text-xs text-[#888888]">Open</p>
-  }
-
-  const iconMap: Record<DailySuggestion["type"], typeof BookOpen> = {
-    practice: Wrench,
-    review: RotateCcw,
-    chapter: Sparkles,
-    mock: Target,
-  }
-  const colorMap: Record<DailySuggestion["type"], string> = {
-    practice: "#888888",
-    review: "#C9A84C",
-    chapter: "#C9A84C",
-    mock: "#C9A84C",
-  }
-  const typeLabel: Record<DailySuggestion["type"], string> = {
-    practice: "Practice",
-    review: "Review",
-    chapter: "Chapter",
-    mock: "Mock",
-  }
-  const Icon = iconMap[suggestion.type]
-  const color = colorMap[suggestion.type]
-
-  return (
-    <Link
-      href={suggestion.href}
-      className="flex min-w-0 flex-wrap items-center gap-1 text-left hover:opacity-90 sm:flex-col sm:items-start"
-    >
-      <Icon className="w-3 h-3" style={{ color }} />
-      <p className="text-[9px] uppercase tracking-[0.22em] text-[#888888] font-semibold">
-        {typeLabel[suggestion.type]}
-      </p>
-      <p className="text-xs text-[#C0C0C0] leading-snug [overflow-wrap:anywhere]">
-        {suggestion.label}
-      </p>
-    </Link>
-  )
+function PlanUnavailable() {
+  return <div className="py-10 text-center">
+    <h1 className="text-xl font-semibold">Couldn’t load your study plan</h1>
+    <p className="my-4 text-[#b5b3ae]">Your saved work hasn’t been changed.</p>
+    <a href="/study-plan" className="text-[#e3c578] underline">Try again</a>
+  </div>
 }
 
 /**

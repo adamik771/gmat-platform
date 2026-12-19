@@ -18,6 +18,7 @@ export const USER_STATE_KEYS = [
   "topic_skill_levels",
   "official_exam_scores",
   "active_practice",
+  "weekly_planner",
 ] as const
 
 export type UserStateKey = (typeof USER_STATE_KEYS)[number]
