@@ -1,4 +1,5 @@
 import { getAllQuestions } from "@/lib/content"
+import { builderEligibility } from "@/lib/advanced-review"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
   PAYWALL_ENABLED,
@@ -46,7 +47,9 @@ export default async function TestBuilderPage() {
   // Playability filter matches the session route — skip anything with no
   // options (shouldn't happen now that TPA parses into row-label options,
   // but the guard stays as a safety net).
-  const allQuestions = getAllQuestions().filter((q) => q.options.length > 0)
+  const allQuestions = getAllQuestions().filter(
+    (q) => q.options.length > 0 && builderEligibility(q.id) !== "hold"
+  )
 
   // Attempt history so generation can prefer never-attempted questions and
   // the UI can say when the filters force repeats. Passage-aware: a question
@@ -101,6 +104,7 @@ export default async function TestBuilderPage() {
     section: q.section,
     topic: q.topic,
     difficulty: q.difficulty,
+    hardEligible: !!q.challengeFor || builderEligibility(q.id) === "hard",
     type: q.type,
     correctAnswerLetter: q.correctAnswerLetter,
     lastSeenAt: lastSeen.get(q.id),

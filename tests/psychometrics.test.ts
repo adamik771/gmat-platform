@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { assessDifficultyFit, computeItemStats, proportionInterval, summariseBankHealth, type PsychometricsInput } from "@/lib/psychometrics"
+import { assessDifficultyFit, calibrationReport, computeItemStats, proportionInterval, summariseBankHealth, type PsychometricsInput } from "@/lib/psychometrics"
 
 function attempt(overrides: Partial<PsychometricsInput> = {}): PsychometricsInput {
   return { id: "a1", user_id: "u1", question_id: "q1", section: "Quant", topic: "Arithmetic", is_correct: true,
@@ -7,6 +7,25 @@ function attempt(overrides: Partial<PsychometricsInput> = {}): PsychometricsInpu
 }
 
 describe("item statistics", () => {
+  it("reports only anonymous first attempts and suppresses small time samples separately", () => {
+    const bank = [{ id: "q1", section: "Quant" as const, difficulty: "Advanced" as const,
+      type: "Problem Solving", options: ["no", "yes"], correctAnswer: 1 }]
+    const rows = [9, 12, 86, 70, 63, 41].map((seconds, i) => attempt({
+      user_id: "private-" + i, selected_answer: i ? 1 : 0, is_correct: i !== 0, time_spent_ms: seconds * 1000,
+    }))
+    const few = calibrationReport(rows.slice(0, 4), bank)
+    expect(few.cohorts).toEqual([])
+    expect(few.advanced).toEqual([{ id: "q1", fit: "insufficient" }])
+    const limited = calibrationReport([...rows.slice(0, 4), { ...rows[4], time_spent_ms: 0 }], bank)
+    expect(limited.advanced[0]).toMatchObject({ attempts: 5, timed: null, medianSeconds: null })
+    for (const invalid of [{ hints_revealed: 1 }, { selected_answer: 0 }, { selected_answer: null }, { eligibleSession: false }]) {
+      const report = calibrationReport([...rows, attempt({ selected_answer: 1, ...invalid }),
+        attempt({ selected_answer: 1, created_at: "2026-09-02T10:00:00Z" })], bank)
+      expect(report.advanced[0]).toMatchObject({ attempts: 6, correct: 5, timed: 6, medianSeconds: 52 })
+      expect(JSON.stringify(report)).not.toContain("private-")
+    }
+  })
+
   it("does not call one student's 20 repetitions a broken item", () => {
     const rows = Array.from({ length: 20 }, (_, i) => attempt({ id: `a${i}`, created_at: new Date(Date.UTC(2026, 8, 1, 10, i)).toISOString(), is_correct: i % 2 === 0 }))
     const [item] = computeItemStats(rows)

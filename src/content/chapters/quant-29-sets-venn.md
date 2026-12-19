@@ -150,14 +150,19 @@ That compact formula — **n₂ = (sum of singles) − t − 2·n₃** — is wo
 - n₃ = (S − t − n₂)/2 = (58 − 40 − 14)/2 = 4/2 = **2**.
 - Cross-check with identity 1: n₁ = t − n₂ − n₃ = 40 − 14 − 2 = 24, all non-negative whole numbers. Consistent.
 
-**Worked example.** (hard) On a team of 60 athletes, every athlete plays at least one of three sports. 33 play soccer, 28 play basketball, 24 play tennis. 8 athletes play exactly two of the three sports. How many play all three?
+**Worked example.** A team of 60 athletes offers three sports. There are 33 soccer players, 28 basketball players and 23 tennis players. Three times as many athletes play exactly two sports as play none of these sports. Twice as many play all three as play none. How many play all three?
 
-- t = 60, sum of singles = 33 + 28 + 24 = 85, n₂ = 8, solve for n₃.
-- Identity 1: n₁ + n₂ + n₃ = 60 → n₁ + 8 + n₃ = 60 → n₁ = 52 − n₃.
-- Identity 2: n₁ + 2n₂ + 3n₃ = 85 → n₁ + 16 + 3n₃ = 85 → n₁ + 3n₃ = 69.
-- Substitute n₁ = 52 − n₃: (52 − n₃) + 3n₃ = 69 → 52 + 2n₃ = 69 → 2n₃ = 17 → n₃ = 8.5.
+The 84 roster entries exceed the number of athletes by 24. To see what those extra entries mean, **start by giving everyone one entry**, even the athletes who play none of the three sports.
 
-Stop — n₃ came out non-integer, which is impossible for a count of people. That means this is a *sanity-check* warning: a real GMAT item would never produce a fractional person, so if your arithmetic does, you have misread a number or mis-assigned a coefficient. (Here the lesson is the check itself: counts must be whole numbers. If you ever get 8.5 people, recheck which value is the overlap.) Suppose instead the problem said 8 play exactly two **and** the singles summed to 84; then 52 + 2n₃ = 68, n₃ = 8 — a clean whole number. The discipline: **whenever a set answer is fractional or negative, you have an error, not an answer.**
+Let x be the number who play none.
+
+- Remove x entries for those who play none.
+- Add one entry for each of the 3x who play exactly two.
+- Add two entries for each of the 2x who play all three.
+
+The net increase is −x + 3x + 4x = 6x. Since 6x = 24, x = 4. The question asks for those who play all three, so the answer is **8 athletes**.
+
+Check: 4 play none, 36 play one, 12 play two and 8 play three. That gives 36 + 24 + 24 = 84 entries. Treating all 60 as participants without removing the four who play none would overcount.
 
 **Backsolving on set problems.** When a three-set problem gives you numeric answer choices for "how many play all three," you can skip the algebra and test choices. Pick the middle choice for n₃, compute n₂ from n₂ = S − t − 2·n₃, then check that n₁ = t − n₂ − n₃ is a non-negative whole number consistent with the givens. If the middle choice overshoots, the relationship n₂ = S − t − 2·n₃ tells you direction instantly: a *larger* n₃ forces a *smaller* n₂, so you know which way to jump. Naming the tactic — **backsolve, guided by the n₂ = S − t − 2·n₃ relationship** — keeps you from blindly testing all five.
 

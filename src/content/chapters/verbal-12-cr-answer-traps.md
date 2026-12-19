@@ -65,7 +65,7 @@ Here is a fast decoder you can hold in your head while you scan the five choices
 | What the answer does | Likely trap | Default move |
 | --- | --- | --- |
 | Brings in a new population/metric/topic | Out-of-scope (Trap 1) | Eliminate unless it touches *your named gap* |
-| Great first clause, weird second clause | Half-right, half-wrong (Trap 2) | Read to the period; one bad half kills it |
+| A promising claim followed by a qualification | Half-right, half-wrong (Trap 2) | Does the qualification change what the evidence shows? |
 | Switches between % and raw counts | Number/percent (Trap 3) | Match the answer's metric to the conclusion's |
 | Talks about a different time window | Time-frame shift (Trap 4) | Reject if it's not the conclusion's window |
 | Restates a view the author *attacked* | Cited-view (Trap 5) | Ask "whose claim is this?" |
@@ -85,17 +85,16 @@ The cure: **before reading any answer, name the gap in one sentence**. ("Does th
 
 **Trap 2: Half-right, half-wrong.**
 
-The first clause of the answer fits the gap perfectly; the second clause introduces a fact that's irrelevant, wrong-direction, or out-of-scope. Students under time pressure read the first clause, recognize a match, and bubble — without finishing the sentence.
+A choice can appear to support the conclusion until you read the qualification at the end. An unrelated detail, on the other hand, may leave the evidence intact. Judge **what the complete statement does to the argument**.
 
-*Example.* Strengthen-the-argument question. Answer reads: "Studies show the new review system improves retention, *and the system is widely used in Fortune 500 companies*." The first clause strengthens; the second clause is irrelevant ("widely used" doesn't bear on whether it works). The right answer would be a pure strengthener with no irrelevant tail.
+**Worked example.** After a library introduced text reminders, its late-return rate fell. The director credits the reminders. Which finding more strongly supports that explanation?
 
-The cure: **read every answer to its period before deciding**. If any portion of the answer is irrelevant, wrong-direction, or out-of-scope, the whole answer is wrong. CR doesn't grade on a partial-credit scale.
+- **A.** Patrons who signed up for reminders returned books late less often than other patrons, but the same gap existed before reminders began.
+- **B.** Among patrons randomly assigned to receive reminders, late returns fell more than in the control group. Both groups could renew books online.
 
-**Worked example.** *(medium)* Weaken question. Argument: "The new bus lane cut average commute times, so the city should add more bus lanes." Choice: "The bus lane reduced car congestion on that corridor, *but the corridor also gained two new traffic signals during the same period that slowed cars elsewhere*." Read it to the period. First clause: actually *supports* the lane working. Second clause: "slowed cars elsewhere" — wait, does that weaken? It introduces a confound, but it's about a *different* part of the network, not the corridor the commute-time claim rests on. The two halves point in opposite directions and neither cleanly weakens the specific conclusion. The half that feels like a weakener doesn't attach to the right claim. Eliminate — and notice how a hurried reader who stopped at "but" would have bubbled it.
+**B** is stronger. The comparison in A could simply reflect who signed up. If punctual patrons were already less likely to return books late, the gap tells us little about the effect of the texts. B compares changes in randomly assigned groups. The renewal option is available to both groups, so it does not by itself explain the difference.
 
-**Trap to watch.** The most expensive version of Trap 2 is when the *bad* half comes first and the *good* half comes second, so the answer reads as wrong for a sentence and then "redeems" itself. Students who eliminated on the first clause feel clever and move on — but the GMAT also writes answers where the first clause is a throwaway and the operative, correct logic is in the tail. The lesson is symmetric: **read the whole sentence every time.** You cannot judge a CR answer from either half alone.
-
-> **Recall check.** A choice's first clause is a flawless match for your gap. Are you done evaluating it? (Answer: no — read to the period; one irrelevant or wrong-direction clause kills the whole choice, and the operative logic sometimes lives in the *second* clause.) Pulling this rule up from memory mid-question is what overrides the bubble-on-recognition reflex that re-reading never touches.
+> **Recall check.** A publisher credits a new cover for higher sales. Which finding weakens that claim more: sales of the book also rose online, or sales rose just as much in stores that continued to stock only the old cover? Assume the stores were otherwise comparable. (The **old-cover stores** are the better comparison. Their sales rose without the change, suggesting a factor that affected both groups. Online shoppers might also have seen the new cover, so online growth alone does not separate the explanations.)
 
 **Trap 3: Number/percent confusion.**
 

@@ -11,8 +11,9 @@ const bank = getAllQuestions()
 const byId = new Map(bank.map((q) => [q.id, q]))
 describe("teaching corrections and their delivery", () => {
   it("retains all questions and reviewed answer identities", () => {
-    expect(bank).toHaveLength(2007)
-    expect(new Set(bank.map((q) => q.id)).size).toBe(2007)
+    expect(bank.filter(q => !q.challengeFor)).toHaveLength(2007)
+    expect(bank.filter(q => q.challengeFor)).toHaveLength(56)
+    expect(new Set(bank.map((q) => q.id)).size).toBe(bank.length)
     for (const [id, key] of Object.entries({ "rates-work-q15": "C", "table-analysis-q40": "C", "table-analysis-q76": "A", "graphics-interpretation-q49": "B", "multi-source-reasoning-q29": "E", "critical-reasoning-q245": "A", "critical-reasoning-q246": "A", "reading-comprehension-q185": "C", "data-sufficiency-q98": "D", "algebra-q137": "A", "graphics-interpretation-q80": "C", "multi-source-reasoning-q65": "C" })) {
       expect(byId.get(id)?.correctAnswerLetter, id).toBe(key)
     }
@@ -97,11 +98,16 @@ describe("teaching corrections and their delivery", () => {
         { id: "test2", label: "Test 2", count: 10, questionIds: [], estimatedMinutes: 20, difficultyMix: { easy: 0, medium: 0, hard: 10 } },
       ] },
     ]
-    const html = renderToStaticMarkup(createElement(PracticeClient, { chapterGroups: groups, targetScore: 735, lockTestsBeyond: 1, attemptsBySlug: { test1: { lastCorrect: 4, lastTotal: 8, attempts: 1 } } }))
+    const sessionId = "143d91c5-6b24-48cb-aafa-4f2819f603e0"
+    const html = renderToStaticMarkup(createElement(PracticeClient, { chapterGroups: groups, targetScore: 735, lockTestsBeyond: 1, attemptsBySlug: { test1: { sessionId, lastCorrect: 4, lastTotal: 8, attempts: 1 } } }))
     expect(html).toContain("Goal 735")
     expect(html).not.toContain("means scoring")
     expect(html).not.toContain("aim ")
     expect(html).toContain("last 50%")
+    expect(html).toContain(`href="/practice/history/${sessionId}"`)
+    expect(html).toContain('href="/practice/session/test1"')
+    expect(html).toContain("Retake")
+    expect(html).not.toContain('href="/practice/session/test2"')
     expect(html).toContain('href="/chapters/quant-04-method-selection"')
     expect(html).toContain('href="/pricing"')
     expect(html).not.toContain("Coming soon")

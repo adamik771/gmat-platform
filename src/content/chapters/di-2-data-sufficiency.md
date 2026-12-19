@@ -334,11 +334,11 @@ Without picking numbers, this is hard to see. With numbers, it takes 15 seconds.
 
 **The "variable in denominator" trap.** When x appears in a denominator, x ≠ 0 is an implicit constraint — don't pick 0 as a counterexample.
 
-**Trap to watch.** Students try x = 1 on *every* statement and conclude sufficiency when x = 1 works. That's not proof — just one data point. Always try at least two very different values (positive and negative, integer and fraction) before committing.
+**Trap to watch.** One example shows what is possible, not what is necessary. To prove insufficiency, find two cases that satisfy all the given conditions but answer the question differently. To prove sufficiency, explain why no permitted case can change the answer.
 
 ## @the-c-trap-and-together-analysis
 
-The **C-trap**: the most common wrong answer pattern on hard DS. Students think they need both statements when one alone is sufficient.
+Before choosing C, check two things. Did each statement fail on its own? And do the two statements actually settle the question together?
 
 **Why it happens.** Students read Statement (1), feel uncertain, then read Statement (2) which seems to fill a gap. They instinctively pick C (together sufficient). But (1) was actually sufficient alone — they just didn't fully work through it.
 
@@ -351,11 +351,11 @@ The **C-trap**: the most common wrong answer pattern on hard DS. Students think 
 
 Answer: A. Many students pick C because (2) "helps clarify" — but (1) alone nailed it.
 
-**The reverse C-trap: needing together when you think one alone suffices.**
+**When both statements still leave a choice**
 
-Systems of equations are the classic case. "What is x? (1) 2x + 3y = 14. (2) 4x + 6y = 28."
+What is x? Statement (1): 2x + 3y = 14. Statement (2): 4x + 6y = 28.
 
-Naive student sees two equations, picks C. But (2) is literally twice (1) — same equation, no new information. Together, you still have one equation in two unknowns. **E.**
+The second equation is twice the first. Both x = 4, y = 2 and x = 1, y = 4 satisfy both equations. Two different values of x are possible, so the answer is **E**.
 
 **The independence check.** Two equations in two unknowns pin down the variables only if they're *independent* — neither is a multiple of the other.
 
@@ -363,13 +363,14 @@ Two equations ax + by = c and dx + ey = f are independent if and only if ae - bd
 
 **Example.** "x + y = 7 and 2x + 2y = 14." Not independent — second is 2× first. Together, still underdetermined.
 
-**The "when does together genuinely help" checklist.** Together is meaningful when:
+**Try it before reading the solution.** A theater sold only $18 and $30 tickets for one performance. Were more than half the tickets sold at $30?
 
-1. Each statement rules out different possibilities, and together they converge on a single case.
-2. Each statement contains partial information (e.g., Statement 1 gives you x + y, Statement 2 gives you x - y — together you get both).
-3. The statements provide independent equations.
+- (1) Ticket sales totaled $1,110.
+- (2) The average price per ticket was greater than $23 and less than $25.
 
-**The "don't add info from the stem to statements" rule.** A common confusion: students include information from the question stem *only* when evaluating "together," forgetting that the stem's info is always available. The stem info applies to both (1) alone and (2) alone.
+> **Recall check.** Which statements, if any, are sufficient? (The answer is **E**. An equal split would average $24, so we need to know which side of $24 the average falls on. Dividing $1,110 by $25 and $23 puts the number of tickets between 44.4 and about 48.26. Test two counts on opposite sides of $1,110 ÷ $24 = 46.25. With 45 tickets, all at $18 would give $810. The remaining $300 requires 25 upgrades of $12 each, a majority. With 47 tickets, the base is $846 and the extra $264 requires only 22 upgrades, a minority. Both averages are between $23 and $25. Even together the statements allow both answers, so neither can suffice alone.)
+
+**Keep the stem in every test.** Use the stem with (1) alone, then start again with the stem and (2) alone. Carry the original constraints across, but do not borrow a fact from the other statement.
 
 **Example.** "If x is a positive integer, what is x? (1) x < 5. (2) x² < 10."
 

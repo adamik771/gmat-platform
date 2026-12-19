@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { getAllQuestions, getQuestionsBySetSlug } from "@/lib/content"
+import { getAllQuestions, getQuestionsBySetSlug, getQuestionSets } from "@/lib/content"
 import { MAX_PRACTICE_QUESTIONS } from "@/lib/practice-save"
 import {
   PRACTICE_RESUME_TTL_MS,
   parsePracticeResumeSnapshot,
+  practiceContinuation,
   restorePracticeResume,
   type PracticeResumeSnapshot,
 } from "@/lib/practice-resume"
@@ -53,8 +54,38 @@ function snapshot(overrides: Partial<PracticeResumeSnapshot> = {}): PracticeResu
 }
 
 describe("practice resume snapshots", () => {
+  it("rebuilds a custom link in order without exposing answers, even for old saves", () => {
+    const raw = snapshot({ slug: "custom", questionIds: ["algebra-q12", "algebra-q1"] })
+    const legacy = practiceContinuation(raw, raw.userId, NOW)
+    expect(legacy).toMatchObject({ title: "Custom test", position: 2, answered: 1, total: 2 })
+    expect(legacy?.href).toBe("/practice/session/custom?ids=algebra-q12%2Calgebra-q1")
+    const restored = practiceContinuation(JSON.stringify({
+      ...raw, customTopic: "Rates & ratios", customSection: "Quant",
+    }), raw.userId, NOW)
+    expect(restored?.href).toBe(legacy?.href + "&topic=Rates+%26+ratios&section=Quant")
+    expect(restored).not.toHaveProperty("states")
+    expect(restored).not.toHaveProperty("userId")
+  })
+
+  it("never offers a foreign, stale, future, malformed or dynamic review link", () => {
+    const raw = snapshot()
+    for (const patch of [
+      { userId: "other" }, { updatedAt: NOW - PRACTICE_RESUME_TTL_MS - 1 },
+      { updatedAt: NOW + 61_000 }, { slug: "../dashboard" }, { slug: "review-quant-2026-12-17" },
+      { slug: "custom", questionIds: ["algebra-q1&topic=oops", "algebra-q2"] },
+    ]) expect(practiceContinuation({ ...raw, ...patch }, raw.userId, NOW)).toBeNull()
+  })
+
+  it("accepts every current question ID in a custom resume link", () => {
+    const raw = snapshot({ slug: "custom", states: [snapshot().states[1]], currentIdx: 0 })
+    for (const q of getAllQuestions()) {
+      const result = practiceContinuation({ ...raw, questionIds: [q.id] }, raw.userId, NOW)
+      expect(result?.href, q.id).toBe("/practice/session/custom?ids=" + q.id)
+    }
+  })
+
   it("restores every full topic drill from the v1 browser or server snapshot after reshuffling", () => {
-    for (const slug of new Set(getAllQuestions().map(q => q.setSlug))) {
+    for (const { slug } of getQuestionSets()) {
       const deck = getQuestionsBySetSlug(slug).filter(q => q.options.length > 0)
       const saved = snapshot({
         slug,
@@ -129,6 +160,26 @@ describe("practice resume snapshots", () => {
         now: NOW,
       })
     ).toBeNull()
+  })
+
+  it("restores only the missed questions in a replay, never a partial original test", () => {
+    const expected = { userId: "user-1", slug: "algebra", now: NOW }
+    const replay = snapshot({
+      slug: expected.slug, isReplay: true, questionIds: ["q2"],
+      states: [snapshot().states[0]], currentIdx: 0,
+    })
+    const result = restorePracticeResume(replay, questions, expected)
+    expect(result?.questions).toEqual([questions[1]])
+    expect(result?.snapshot.states[0].twoPartSelections).toEqual([2, 0])
+    expect(restorePracticeResume({ ...replay, isReplay: false }, questions, expected)).toBeNull()
+    expect(restorePracticeResume({ ...replay, questionIds: ["outside"] }, questions, expected)).toBeNull()
+    // Different custom sets can share questions. A subset must not hijack a new set.
+    expect(restorePracticeResume({ ...replay, slug: "custom" }, questions, { ...expected, slug: "custom" })).toBeNull()
+    const custom = { ...replay, slug: "custom", customSourceIds: ["q1", "q2"] }
+    const customRoute = { ...expected, slug: "custom" }
+    expect(restorePracticeResume(custom, questions, customRoute)?.questions).toEqual([questions[1]])
+    expect(restorePracticeResume(custom, [{ ...questions[0], id: "other" }, questions[1]], customRoute)).toBeNull()
+    expect(restorePracticeResume(custom, [questions[1]], customRoute)).toBeNull()
   })
 
   it("rejects answer indexes and hint counts that no longer fit live content", () => {

@@ -306,7 +306,15 @@ Factor out the smallest power in numerator and denominator separately. Numerator
 
 **Plugging in numbers for "which expression equals" problems.** When a question asks which of five algebraic expressions is equivalent to a given one, don't expand symbolically — **pick a concrete value**, evaluate the original and each choice, and keep the one that matches.
 
-**Worked example (plug-in, named).** Which of the following equals `(x² − 9)/(x + 3)`? (A) `x − 3` (B) `x + 3` (C) `x − 9` (D) `x² − 3` (E) `3 − x`. The clean path is factoring: `(x − 3)(x + 3)/(x + 3) = x − 3`, answer (A). The **plug-in** path: let `x = 1`. Original `= (1 − 9)/(1 + 3) = −8/4 = −2`. Test choices: (A) `1 − 3 = −2` ✓, (B) `4`, (C) `−8`, (D) `−2` ✗ wait — (D) gives `1 − 3 = −2` too. A collision. Resolve it by **picking a second value**: let `x = 2`. Original `= (4 − 9)/(2 + 3) = −5/5 = −1`. (A) `2 − 3 = −1` ✓; (D) `4 − 3 = 1` ✗. (A) survives. The discipline: **always test a second number when two choices tie** — a single value can produce false matches. Smart number selection matters too: avoid `0`, `1`, and any value that makes a denominator vanish (here `x = −3`), because those special numbers cause the most false ties.
+**Worked example.** For every x other than −3, which expression equals (x² − 9) ÷ (x + 3)?
+
+(A) x − 3   (B) x + 3   (C) x − 9   (D) x² − 3   (E) 3 − x
+
+At x = 1, the original expression equals −2. Both A and D match. **One match is not proof:** 1 and its square are equal, so this test cannot tell x from x².
+
+Try x = 2. The original expression gives −5 ÷ 5 = −1. A gives −1, but D gives 1. Only **A** survives.
+
+Factoring confirms why this works: x² − 9 = (x − 3)(x + 3). The factor x + 3 cancels because the question excludes −3.
 
 **Function evaluation.** `f(x) = ax + b` is linear; `f(x) = ax² + bx + c` is quadratic. To evaluate `f(3)`, substitute 3 for x throughout, parentheses and all.
 

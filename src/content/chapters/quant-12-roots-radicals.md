@@ -217,9 +217,15 @@ Simplify each: √48 = √(16·3) = 4√3; √75 = √(25·3) = 5√3; √12 = �
 
 Coefficients: 2 · 3 = 6. Radicands: 6 · 10 = 60. So far 6√60. Now simplify √60 = √(4·15) = 2√15, giving 6 · 2√15 = 12√15. **Trap inside the trap:** the product 6√60 is *not* fully simplified — √60 still hides a perfect-square factor of 4. Always re-scan your answer for leftover perfect squares before matching it to a choice. A faster route on this one: factor *before* multiplying. 6 = 2·3 and 10 = 2·5, so the radicands together carry 2·3·2·5 = 2²·15 — you can see the pair of 2s escape as a single 2 without ever forming the number 60.
 
-**Worked example (backsolving / plug-in tactic).** If √x · √(x+3) = 10, what is x? (A) 2 (B) 4 (C) 5 (D) 7 (E) 10
+**Worked example (backsolving).** If √x × √(x + 7) = 12, what is x?
 
-You *could* square both sides: x(x+3) = 100, i.e. x² + 3x − 100 = 0, then factor. But on the clock, **backsolving** is faster and surer. Combine the radicals first: √x · √(x+3) = √(x²+3x), so you need x²+3x = 100. Test the middle choice (C) x = 5: 25 + 15 = 40, too small. Test (D) x = 7: 49 + 21 = 70, still too small. Test (E) x = 10: 100 + 30 = 130, too big — so the answer is between 7 and 10, and the only choice left untested above 7 is none... reconsider: the choices given top out at 10, and 7 gave 70 while 10 gave 130, so no listed value hits exactly 100. This tells you to re-read: with answer choices as written, **plug each in and pick the one closest to 100** only if the problem asks "approximately." When a backsolve brackets the target between two choices with no exact hit, that's your cue the intended answer is the one that makes the equation true — here, recognizing that none of A–E gives exactly 100 means you'd flag the problem; on a real GMAT item the true value (which solves x²+3x=100 at a non-integer) would appear among the choices. **Name the move:** backsolving — test answer choices directly rather than solving the equation, and use the direction of the miss (too big / too small) to navigate.
+(A) 4   (B) 6   (C) 8   (D) 9   (E) 12
+
+Since x cannot be negative, both sides are nonnegative. Squaring gives **x(x + 7) = 144**.
+
+Start with the middle choice, 8. The product is 8 × 15 = 120, too small. Both factors increase as x increases, so A and B must be too small as well. Try 9: 9 × 16 = 144. Check in the original equation: √9 × √16 = 3 × 4 = 12.
+
+The answer is **D, 9**. The useful step was spotting that the product increases. Without that, missing low would not tell you which choices to eliminate.
 
 **Estimation as an answer-choice tactic.** When the choices are numerically spread out, you rarely need the exact simplified form — a decimal estimate that lands near exactly one choice is enough. Anchor to √2 ≈ 1.4, √3 ≈ 1.7, √5 ≈ 2.2.
 

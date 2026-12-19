@@ -35,6 +35,11 @@ export interface PracticeResumeSnapshot {
   currentElapsedMs: number
   mode: "exam" | "study"
   isReplay: boolean
+  /** Optional labels for rebuilding a Test Builder URL. Older v1 saves lack these. */
+  customTopic?: string
+  customSection?: "Quant" | "Verbal" | "DI"
+  /** Only on custom redos: distinguish the original URL from a different custom set. */
+  customSourceIds?: string[]
   updatedAt: number
 }
 
@@ -134,30 +139,74 @@ export function parsePracticeResumeSnapshot(
   return v as PracticeResumeSnapshot
 }
 
-/**
- * Validate a snapshot against the live deck and return the deck in the saved
- * order. Any content change or malformed answer invalidates the snapshot
- * instead of attaching old answers to new questions.
- */
+function currentSnapshot(raw: unknown, userId: string, now: number) {
+  const snapshot = parsePracticeResumeSnapshot(raw)
+  if (
+    !snapshot || snapshot.userId !== userId ||
+    now - snapshot.updatedAt > PRACTICE_RESUME_TTL_MS ||
+    snapshot.updatedAt > now + 60_000
+  ) return null
+  return snapshot
+}
+
+/** The Practice hub needs a destination, not the student's saved answers. */
+export function practiceContinuation(raw: unknown, userId: string, now = Date.now()) {
+  const snapshot = currentSnapshot(raw, userId, now)
+  if (!snapshot) return null
+  const { slug, questionIds, customTopic, customSection } = snapshot
+  // Review queues are regenerated daily and aren't practice session routes.
+  if (!/^[a-z0-9-]+$/.test(slug) || slug.startsWith("review-")) return null
+  let href = `/practice/session/${slug}`
+  let title = "Custom test"
+  if (slug === "custom") {
+    const source = customReplaySource(snapshot) ?? questionIds
+    if (source.length > 100 || !source.every(id => /^[a-z0-9-]+-q\d+$/i.test(id))) return null
+    const params = new URLSearchParams({ ids: source.join(",") })
+    if (typeof customTopic === "string" && customTopic.trim() && customTopic.length <= 80) {
+      title = customTopic
+      params.set("topic", title)
+    }
+    if (customSection === "Quant" || customSection === "Verbal" || customSection === "DI") {
+      params.set("section", customSection)
+    }
+    href += "?" + params.toString()
+    if (href.length > 7500) return null
+  }
+  return {
+    slug, href, title, total: questionIds.length,
+    answered: snapshot.states.filter(state => state.submitted).length,
+    position: snapshot.currentIdx + 1,
+    isReplay: snapshot.isReplay,
+    updatedAt: snapshot.updatedAt,
+  }
+}
+
+export type PracticeContinuation = NonNullable<ReturnType<typeof practiceContinuation>>
+
+function customReplaySource(snapshot: PracticeResumeSnapshot) {
+  const ids = snapshot.customSourceIds
+  if (snapshot.slug !== "custom" || !snapshot.isReplay || !Array.isArray(ids) ||
+    ids.length > 100 || !ids.every(id => typeof id === "string" && id.length <= 160)) return null
+  const source = new Set(ids)
+  return source.size === ids.length && snapshot.questionIds.every(id => source.has(id)) ? ids : null
+}
+
+/** Reattach answers by ID in saved order, never by position in today's deck. */
 export function restorePracticeResume<T extends ResumeQuestionShape>(
   raw: unknown,
   incomingQuestions: T[],
   expected: { userId: string; slug: string; now?: number }
 ): { snapshot: PracticeResumeSnapshot; questions: T[] } | null {
-  const snapshot = parsePracticeResumeSnapshot(raw)
-  const now = expected.now ?? Date.now()
-  if (
-    !snapshot ||
-    snapshot.userId !== expected.userId ||
-    snapshot.slug !== expected.slug ||
-    now - snapshot.updatedAt > PRACTICE_RESUME_TTL_MS ||
-    snapshot.updatedAt > now + 60_000 ||
-    snapshot.questionIds.length !== incomingQuestions.length
-  ) {
-    return null
-  }
-
+  const snapshot = currentSnapshot(raw, expected.userId, expected.now ?? Date.now())
+  if (!snapshot || snapshot.slug !== expected.slug) return null
   const byId = new Map(incomingQuestions.map((question) => [question.id, question]))
+  // Redos contain only missed IDs. A custom URL can also name an unrelated
+  // deck, so require its exact source membership before accepting a subset.
+  const fixedReplay = snapshot.isReplay && snapshot.slug !== "custom" && !snapshot.slug.startsWith("review-")
+  if (!fixedReplay) {
+    const source = customReplaySource(snapshot) ?? snapshot.questionIds
+    if (source.length !== incomingQuestions.length || !source.every(id => byId.has(id))) return null
+  }
   const ordered: T[] = []
   for (const id of snapshot.questionIds) {
     const question = byId.get(id)

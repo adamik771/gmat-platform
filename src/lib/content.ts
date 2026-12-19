@@ -3,6 +3,7 @@ import path from "node:path"
 import { parse as parseYaml } from "yaml"
 import type { Difficulty, QuestionType, Section } from "@/types"
 import type { ChartSpec } from "./chart-spec"
+import { chapterChallenges } from "./chapter-challenges.ts"
 import {
   TEST_CAPS,
   COMING_SOON_CHAPTERS,
@@ -28,6 +29,8 @@ export interface ParsedHint {
 
 export interface ParsedQuestion {
   id: string
+  /** An optional transfer exercise, not part of any fixed drill or graded set. */
+  challengeFor?: string
   number: number
   section: Section
   topic: string
@@ -665,12 +668,13 @@ export function getAllQuestions(): ParsedQuestion[] {
       results.push(...parseQuestionFile(path.join(sectionPath, file)))
     }
   }
+  results.push(...chapterChallenges)
   allQuestionsCache = results
   return results
 }
 
 export function getQuestionsBySection(section: Section): ParsedQuestion[] {
-  return getAllQuestions().filter((question) => question.section === section)
+  return getAllQuestions().filter((question) => !question.challengeFor && question.section === section)
 }
 
 export function getQuestionsByTopic(topic: string): ParsedQuestion[] {
@@ -693,6 +697,7 @@ export function getQuestionsBySetSlug(slug: string): ParsedQuestion[] {
   // review queue, and the error log.
   return getAllQuestions().filter(
     (question) =>
+      !question.challengeFor &&
       question.setSlug === slug &&
       (question.type !== "Data Sufficiency" || slug === "data-sufficiency")
   )
@@ -794,6 +799,7 @@ export interface QuestionSetSummary {
 export function getQuestionSets(): QuestionSetSummary[] {
   const bySlug = new Map<string, QuestionSetSummary>()
   for (const question of getAllQuestions()) {
+    if (question.challengeFor) continue
     const slug = question.id.replace(/-q\d+$/, "")
     const existing = bySlug.get(slug)
     if (existing) {
@@ -1234,7 +1240,8 @@ export function getPracticeChapterGroups(): PracticeChapterGroup[] {
   if (practiceChapterGroupsCache) return practiceChapterGroupsCache
 
   const chapters = getAllChapters()
-  const questions = getAllQuestions()
+  // Keep numbered practice tests and their in-progress question order stable.
+  const questions = getAllQuestions().filter(q => !q.challengeFor)
   const chapterExists = new Set(chapters.map((c) => c.slug))
   const sectionBySlug = new Map(chapters.map((c) => [c.slug, c.section]))
 
