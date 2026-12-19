@@ -9,6 +9,7 @@ import ChapterSidebarNav, {
 interface Props {
   sections: SidebarSectionItem[]
   hasProblemSets: boolean
+  hasChallenge?: boolean
   problemSetsAnchorId: string
 }
 
@@ -31,6 +32,7 @@ interface Props {
 export default function ChapterMobileTOC({
   sections,
   hasProblemSets,
+  hasChallenge,
   problemSetsAnchorId,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -138,6 +140,7 @@ export default function ChapterMobileTOC({
             <ChapterSidebarNav
               sections={sections}
               hasProblemSets={hasProblemSets}
+              hasChallenge={hasChallenge}
               problemSetsAnchorId={problemSetsAnchorId}
               onNavigate={() => setOpen(false)}
             />

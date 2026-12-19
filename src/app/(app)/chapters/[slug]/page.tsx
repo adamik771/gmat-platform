@@ -76,6 +76,7 @@ export default async function ChapterDetailPage({
   // Build a single id → ParsedQuestion map once so section lookups are O(1).
   const byId = new Map<string, ParsedQuestion>()
   for (const q of getAllQuestions()) byId.set(q.id, q)
+  const challenge = getAllQuestions().find(q => q.challengeFor === slug)
 
   function resolveIds(ids: string[]): ReaderQuestion[] {
     return ids
@@ -238,6 +239,7 @@ export default async function ChapterDetailPage({
         summary={chapter.summary ?? null}
         sections={sections}
         problemSets={problemSets}
+        challenge={challenge ? toReaderQuestion(challenge) : undefined}
         targetScore={targetScore}
         initialProgress={initialProgress}
         initialProgressErrored={initialProgressErrored}

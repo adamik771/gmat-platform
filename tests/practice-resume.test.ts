@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getAllQuestions, getQuestionsBySetSlug } from "@/lib/content"
+import { getAllQuestions, getQuestionsBySetSlug, getQuestionSets } from "@/lib/content"
 import { MAX_PRACTICE_QUESTIONS } from "@/lib/practice-save"
 import {
   PRACTICE_RESUME_TTL_MS,
@@ -85,7 +85,7 @@ describe("practice resume snapshots", () => {
   })
 
   it("restores every full topic drill from the v1 browser or server snapshot after reshuffling", () => {
-    for (const slug of new Set(getAllQuestions().map(q => q.setSlug))) {
+    for (const { slug } of getQuestionSets()) {
       const deck = getQuestionsBySetSlug(slug).filter(q => q.options.length > 0)
       const saved = snapshot({
         slug,

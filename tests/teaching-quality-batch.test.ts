@@ -11,8 +11,9 @@ const bank = getAllQuestions()
 const byId = new Map(bank.map((q) => [q.id, q]))
 describe("teaching corrections and their delivery", () => {
   it("retains all questions and reviewed answer identities", () => {
-    expect(bank).toHaveLength(2007)
-    expect(new Set(bank.map((q) => q.id)).size).toBe(2007)
+    expect(bank.filter(q => !q.challengeFor)).toHaveLength(2007)
+    expect(bank.filter(q => q.challengeFor)).toHaveLength(56)
+    expect(new Set(bank.map((q) => q.id)).size).toBe(bank.length)
     for (const [id, key] of Object.entries({ "rates-work-q15": "C", "table-analysis-q40": "C", "table-analysis-q76": "A", "graphics-interpretation-q49": "B", "multi-source-reasoning-q29": "E", "critical-reasoning-q245": "A", "critical-reasoning-q246": "A", "reading-comprehension-q185": "C", "data-sufficiency-q98": "D", "algebra-q137": "A", "graphics-interpretation-q80": "C", "multi-source-reasoning-q65": "C" })) {
       expect(byId.get(id)?.correctAnswerLetter, id).toBe(key)
     }

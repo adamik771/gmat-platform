@@ -25,6 +25,21 @@ Adam Zakarian is the final editorial owner. Content development has been AI-assi
 
 ## Historical evidence
 
+### 2026-12-18: optional chapter challenges
+
+- **Commit:** `content(practice): add optional chapter challenges and curate Hard custom sets`. AI-assisted drafting and checking by Codex. Adam Zakarian is the final editor.
+- **Scope:** `src/content/challenges/{quant,verbal,di}.ts` and `src/lib/chapter-challenges.ts`. New IDs `challenge-<chapter slug>-v1-q1` for each of the 56 graded chapters: Quant 01-03 and 05-29, Verbal 01-21, and di-foundations, data-sufficiency, table-analysis, graphics-interpretation, two-part-analysis, multi-source-reasoning, di-timing-mixed. Original keys, labels and graded memberships unchanged. Selection-only screen of the prior 566 Advanced items in `src/lib/advanced-review.ts`.
+- **Inputs:** student feedback on difficulty, existing repository chapter skills, question bank, rendering constraints, aggregate first-response statistics, and original mathematical and logical constructions. No external source text, official or competitor questions, screenshots, leaked material or third-party passages used as drafting inputs.
+- **Checks:** second calculations/enumerations for the 28 Quant keys (including a corrected square/remainder case), selected DI checks, distractor and reading review, loader and rendering tests. These are not human review or evidence of exam-equated difficulty.
+- **Human review:** On 2026-12-19 Adam confirmed he read the 56 challenges, independently checked the answers and approved the final wording.
+
+### 2026-12-17: chapter examples and transfer checks
+
+- **Commit:** `content(practice): add optional chapter challenges and curate Hard custom sets`. AI-assisted by Codex; Adam Zakarian is the final editor.
+- **Scope:** `src/content/chapters/` files for Quant 09, 10, 12, 14, 15, 19, 22, 23, 27, 28, 29; Verbal 12 and 14; and `di-2-data-sufficiency.md`. Reading text, examples, inline recall checks and two Probability reading titles only. No new bank IDs or changes to grading.
+- **Inputs:** existing repository chapters and question metadata, learner feedback about low challenge, and general arithmetic, probability and argument analysis. Original practice scenarios include changing population shares, ticket revenue constraints, and an archive of correspondence. No external sources, official items, leaked material, competitor content or third-party passages used to develop this batch.
+- **Human review:** On 2026-12-19 Adam confirmed he read the 14 edited chapters, independently checked the answers and approved the final wording. Difficulty judgments are editorial, not empirically calibrated.
+
 ### 2026-10-01 public sample teaching corrections (local; not released)
 
 - **Branch:** `fix/payment-option-consistency-20261001`; existing payment-copy changes are separate and preserved.

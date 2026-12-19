@@ -235,13 +235,17 @@ There is a deeper structural reason this works that's worth internalizing: ratio
 
 Algebra works (A = 2B; A − 10 = 3(B − 10) → 2B − 10 = 3B − 30 → B = 20, A = 40), but watch the **backsolving** tactic, which is often faster and dodges sign errors entirely. Test (D) 40: if A = 40 now, then B = 20 (since A is twice B). Ten years ago A was 30, B was 10, and 30 = 3 × 10 ✓. Answer **(D)**. Backsolving shines here because the answers are A's age directly, and verifying a candidate is a 10-second arithmetic check versus a multi-line solve. Start with a middle value if you're not sure which way to move; here (D) hit on the first or second try. Note the trap answer baked in: (B) 30 is what you get if you sloppily set A − 10 = 3B − 10 (dropping the parenthesis), yielding A = 30 — the GMAT planted it precisely for parenthesis-droppers.
 
-**Worked example (three-person age chain, hard).** "Carla is twice as old as her brother Ben. Their mother is 4 years older than the sum of Carla's and Ben's current ages. In 6 years, the mother will be exactly twice Carla's age. How old is Ben now?"
+**Worked example.** Carla is twice her brother Ben's age. Their mother is 16 years older than the sum of their current ages. In 6 years, their mother will be twice Carla's age. How old is Ben now?
 
-- Let Ben = b. Then Carla = 2b. Mother = (b + 2b) + 4 = 3b + 4.
-- In 6 years: mother = 3b + 10, Carla = 2b + 6.
-- Condition: 3b + 10 = 2(2b + 6) → 3b + 10 = 4b + 12 → −2 = b → b = −2.
+Let Ben's current age be b. Carla is 2b, so their mother is 3b + 16.
 
-A **negative age** is impossible — the alarm fires. This forces a careful reread: suppose the real clause was "the mother will be twice Carla's age in 6 years" but the mother is "4 *more than twice* the sum," i.e. the costume hides a different relationship. The teaching point is what matters: when three quantities chain through one base variable, a negative result almost always means you mis-assigned the "older/younger" direction or a multiplier. Define the smallest person as the base (here Ben), express everyone in terms of it, and a sign error becomes visible immediately rather than buried.
+In six years, their mother will be 3b + 22 and Carla will be 2b + 6. Double Carla's **future** age, including the six years:
+
+- 3b + 22 = 2(2b + 6)
+- 3b + 22 = 4b + 12
+- b = **10**
+
+Check: today Ben is 10, Carla is 20 and their mother is 46. In six years, 52 is twice 26.
 
 **Coin problems.** Two facts almost always: a count equation and a value equation. The golden rule: **work in the smallest unit — cents — to avoid decimal errors.** A penny is 1, a nickel is 5, a dime is 10, a quarter is 25. Set up `(count of each) = total count` and `(value of each in cents) = total value in cents`.
 
@@ -251,17 +255,13 @@ A **negative age** is impossible — the alarm fires. This forces a careful rere
 - 5n + 10d = 360 (value, in cents)
 - Substitute n = 48 − d: 5(48 − d) + 10d = 360 → 240 + 5d = 360 → 5d = 120 → d = **24**.
 
-**Worked example (three coin types — harder).** A jar has nickels, dimes, and quarters. There are twice as many dimes as nickels, and three more quarters than dimes. The total value is $4.40. How many nickels?
+**Worked example.** A jar contains twice as many dimes as nickels and three more quarters than dimes. The coins are worth $4.50. How many nickels are there?
 
-Three unknowns, so we need three facts — and we have them. Let n = nickels.
-- Dimes = 2n.
-- Quarters = 2n + 3.
-- Value in cents: 5n + 10(2n) + 25(2n + 3) = 440.
-- Expand: 5n + 20n + 50n + 75 = 440 → 75n + 75 = 440 → 75n = 365 → n = 365/75, which is **not an integer**.
+Set the three extra quarters aside. That leaves $4.50 − $0.75 = $3.75. For each nickel left in the jar there are two dimes and two quarters. One such group is worth 5 + 20 + 50 = 75 cents.
 
-That non-integer is a feature, not a bug — it's the GMAT's way of testing whether you blindly trust algebra or sanity-check feasibility. On the real exam this signals you misread a clause (perhaps "$4.40" was "$4.65"). Rework with $4.65: 75n = 390 → n = 5.2, still no. With three more quarters than *nickels*: 5n + 10(2n) + 25(n + 3) = 440 → 5n + 20n + 25n + 75 = 440 → 50n = 365, no. The teaching point stands cold: **coin counts must be non-negative integers**, so a fractional result means recheck the translation, not the arithmetic.
+There are 375 ÷ 75 = **5 groups**, so there are **5 nickels**. Check: 5 nickels, 10 dimes and 13 quarters are worth 25 + 100 + 325 = 450 cents.
 
-**Worked example (coins via elimination + parity, hard).** "A piggy bank holds only dimes and quarters, 30 coins in total, worth $5.70. How many quarters?" Try the **parity shortcut** before the full system. In cents: 10d + 25q = 570. Every term is a multiple of 5, so divide through: 2d + 5q = 114. Now read it for parity: 2d is even and 114 is even, so 5q must be even, which forces q to be even. With d + q = 30, substitute d = 30 − q: 2(30 − q) + 5q = 114 → 60 + 3q = 114 → 3q = 54 → **q = 22**. Check: q even ✓, d = 8, value = 80 + 550 = $6.30 — wait, recheck: 8 dimes = 80¢, 22 quarters = 550¢, total 630¢, not 570. The arithmetic flag fires: 3q = 54 gives q = 18, not 22 (54/3 = 18). With q = 18: d = 12, value = 120 + 450 = 570 ✓. **q = 18.** Two lessons fused: the parity read (q must be even, and 18 is) is a free correctness check, and always finish by plugging back into cents — a slipped division is the most common coin-problem arithmetic error.
+> **Recall check.** A jar holds 30 coins, all dimes and quarters, worth $5.70. How many are quarters? Can you solve it without writing two equations? (If all 30 were dimes, they would be worth $3. Replacing a dime with a quarter adds 15 cents without changing the coin count. The extra 270 cents require 270 ÷ 15 = **18 quarters**. The remaining 12 dimes contribute $1.20, bringing the total to $5.70.)
 
 > **Recall check.** Why do we convert everything to cents before writing the value equation in a coin problem? (Answer: to keep every coefficient a whole number — 5, 10, 25 — which eliminates the decimal-place slips that cause most coin-problem errors.)
 

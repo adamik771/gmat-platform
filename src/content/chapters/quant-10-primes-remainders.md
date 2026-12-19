@@ -122,9 +122,16 @@ Answer **(E)**. Strategic note: 6 factors as a product of "(exponent+1)" terms m
 
 **Worked example (reverse-engineering the exponent shape, very hard).** A positive integer n has exactly 15 positive factors and is divisible by 18. What is the smallest possible value of n?
 
-Start from the factor count. 15 = `(a+1)(b+1)…`, and 15 factors as either 15 = 15 (one prime: `p^14`) or 15 = 3 × 5 (two primes: `p² × q⁴`). The one-prime shape `p^14` cannot be divisible by 18 = 2 × 3² (it has only one prime), so n must have the shape `p² × q⁴`. Divisibility by 18 = 2¹ × 3² demands at least 2¹ and 3². With exponents restricted to {2, 4}, the prime 3 needs an exponent ≥ 2 → it can be the "²"; the prime 2 needs an exponent ≥ 1 → it must take the "⁴" (since the only available slots are exponent 2 or 4, and 2 already claimed the squared... let's be careful): we need 3² and 2¹, and the two exponents available are 2 and 4. Putting 3⁴ × 2² gives `81 × 4 = 324`; putting 3² × 2⁴ gives `9 × 16 = 144`. Both satisfy divisibility by 18. To **minimize**, put the *larger* exponent on the *smaller* prime: `2⁴ × 3² = 144`. Answer **144**. This combines two moves you must own at the top difficulty tier: decode the factor count into exponent shapes, then assign the big exponents to the small primes to minimize.
+There are two ways to write 15 as a product of integers greater than 1: 15 alone or 3 × 5. A number with 15 positive factors must therefore have the form p¹⁴ or p² × q⁴, where p and q are distinct primes.
 
-> **Recall check.** You want the smallest integer with exactly 12 factors. 12 factors as (exp+1) products: which shape gives the smallest number — `2^11`, `2^5 × 3`, `2^3 × 3 × 5`, or `2² × 3 × 5`... wait, check the last? (`2² × 3 × 5` gives `3 × 2 × 2 = 12` factors and equals 60; `2² × 3¹ × 5¹` is the smallest. Put the *largest* exponents on the *smallest* primes to minimize the value.)
+A multiple of 18 needs **both 2 and 3**, so a single prime cannot work. Both assignments of the exponents meet the requirement:
+
+- 2² × 3⁴ = 324
+- 2⁴ × 3² = 144
+
+The smaller number is **144**. The extra two factors cost less when they are 2s rather than 3s. Check: 144 = 8 × 18 and has 5 × 3 = 15 positive factors.
+
+> **Recall check.** What is the smallest positive integer with exactly 12 positive factors? How can you rule out every smaller integer without testing them one by one? (The exponent patterns come from 12, 6 × 2, 4 × 3, and 3 × 2 × 2. Give the largest exponents to the smallest primes. The smallest candidates are 2¹¹ = 2,048; 2⁵ × 3 = 96; 2³ × 3² = 72; and 2² × 3 × 5 = **60**. The last has 3 × 2 × 2 = 12 factors.)
 
 **Worked example (estimation + prime factorization).** Is 2,310 the product of the first five primes? Estimate, then confirm.
 

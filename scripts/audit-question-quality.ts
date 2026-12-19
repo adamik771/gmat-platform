@@ -9,6 +9,7 @@ import { createClient } from "@supabase/supabase-js"
 import { getAllQuestions } from "../src/lib/content.ts"
 import {
   assessDifficultyFit,
+  calibrationReport,
   computeItemStats,
   summariseBankHealth,
   type PsychometricsInput,
@@ -52,7 +53,7 @@ async function loadAttempts(service: ReturnType<typeof createClient>, cutoff: st
     const { data, error, count } = await service
       .from("practice_attempts")
       .select(
-        "id,user_id,question_id,section,topic,is_correct,created_at,hints_revealed,practice_sessions(slug,topic,user_id)",
+        "id,user_id,question_id,section,topic,is_correct,created_at,hints_revealed,time_spent_ms,selected_answer,practice_sessions(slug,topic,user_id)",
         { count: "exact" }
       )
       .lte("created_at", cutoff)
@@ -98,6 +99,8 @@ async function loadAttempts(service: ReturnType<typeof createClient>, cutoff: st
         section: row.section as PsychometricsInput["section"],
         topic: typeof row.topic === "string" ? row.topic : "Unknown",
         is_correct: row.is_correct,
+        time_spent_ms: typeof row.time_spent_ms === "number" ? row.time_spent_ms : null,
+        selected_answer: typeof row.selected_answer === "number" ? row.selected_answer : null,
         created_at: typeof row.created_at === "string" ? row.created_at : null,
         hints_revealed: typeof row.hints_revealed === "number" ? row.hints_revealed : null,
         eligibleSession:
@@ -169,6 +172,11 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false },
   })
   const cutoff = new Date().toISOString()
+  if (process.argv.includes("--calibration")) {
+    const report = calibrationReport(await loadAttempts(service, cutoff), getAllQuestions())
+    console.log(JSON.stringify({ cutoff, ...report }))
+    return
+  }
   const [attemptRows, feedback] = await Promise.all([
     loadAttempts(service, cutoff),
     loadFeedback(service, cutoff),

@@ -135,19 +135,15 @@ The answer leans toward 80, not 85, because there are more boys — the larger g
 
 **Trap to watch.** *Never average two averages unless the groups are the same size.* The GMAT plants the "just average them" answer as a distractor on virtually every weighted-average question. If the groups differ in size, the true mean always lands *closer to the average of the larger group*. When you see two means and two group sizes, your reflex should be "sums, then divide" — never "add the means and halve." A second, subtler form of this trap hides in *rate* problems: a car going 40 mph out and 60 mph back does not average 50 mph, because it spends more time at the slower speed. Same disease — unequal weights (here, time) behind two averages — same cure: go back to totals (total distance over total time).
 
-**Worked example (backsolving a mean problem).** The mean of five test scores is 86. Tom's scores so far are 78, 91, and 84 on three tests, and he has two tests left. If he scores the same on both remaining tests, what must that score be?
+**Worked example.** Tom scored 78, 91 and 84 on three tests. He wants an average of exactly 86 across five equally weighted tests. If his last two scores are identical, what must each be? Half points are allowed.
 
-This is solvable directly, but it is a clean place to *name and show backsolving* — testing answer choices against the constraint — because the numbers stay friendly. Suppose the answer choices are (A) 86 (B) 88 (C) 90 (D) 92 (E) 94.
+(A) 86   (B) 88   (C) 88.5   (D) 89   (E) 90
 
-Direct path first, then we'll confirm by backsolving:
+Five scores averaging 86 must total 430. The first three add to 253, leaving 177 for the last two. Each must be **88.5, choice C**.
 
-1. Required total = 86 × 5 = 430.
-2. Known total = 78 + 91 + 84 = 253.
-3. Two remaining tests must sum to 430 − 253 = 177, so each = 177 ÷ 2 = **88.5**.
+If you tried B first, your total would be 429. The missing point is shared by two scores, so each needs another half point.
 
-Wait — 88.5 isn't listed, which tells you the trap. Re-read: the problem as posed (with these choices) would force a non-integer, so on the real test that signals either a misread or that the intended answer set differs. This is exactly why **backsolving is valuable as a check**: plug (B) 88 into the constraint — total becomes 253 + 88 + 88 = 429, mean = 429/5 = 85.8, not 86. None of the integer choices hits 86 exactly, confirming the true value is the non-integer 88.5. The lesson: backsolving doesn't just find answers, it *exposes* when a "clean" answer choice is a misread trap. When backsolving every choice misses the target, re-read the stem. As a tactic, backsolving shines when the algebra is awkward but the arithmetic of plugging in is trivial — start with choice (B) or (D), and the direction of the miss tells you which way to move.
-
-**Worked example (hard — the "replace an element" twist).** Set S has 6 numbers with mean 40. One element, currently 25, is replaced by a new value, and the new mean of the set becomes 45. What is the new value?
+**Worked example (replacing a value).** Set S has 6 numbers with mean 40. One element, currently 25, is replaced by a new value, and the new mean becomes 45. What is the new value?
 
 The set still has 6 elements — replacement, not addition — so the count is unchanged. Work in sums.
 

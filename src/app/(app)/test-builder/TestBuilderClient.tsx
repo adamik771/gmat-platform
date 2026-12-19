@@ -19,6 +19,7 @@ export interface QuestionPoolEntry {
   section: Section
   topic: string
   difficulty: Difficulty
+  hardEligible: boolean
   type: string
   correctAnswerLetter: string
   /** Most recent attempt on this question (epoch ms), passage-aware —
@@ -95,6 +96,7 @@ export default function TestBuilderClient({
       if (difficulty !== "Mixed") {
         const mapped = DIFFICULTY_MAP[difficulty]
         if (q.difficulty !== mapped) return false
+        if (difficulty === "Hard" && !q.hardEligible) return false
       }
       return true
     })

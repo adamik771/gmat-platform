@@ -36,6 +36,8 @@ export interface PsychometricsInput {
   is_correct: boolean
   created_at: string | null
   hints_revealed: number | null
+  time_spent_ms?: number | null
+  selected_answer?: number | null
   /** False for review, redo, mixed-review, or an unresolvable session. */
   eligibleSession: boolean
 }
@@ -91,6 +93,56 @@ function firstEligibleAttempts(rows: readonly PsychometricsInput[]): Psychometri
     if (first.eligibleSession && first.hints_revealed === 0) eligible.push(first)
   }
   return eligible
+}
+
+/** Historical first responses, not a score predictor. Filter AFTER first exposure:
+ * a skip, changed answer key or assisted attempt must not promote a later retry. */
+export function calibrationReport(
+  rows: readonly PsychometricsInput[],
+  bank: readonly { id: string; section: Section; difficulty: Difficulty; correctAnswer: number; type: string; options: string[] }[],
+) {
+  const questions = new Map(bank.map(q => [q.id, q]))
+  const items = new Map<string, PsychometricsInput[]>()
+  const cohorts = new Map<string, PsychometricsInput[]>()
+  for (const row of firstEligibleAttempts(rows)) {
+    const q = questions.get(row.question_id)
+    if (!q || row.section !== q.section) continue
+    const answer = row.selected_answer
+    if (q.type === "Two-Part Analysis") {
+      // Two-part responses have no single option index. Old blank rows also had no time.
+      if (!(Number.isFinite(row.time_spent_ms) && Number(row.time_spent_ms) > 0)) continue
+    } else if (answer == null || !Number.isInteger(answer) || answer < 0 || answer >= q.options.length ||
+      (answer === q.correctAnswer) !== row.is_correct) continue
+    const cohort = q.section + " " + q.difficulty
+    if (!cohorts.has(cohort)) cohorts.set(cohort, [])
+    if (!items.has(q.id)) items.set(q.id, [])
+    cohorts.get(cohort)!.push(row)
+    items.get(q.id)!.push(row)
+  }
+  function aggregate(sample: PsychometricsInput[]) {
+    if (new Set(sample.map(r => r.user_id)).size < 5) return null
+    const timed = sample.filter(r => Number.isFinite(r.time_spent_ms) && Number(r.time_spent_ms) > 0)
+    const ms = timed.map(r => r.time_spent_ms!).sort((a,b) => a-b)
+    const mid = Math.floor(ms.length / 2)
+    const enoughTime = new Set(timed.map(r => r.user_id)).size >= 5
+    return {
+      attempts: sample.length,
+      correct: sample.filter(r => r.is_correct).length,
+      timed: enoughTime ? ms.length : null,
+      medianSeconds: enoughTime ? Math.round((ms[mid] + ms[Math.floor((ms.length-1)/2)]) / 2000) : null,
+    }
+  }
+  return {
+    cohorts: [...cohorts].flatMap(([cohort, sample]) => {
+      const stats = aggregate(sample)
+      return stats ? [{ cohort, ...stats }] : []
+    }),
+    advanced: bank.filter(q => q.difficulty === "Advanced").map(q => {
+      const stats = aggregate(items.get(q.id) ?? [])
+      const fit = stats ? assessDifficultyFit(q.difficulty, stats.correct / stats.attempts, stats.attempts) : "insufficient"
+      return { id: q.id, fit, ...stats }
+    }),
+  }
 }
 
 export function computeItemStats(rows: readonly PsychometricsInput[]): ItemStat[] {

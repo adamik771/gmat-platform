@@ -22,6 +22,16 @@ describe("skill-chapter content health", () => {
     (chapter) => !ORIENTATION_CHAPTERS.has(chapter.slug)
   )
 
+  it("keeps unresolved drafting notes out of worked examples", () => {
+    const draftMarker = /\?\?|\bwait, (?:re)?check\b|\bfabricated (?:figures|numbers)\b|\bthe question as posed would have two answers\b|\bno listed value hits\b/i
+    for (const chapter of chapters) {
+      for (const section of chapter.sections) {
+        const line = section.body.split("\n").find((text) => draftMarker.test(text))
+        expect(line, `${chapter.slug}/${section.id}`).toBeUndefined()
+      }
+    }
+  })
+
   it("provides at least five worked examples and one trap callout per skill chapter", () => {
     for (const chapter of chapters) {
       const labels = chapter.sections.flatMap((section) => calloutLabels(section.body))

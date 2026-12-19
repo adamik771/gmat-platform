@@ -740,6 +740,7 @@ export default function ChapterReader({
   summary,
   sections,
   problemSets,
+  challenge,
   targetScore,
   initialProgress,
   initialProgressErrored,
@@ -756,6 +757,7 @@ export default function ChapterReader({
   summary: string | null
   sections: ReaderSection[]
   problemSets: ReaderProblemSet[]
+  challenge?: ReaderQuestion
   targetScore: number | null
   initialProgress?: unknown
   /** True when the server-side progress read FAILED (vs. genuinely
@@ -1240,6 +1242,7 @@ export default function ChapterReader({
               <aside className="hidden lg:block sticky top-6 self-start">
                 <ChapterSidebarNav
                   sections={sidebarItems}
+                  hasChallenge={hydrated && !!challenge && problemSets.length > 0}
                   hasProblemSets={problemSets.length > 0}
                   problemSetsAnchorId="chapter-problem-sets"
                 />
@@ -1249,6 +1252,7 @@ export default function ChapterReader({
             {!focusMode && (
               <ChapterMobileTOC
                 sections={sidebarItems}
+                hasChallenge={hydrated && !!challenge && problemSets.length > 0}
                 hasProblemSets={problemSets.length > 0}
                 problemSetsAnchorId="chapter-problem-sets"
               />
@@ -1283,6 +1287,25 @@ export default function ChapterReader({
                 </div>
               )}
 
+              {hydrated && challenge && problemSets.length > 0 && (
+                <section id="chapter-challenge" className="scroll-mt-20 space-y-3">
+                  <h2 className="font-display text-2xl font-semibold" style={{ color: "var(--read-text)" }}>
+                    Chapter challenge
+                  </h2>
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--read-text-muted)" }}>
+                    Try this without your notes. Before checking, explain why the closest
+                    alternative fails. This optional question does not change your graded set scores.
+                  </p>
+                  <InlineQuestion
+                    key={challenge.id}
+                    question={challenge}
+                    label="Independent practice"
+                    progress={progress}
+                    update={update}
+                  />
+                </section>
+              )}
+
               {hydrated &&
                 completedSections === totalSections &&
                 totalSections > 0 && (
@@ -1291,7 +1314,7 @@ export default function ChapterReader({
                     title={title}
                     totalSections={totalSections}
                     problemSetCount={problemSets.length}
-                    attemptedProblemSetCount={countAttemptedProblemSets(progress)}
+                    challengePending={!!challenge && !progress.questions[challenge.id]?.submitted}
                     problemSetResults={progress.problemSetResults}
                     sets={problemSets}
                     targetScore={targetScore}
@@ -1403,7 +1426,7 @@ function ChapterCompletionCard({
   title,
   totalSections,
   problemSetCount,
-  attemptedProblemSetCount,
+  challengePending,
   problemSetResults,
   sets,
   targetScore,
@@ -1415,7 +1438,7 @@ function ChapterCompletionCard({
   title: string
   totalSections: number
   problemSetCount: number
-  attemptedProblemSetCount: number
+  challengePending: boolean
   problemSetResults: ChapterProgress["problemSetResults"]
   sets: ReaderProblemSet[]
   targetScore: number | null
@@ -1429,8 +1452,6 @@ function ChapterCompletionCard({
     ? `/practice/session/${firstPracticeTestSlug}`
     : "/practice"
   const hasProblemSets = problemSetCount > 0
-  const allSetsDone = hasProblemSets && attemptedProblemSetCount >= problemSetCount
-  const noneAttempted = hasProblemSets && attemptedProblemSetCount === 0
 
   // Build a score row per difficulty that exists in this chapter.
   const setMap = new Map(sets.map((s) => [s.difficulty, s]))
@@ -1459,7 +1480,13 @@ function ChapterCompletionCard({
     })
 
   const attemptedRows = scoreRows.filter((r) => r.accuracy !== null)
+  const attemptedProblemSetCount = attemptedRows.length
+  const nextSet = scoreRows.find(r => r.accuracy === null)
+  const allSetsDone = hasProblemSets && !nextSet
+  const noneAttempted = hasProblemSets && attemptedProblemSetCount === 0
   const belowTargetRows = attemptedRows.filter((r) => r.metTarget === false)
+  const suggestChallenge = allSetsDone && !belowTargetRows.length && challengePending
+  const reviewSets = !!nextSet || belowTargetRows.length > 0
 
   // Coaching copy keyed to problem-set performance. The state is chosen by a
   // pure, tested helper so the "no problem sets / no matching rows" cases resolve
@@ -1475,28 +1502,31 @@ function ChapterCompletionCard({
   if (coachingState === "none_attempted") {
     coachingCopy = (
       <>
-        The reading is the easy part — retrieval is what locks it in.
-        Try a graded problem set next.
+        Start with the {nextSet?.difficulty} set. Solve it without looking back
+        at the worked examples, then compare your approach with the solutions.
       </>
     )
+  } else if (coachingState === "all_above_target" && nextSet) {
+    coachingCopy = <>You met the target on the sets you tried. Next, try the {nextSet.difficulty} set without notes.</>
+  } else if (suggestChallenge) {
+    coachingCopy = <>You met every set target. Try the chapter challenge and choose the method yourself.</>
   } else if (coachingState === "all_above_target") {
     coachingCopy = (
       <>
-        Problem set performance is on target. Independent timed practice
-        is the highest-leverage next step — the patterns need to hold under
-        time pressure, not just in deliberate study.
+        You met every set target. Try a timed set next, then review any
+        question where you guessed or spent longer than you intended.
       </>
     )
   } else if (coachingState === "has_weakest") {
-    const weakest = belowTargetRows.reduce((min, r) =>
-      (r.accuracy ?? 100) < (min.accuracy ?? 100) ? r : min
+    const weakest = belowTargetRows.reduce((previous, r) =>
+      r.target - (r.accuracy ?? 0) > previous.target - (previous.accuracy ?? 0) ? r : previous
     )
     const gap = weakest.target - (weakest.accuracy ?? 0)
     coachingCopy = (
       <>
-        The {weakest.difficulty} set is {gap}% below target. One more
-        focused session before moving on will compound better than advancing
-        with gaps at that difficulty.
+        The {weakest.difficulty} set is {gap} percentage {gap === 1 ? "point" : "points"} below target.
+        Rework one missed question before reading its solution. Identify the
+        first step where your approach differed.
       </>
     )
   } else {
@@ -1535,7 +1565,7 @@ function ChapterCompletionCard({
             className="text-[10px] font-semibold uppercase tracking-[0.22em]"
             style={{ color: "var(--read-gold)" }}
           >
-            Chapter complete
+            {nextSet ? "Reading complete" : "Chapter complete"}
           </p>
         </div>
         <h2
@@ -1628,22 +1658,17 @@ function ChapterCompletionCard({
         </p>
 
         <div className="flex flex-wrap gap-3 mt-6">
-          {noneAttempted ? (
+          {reviewSets || suggestChallenge ? (
             <a
-              href="#chapter-problem-sets"
-              onClick={(e) => {
-                e.preventDefault()
-                const el = document.getElementById("chapter-problem-sets")
-                if (!el) return
-                el.scrollIntoView({ behavior: "smooth", block: "start" })
-              }}
+              href={suggestChallenge ? "#chapter-challenge" : "#chapter-problem-sets"}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-200 hover:-translate-y-0.5"
               style={{
                 backgroundColor: "var(--read-gold)",
                 color: "var(--read-bg-inset)",
               }}
             >
-              Try the problem sets
+              {suggestChallenge ? "Try the chapter challenge" : belowTargetRows.length
+                ? "Review problem sets" : noneAttempted ? "Try the problem sets" : "Continue problem sets"}
               <ArrowRight className="w-3.5 h-3.5" aria-hidden />
             </a>
           ) : (
@@ -2797,15 +2822,6 @@ function hasAnyProblemSetResult(progress: ChapterProgress): boolean {
     const entry = r[d]
     return !!entry && entry.total > 0
   })
-}
-
-function countAttemptedProblemSets(progress: ChapterProgress): number {
-  const r = progress.problemSetResults
-  if (!r) return 0
-  return (["easy", "medium", "hard"] as const).reduce((acc, d) => {
-    const entry = r[d]
-    return acc + (entry && entry.total > 0 ? 1 : 0)
-  }, 0)
 }
 
 function ProblemSetCard({
