@@ -170,6 +170,7 @@ export async function patchUserState(
   supabase: SupabaseClient,
   user: User,
   patch: UserState,
+  options?: { preserveLegacy: boolean },
 ): Promise<{ error: string | null }> {
   // Keep the seed separate from the patch. The RPC applies it only on insert;
   // sending it again is harmless once the canonical row exists.
@@ -182,6 +183,9 @@ export async function patchUserState(
     p_legacy_seed: legacySeed,
   })
   if (error) return { error: error.message }
+
+  // A planner edit should never double as a cleanup of historical progress.
+  if (options?.preserveLegacy) return { error: null }
 
   // Shrink the cookie: null out any relocated keys still living in the JWT.
   // After the first strip they are null (tiny), so this no-ops thereafter.
