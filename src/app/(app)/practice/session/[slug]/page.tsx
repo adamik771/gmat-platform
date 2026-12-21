@@ -168,7 +168,7 @@ export default async function PracticeSessionPage({
       skill = getLevelForSlug(levels, slug)
       savedForReview = Array.from(readSavedForReview(state))
 
-      const exposure = await loadPracticeExposure(supabase, user, state.chapter_progress, errored)
+      const exposure = await loadPracticeExposure(supabase, user, state, errored)
       const attempts = exposure.rows
       lastSeenAtMs = exposure.lastSeen
       historyAvailable = !exposure.errored

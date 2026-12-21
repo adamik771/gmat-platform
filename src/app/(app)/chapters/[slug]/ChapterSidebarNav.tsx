@@ -152,7 +152,7 @@ export default function ChapterSidebarNav({
           )
         })}
         {[
-          ...(hasProblemSets ? [{ id: problemSetsAnchorId, title: "Graded problem sets", Icon: Target }] : []),
+          ...(hasProblemSets ? [{ id: problemSetsAnchorId, title: "Chapter review", Icon: Target }] : []),
           ...(hasChallenge ? [{ id: "chapter-challenge", title: "Chapter challenge", Icon: Award }] : []),
         ].map(({ id, title, Icon }) => (
           <li key={id}>
@@ -193,7 +193,7 @@ export default function ChapterSidebarNav({
           className="flex items-center justify-between text-[10px] uppercase tracking-[0.2em] font-semibold mb-2"
           style={{ color: "var(--read-text-faint)" }}
         >
-          <span>Progress</span>
+          <span>Sections read</span>
           <span
             className="font-display tabular-nums normal-case tracking-normal text-[11px]"
             style={{ color: "var(--read-text-body)" }}

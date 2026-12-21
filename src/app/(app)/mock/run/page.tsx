@@ -88,7 +88,7 @@ export default async function MockRunPage({
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id)
         .like("slug", "mock-%"),
-      loadPracticeExposure(supabase, user, state.chapter_progress, stateErrored),
+      loadPracticeExposure(supabase, user, state, stateErrored),
     ])
     mockIndex = count ?? 0
     lastSeenAt = exposure.lastSeen

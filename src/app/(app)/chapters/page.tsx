@@ -95,10 +95,8 @@ type ListItem = {
    *  (i.e. {correct, total} where total > 0). Used for the per-card status
    *  line on /chapters. Zero for guides. */
   attemptedSetCount: number
-  /** Aggregate accuracy across attempted problem sets (correct / total),
-   *  rounded to a percent. Null if nothing has been attempted yet. Used
-   *  on the "complete" status line to surface outcome quality. */
-  accuracyPct: number | null
+  /** Correct count across attempted sets; reading progress is independent. */
+  setOutcome: string | null
   /** Per-chapter sub-skill labels. Extracted from reading-section titles
    *  before the em dash; capped at 3. */
   skillChips: string[]
@@ -487,15 +485,15 @@ function chapterStatusLine(item: ListItem): string | null {
     // outcome quality when we have it; otherwise note that the
     // graded loop hasn't been closed yet.
     if (!hasProblemSets) return "All sections read"
-    if (item.accuracyPct === null) {
-      return `All sections read · ${item.problemSetCount} graded set${
+    if (item.setOutcome === null) {
+      return `All sections read · ${item.problemSetCount} practice set${
         item.problemSetCount === 1 ? "" : "s"
       } waiting`
     }
     if (item.attemptedSetCount < item.problemSetCount) {
-      return `${item.attemptedSetCount} of ${item.problemSetCount} sets attempted · ${item.accuracyPct}% accuracy`
+      return `${item.attemptedSetCount} of ${item.problemSetCount} sets attempted · ${item.setOutcome}`
     }
-    return `Complete · ${item.accuracyPct}% accuracy`
+    return `Complete · ${item.setOutcome}`
   }
 
   // In-progress — sections still unread.
@@ -535,11 +533,11 @@ function JourneyNode({
 
   // Reading is done but problem sets haven't been attempted yet. This is a
   // common dropout point — the student feels "done" because reading is complete
-  // and misses that the graded sets are the actual learning consolidation step.
+  // and misses that the practice sets are the actual learning consolidation step.
   const readingDoneProblemsPending =
     status === "complete" &&
     item.problemSetCount > 0 &&
-    item.accuracyPct === null
+    item.setOutcome === null
 
   const cta = readingDoneProblemsPending
     ? "Start problems"
@@ -752,7 +750,7 @@ function JourneyNode({
                 {item.totalSections} reading
                 {item.totalSections === 1 ? "" : "s"}
                 {item.problemSetCount > 0 &&
-                  ` · ${item.problemSetCount} graded set${
+                  ` · ${item.problemSetCount} practice set${
                     item.problemSetCount === 1 ? "" : "s"
                   }`}
               </span>
@@ -782,7 +780,7 @@ function JourneyNode({
                 className="mt-3 text-[11px] leading-snug"
                 style={{ color: "rgba(201,168,76,0.65)" }}
               >
-                Reading complete. Now test your understanding — problem sets turn passive knowledge into active recall.
+                Reading complete. Try the chapter review when you’re ready.
               </p>
             )}
             {/* Progress bar lives on the current card only — once you've
@@ -1033,8 +1031,7 @@ export default async function ChaptersPage() {
       setCorrect += r.correct
       setTotal += r.total
     }
-    const accuracyPct =
-      setTotal > 0 ? Math.round((setCorrect / setTotal) * 100) : null
+    const setOutcome = setTotal > 0 ? `${setCorrect} of ${setTotal} correct` : null
     items.push({
       kind: "interactive",
       slug: c.slug,
@@ -1051,7 +1048,7 @@ export default async function ChaptersPage() {
       readSections: readCount,
       problemSetCount: c.problemSets.length,
       attemptedSetCount,
-      accuracyPct,
+      setOutcome,
       skillChips: extractSkillChips(c.sections),
       progressPct: readPct,
       isComplete,
@@ -1075,7 +1072,7 @@ export default async function ChaptersPage() {
       readSections: 0,
       problemSetCount: 0,
       attemptedSetCount: 0,
-      accuracyPct: null,
+      setOutcome: null,
       skillChips: [],
       progressPct: null,
       isComplete: false,

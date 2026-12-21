@@ -1,4 +1,6 @@
 import Link from "next/link"
+import { recordsFor, exerciseIds } from "@/lib/chapter-recall"
+import type { Records } from "@/lib/study-review"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import {
@@ -103,20 +105,12 @@ export default async function ChapterDetailPage({
   const problemSets: ReaderProblemSet[] = chapter.problemSets.map(
     (ps: ChapterProblemSet) => ({
       difficulty: ps.difficulty,
-      targetAccuracyByScore: ps.targetAccuracyByScore,
       questions: resolveIds(ps.questionIds),
       previousQuestions: ps.previousQuestionIds ? resolveIds(ps.previousQuestionIds) : undefined,
     })
   )
 
-  // Pull the user's target score so the reader can surface the accuracy
-  // target for the difficulty they're about to attempt, plus any existing
-  // chapter progress persisted to user_state so a student who switches
-  // devices picks up where they left off. Also aggregate per-section
-  // accuracy from practice_attempts so the reader can surface a "your
-  // weakest section is X" hint for returning students who don't know
-  // where to re-enter.
-  let targetScore: number | null = null
+  let records: Records = {}
   let initialProgress: unknown = null
   let initialProgressErrored = false
   // Signed-in user id, so the reader scopes its localStorage cache per account.
@@ -134,11 +128,6 @@ export default async function ChapterDetailPage({
     const {
       data: { user },
     } = await supabase.auth.getUser()
-    const raw = user?.user_metadata?.target_score
-    if (typeof raw === "number" && Number.isInteger(raw)) {
-      targetScore = raw
-    }
-
     if (user) {
       userId = user.id
       // Error-aware read: a FAILED state read must be distinguishable
@@ -147,6 +136,7 @@ export default async function ChapterDetailPage({
       // chapter's real server progress.
       const { state, errored } = await getUserStateForWrite(supabase, user)
       initialProgressErrored = errored
+      if(!errored) records = recordsFor(state,slug)
       const chapterProgress = state.chapter_progress as
         | Record<string, unknown>
         | undefined
@@ -221,6 +211,7 @@ export default async function ChapterDetailPage({
     initialProgressErrored = true
   }
 
+  const {checkpoint,follow}=exerciseIds(chapter,records)
   return (
     <div className="max-w-[92rem] mx-auto space-y-6">
       <Link
@@ -240,7 +231,9 @@ export default async function ChapterDetailPage({
         sections={sections}
         problemSets={problemSets}
         challenge={challenge ? toReaderQuestion(challenge) : undefined}
-        targetScore={targetScore}
+        extra={resolveIds(checkpoint)}
+        follow={resolveIds(follow)}
+        records={records}
         initialProgress={initialProgress}
         initialProgressErrored={initialProgressErrored}
         weakestSection={weakestSection}

@@ -50,6 +50,7 @@ import { gatherFlaggedQuestionIds } from "@/lib/mock"
 import { getUserStateForWrite } from "@/lib/user-state"
 import { defaultPreferences, readSavedPlan, validDay } from "@/lib/planner-preferences"
 import type { Lesson, PlannerInput } from "@/lib/weekly-planner"
+import {deckPlan} from "@/lib/chapter-recall"
 import WeeklyPlanner from "./WeeklyPlanner"
 import { buildActivitySummary } from "@/lib/activity-summary"
 
@@ -241,9 +242,10 @@ export default async function StudyPlanPage({
             key: "drill-"+set.slug, section: set.section, title: set.topic, href: "/practice/session/"+set.slug,
           })),
         }
+        const {count,retention}=deckPlan(state,new Date().getTime(),tz)
         return <>
           {welcomeBanner}
-          <WeeklyPlanner key={user.id+todayIso+(saved?.revision ?? "")} owner={user.id}
+          <WeeklyPlanner recallCount={count} retention={retention} key={user.id+todayIso+(saved?.revision ?? "")} owner={user.id}
             input={input} initial={saved ?? defaultPreferences(weeklyHoursTarget)} revision={saved?.revision ?? null} />
         </>
       }
