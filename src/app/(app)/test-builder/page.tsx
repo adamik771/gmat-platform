@@ -81,7 +81,7 @@ export default async function TestBuilderPage() {
           .limit(5),
       ])
 
-      const exposure = await loadPracticeExposure(supabase, user, state.chapter_progress, errored)
+      const exposure = await loadPracticeExposure(supabase, user, state, errored)
       lastSeen = withContextLastSeen(allQuestions, exposure.lastSeen)
       historyAvailable = !exposure.errored
 

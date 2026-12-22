@@ -1,5 +1,6 @@
 import "server-only"
 import type { SupabaseClient, User } from "@supabase/supabase-js"
+import { parseRecord } from "@/lib/study-review"
 import { mergeChapterExposure } from "@/lib/chapter-exposure"
 import { buildLastSeenMap } from "@/lib/question-selection"
 import { reportDataFailure } from "@/lib/server-data-observability"
@@ -28,7 +29,7 @@ interface ExposureRow {
 export async function loadPracticeExposure(
   supabase: SupabaseClient,
   user: User,
-  chapterProgress: unknown,
+  state: UserState,
   stateErrored: boolean,
   now = new Date(),
 ) {
@@ -63,9 +64,20 @@ export async function loadPracticeExposure(
     errored = true
     reportDataFailure(error, { surface: "question-freshness", operation: "load", table: "practice_attempts" })
   }
+  const lastSeen = mergeChapterExposure(buildLastSeenMap(rows), state.chapter_progress, now.getTime())
+  // Checkpoints aren't practice attempts. Only answered items count as seen;
+  // reading these records separately avoids re-saving the chapter progress map.
+  for (const [key, value] of Object.entries(state)) {
+    if (!/^workshop:[a-z0-9-]+:(full|later)$/.test(key)) continue
+    const record = parseRecord(value)
+    if (!record || record.at > now.getTime()) continue
+    for (const id of record.ids.slice(0, record.answers.length)) {
+      lastSeen.set(id, Math.max(lastSeen.get(id) ?? 0, record.at))
+    }
+  }
   return {
     rows,
-    lastSeen: mergeChapterExposure(buildLastSeenMap(rows), chapterProgress, now.getTime()),
+    lastSeen,
     errored,
   }
 }

@@ -19,12 +19,24 @@ beforeEach(() => vi.clearAllMocks())
 describe("freshness history loading", () => {
   it("reads all capped pages scoped to this user, in date order with deterministic ties", async () => {
     const { client, query } = db([{ data: [row("z")], error: null, count: 2 }, { data: [row("a", "02")], error: null, count: 2 }])
-    const result = await loadPracticeExposure(client, user, { c: { questions: { chapter: { submitted: true } } } }, false, now)
+    const result = await loadPracticeExposure(client, user, { chapter_progress: { c: { questions: { chapter: { submitted: true } } } } }, false, now)
     expect(result.errored).toBe(false)
     expect(result.lastSeen.size).toBe(3)
     expect(query.eq.mock.calls).toEqual([["user_id", user.id], ["user_id", user.id]])
     expect(query.range.mock.calls).toEqual([[0, 499], [1, 500]])
     expect(query.lte).toHaveBeenCalledWith("created_at", now.toISOString())
+  })
+  it("only counts answered checkpoint items as seen without creating attempts", async () => {
+    const { client } = db([{ data: [], count: 0, error: null }])
+    const legacy = { notes: { section: "keep this" } }
+    const state = {
+      chapter_progress: { chapter: legacy },
+      "workshop:chapter:full": { ids: ["first", "second"], answers: [false], flags: [], at: 100, done: false },
+    }
+    const result = await loadPracticeExposure(client, user, state, false, now)
+    expect([...result.lastSeen.entries()]).toEqual([["first", 100]])
+    expect(result.rows).toEqual([])
+    expect(state.chapter_progress.chapter).toEqual({ notes: { section: "keep this" } })
   })
   it("flags partial, unstable, oversized and malformed histories instead of claiming freshness", async () => {
     for (const pages of [
@@ -37,7 +49,7 @@ describe("freshness history loading", () => {
       [{ data: [{ ...row("a"), created_at: "invalid" }], count: 1, error: null }],
     ]) {
       const { client } = db(pages)
-      const result = await loadPracticeExposure(client, user, { c: { questionExposures: { known: 100 } } }, false, now)
+      const result = await loadPracticeExposure(client, user, { chapter_progress: { c: { questionExposures: { known: 100 } } } }, false, now)
       expect(result.errored).toBe(true)
       expect(result.lastSeen.get("known")).toBe(100)
     }

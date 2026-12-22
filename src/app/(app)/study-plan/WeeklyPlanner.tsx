@@ -101,6 +101,8 @@ function Dialog({
 }
 
 type Props = {
+  recallCount: number
+  retention: {slug:string;title:string} | null
   owner: string
   input: PlannerInput
   initial: Preferences
@@ -109,6 +111,7 @@ type Props = {
 type Snapshot = { prefs: Preferences; examDate: string | null }
 
 export default function WeeklyPlanner({
+  recallCount, retention,
   owner,
   input,
   initial,
@@ -445,6 +448,12 @@ export default function WeeklyPlanner({
                     time(duration(hidden))}
             </button>
           )}
+          {showToday && !busy && !rest && caps[d]>0 && (deadline===null||d<deadline) && (recallCount>0 || retention) && (
+            <div className={c.quickReview}>
+              {recallCount>0 && <Link prefetch={false} href="/study-plan/flashcards?today=1"><Layers/>Review {Math.min(recallCount,6)} {recallCount===1?"flashcard":"flashcards"}</Link>}
+              {retention && <Link prefetch={false} href={"/chapters/"+retention.slug+"#chapter-problem-sets"}><RefreshCw/>Retention check: {retention.title}</Link>}
+            </div>
+          )}
           {!list.length && (
             <div className={c.rest}>
               {questions
@@ -518,6 +527,7 @@ export default function WeeklyPlanner({
               <CalendarRange />
               Roadmap
             </button>
+            <Link prefetch={false} href="/study-plan/flashcards"><Layers/>Flashcards</Link>
           </div>
           <button className={c.explain} onClick={() => setPanel("why")}>
             <Info /> Why this plan?

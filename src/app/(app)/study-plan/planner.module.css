@@ -46,7 +46,7 @@
 .meta,
 .tabs,
 .views,
-.views button,
+.views :is(button, a),
 .explain,
 .weekTitle,
 .weekTitle > div,
@@ -145,7 +145,7 @@
 .views {
   gap: 26px;
 }
-.views button,
+.views :is(button, a),
 .explain,
 .skip,
 .textButton,
@@ -155,17 +155,17 @@
   color: var(--fog);
   padding: 6px 0;
 }
-.views button {
+.views :is(button, a) {
   padding: 12px 0 14px;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   font-size: 14px;
 }
-.views button[aria-pressed="true"] {
+.views :is(button, a)[aria-pressed="true"] {
   border-color: #d6b45c;
   color: var(--gold);
 }
-.views button:hover,
+.views :is(button, a):hover,
 .skip:hover,
 .explain:hover,
 .foot button:hover,
@@ -708,7 +708,7 @@
   .views {
     gap: 18px;
   }
-  .views button,
+  .views :is(button, a),
   .explain {
     font-size: 13px;
     gap: 6px;
@@ -785,7 +785,7 @@
   .views {
     gap: 12px;
   }
-  .views button,
+  .views :is(button, a),
   .explain {
     font-size: 12px;
   }
@@ -966,4 +966,19 @@
 }
 .earlier summary:hover {
   color: var(--gold);
+}
+
+.tabs {flex-wrap:wrap}
+.views {flex-wrap:wrap}
+.quickReview {display:flex;flex-wrap:wrap;gap:10px 22px;margin:12px 0}
+.quickReview a {display:inline-flex;align-items:center;gap:8px;color:var(--gold);font-size:13px}
+.quickReview a:hover {text-decoration:underline}
+.quickReview svg{flex-shrink:0}
+@media(max-width:620px){
+  .tabs {gap:0}
+  .views {justify-content:space-between;width:100%}
+  .tabs .explain {margin-block:6px}
+}
+@media(max-width:360px){
+  .views {gap:6px}
 }

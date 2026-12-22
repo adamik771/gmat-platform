@@ -25,7 +25,10 @@ import rehypeCaretSup from "@/lib/rehype-caret-sup"
 import { REVEAL_SENTINEL, transformRecallChecks } from "@/lib/recall-reveal"
 import { mergeProgress, progressContentSig } from "@/lib/chapter-progress-merge"
 import { resolveGradedSetRun, resultMatchesCurrentSet, type GradedSetRun } from "@/lib/chapter-set-version"
-import { selectChapterCoachingState } from "@/lib/chapter-coaching"
+import { ChapterWorkshop, Results } from "./ChapterWorkshop"
+import type { ReviewRecord, Records } from "@/lib/study-review"
+import { Flag, ChevronRight, ListChecks, Layers } from "lucide-react"
+import review from "./workshop.module.css"
 import { cn } from "@/lib/utils"
 import MixedReviewCard from "@/components/shared/MixedReviewCard"
 import QuestionFeedbackBar from "@/components/beta/QuestionFeedbackBar"
@@ -40,27 +43,6 @@ import ChapterRightPanel from "./ChapterRightPanel"
 import ChapterMobileTOC from "./ChapterMobileTOC"
 import styles from "./ChapterReader.module.css"
 import type { Difficulty, Section } from "@/types"
-
-/**
- * Client-safe copy of the same helper in `src/lib/content.ts`. Can't
- * import from content.ts here because that module touches `node:fs`
- * and can't cross the server-client boundary.
- */
-function resolveAccuracyTarget(
-  targetAccuracyByScore: Record<string, number>,
-  targetScore: number | null
-): number {
-  const tiers = Object.keys(targetAccuracyByScore)
-    .map(Number)
-    .sort((a, b) => a - b)
-  if (tiers.length === 0) return 70
-  if (targetScore === null) return targetAccuracyByScore[String(tiers[0])]
-  let matched = tiers[0]
-  for (const t of tiers) {
-    if (targetScore >= t) matched = t
-  }
-  return targetAccuracyByScore[String(matched)]
-}
 
 export interface ReaderQuestion {
   id: string
@@ -99,7 +81,6 @@ export interface ReaderSection {
 
 export interface ReaderProblemSet {
   difficulty: "easy" | "medium" | "hard"
-  targetAccuracyByScore: Record<string, number>
   questions: ReaderQuestion[]
   previousQuestions?: ReaderQuestion[]
 }
@@ -742,7 +723,7 @@ export default function ChapterReader({
   sections,
   problemSets,
   challenge,
-  targetScore,
+  extra, follow, records,
   initialProgress,
   initialProgressErrored,
   weakestSection,
@@ -759,7 +740,9 @@ export default function ChapterReader({
   sections: ReaderSection[]
   problemSets: ReaderProblemSet[]
   challenge?: ReaderQuestion
-  targetScore: number | null
+  extra: ReaderQuestion[]
+  follow: ReaderQuestion[]
+  records: Records
   initialProgress?: unknown
   /** True when the server-side progress read FAILED (vs. genuinely
    *  absent). This mount then hydrates from a possibly-empty snapshot and
@@ -1276,12 +1259,21 @@ export default function ChapterReader({
                 )
               })}
 
+              <Link href={"/study-plan/flashcards?chapter="+slug}
+                className="inline-flex items-center gap-2 text-sm font-medium hover:underline" style={{color:"var(--read-gold)"}}>
+                <Layers size={16}/> Chapter flashcards <ArrowRight size={15}/>
+              </Link>
               {problemSets.length > 0 && (
                 <div id="chapter-problem-sets" className="scroll-mt-6">
                   <ProblemSetsBlock
                     slug={slug}
                     sets={problemSets}
-                    targetScore={targetScore}
+                    title={title}
+                    section={section}
+                    extra={extra} follow={follow} records={records}
+                    key={slug}
+                    userId={pushSuppressed ? null : userId}
+                    challenge={challenge}
                     progress={progress}
                     update={update}
                   />
@@ -1295,7 +1287,7 @@ export default function ChapterReader({
                   </h2>
                   <p className="text-sm leading-relaxed" style={{ color: "var(--read-text-muted)" }}>
                     Try this without your notes. Before checking, explain why the closest
-                    alternative fails. This optional question does not change your graded set scores.
+                    alternative fails. This optional question stays separate from your practice sets.
                   </p>
                   <InlineQuestion
                     key={challenge.id}
@@ -1318,7 +1310,6 @@ export default function ChapterReader({
                     challengePending={!!challenge && !progress.questions[challenge.id]?.submitted}
                     problemSetResults={progress.problemSetResults}
                     sets={problemSets}
-                    targetScore={targetScore}
                     firstPracticeTestSlug={firstPracticeTestSlug ?? null}
                     prevChapter={prevChapter ?? null}
                     nextChapter={nextChapter ?? null}
@@ -1378,7 +1369,7 @@ function HeroCta({
     label = "Start chapter"
     href = `#${firstSectionId}`
   } else if (allSectionsRead && hasProblemSets && !hasProblemSetAttempts) {
-    label = "Try the problem sets"
+    label = "Open chapter review"
     href = "#chapter-problem-sets"
   } else if (allSectionsRead) {
     label = "Review chapter"
@@ -1419,8 +1410,7 @@ function HeroCta({
 
 /**
  * Completion block surfaced at the bottom of the chapter once every
- * section has been read. Shows per-difficulty problem-set scores against
- * the student's accuracy target, plus adaptive coaching copy and CTAs.
+ * section has been read. Reading completion is independent of practice scores.
  */
 function ChapterCompletionCard({
   section,
@@ -1430,7 +1420,6 @@ function ChapterCompletionCard({
   challengePending,
   problemSetResults,
   sets,
-  targetScore,
   firstPracticeTestSlug,
   prevChapter,
   nextChapter,
@@ -1442,7 +1431,6 @@ function ChapterCompletionCard({
   challengePending: boolean
   problemSetResults: ChapterProgress["problemSetResults"]
   sets: ReaderProblemSet[]
-  targetScore: number | null
   firstPracticeTestSlug: string | null
   prevChapter: { slug: string; title: string } | null
   nextChapter: { slug: string; title: string } | null
@@ -1454,91 +1442,16 @@ function ChapterCompletionCard({
     : "/practice"
   const hasProblemSets = problemSetCount > 0
 
-  // Build a score row per difficulty that exists in this chapter.
-  const setMap = new Map(sets.map((s) => [s.difficulty, s]))
-  type ScoreRow = {
-    difficulty: "easy" | "medium" | "hard"
-    accuracy: number | null
-    target: number
-    metTarget: boolean | null
-  }
-  const scoreRows: ScoreRow[] = (["easy", "medium", "hard"] as const)
-    .filter((d) => setMap.has(d))
-    .map((d) => {
-      const result = problemSetResults[d]
-      const ps = setMap.get(d)!
-      const target = resolveAccuracyTarget(ps.targetAccuracyByScore, targetScore)
-      const accuracy =
-        result && result.total > 0
-          ? Math.round((result.correct / result.total) * 100)
-          : null
-      return {
-        difficulty: d,
-        accuracy,
-        target,
-        metTarget: accuracy !== null ? accuracy >= target : null,
-      }
-    })
-
-  const attemptedRows = scoreRows.filter((r) => r.accuracy !== null)
-  const attemptedProblemSetCount = attemptedRows.length
-  const nextSet = scoreRows.find(r => r.accuracy === null)
-  const allSetsDone = hasProblemSets && !nextSet
-  const noneAttempted = hasProblemSets && attemptedProblemSetCount === 0
-  const belowTargetRows = attemptedRows.filter((r) => r.metTarget === false)
-  const suggestChallenge = allSetsDone && !belowTargetRows.length && challengePending
-  const reviewSets = !!nextSet || belowTargetRows.length > 0
-
-  // Coaching copy keyed to problem-set performance. The state is chosen by a
-  // pure, tested helper so the "no problem sets / no matching rows" cases resolve
-  // to a safe generic message instead of reducing an empty array — the bug that
-  // crashed the completion card for the welcome + section-intro chapters.
-  const coachingState = selectChapterCoachingState({
-    hasProblemSets,
-    noneAttempted,
-    attemptedCount: attemptedRows.length,
-    belowTargetCount: belowTargetRows.length,
-  })
-  let coachingCopy: React.ReactNode
-  if (coachingState === "none_attempted") {
-    coachingCopy = (
-      <>
-        Start with the {nextSet?.difficulty} set. Solve it without looking back
-        at the worked examples, then compare your approach with the solutions.
-      </>
-    )
-  } else if (coachingState === "all_above_target" && nextSet) {
-    coachingCopy = <>You met the target on the sets you tried. Next, try the {nextSet.difficulty} set without notes.</>
-  } else if (suggestChallenge) {
-    coachingCopy = <>You met every set target. Try the chapter challenge and choose the method yourself.</>
-  } else if (coachingState === "all_above_target") {
-    coachingCopy = (
-      <>
-        You met every set target. Try a timed set next, then review any
-        question where you guessed or spent longer than you intended.
-      </>
-    )
-  } else if (coachingState === "has_weakest") {
-    const weakest = belowTargetRows.reduce((previous, r) =>
-      r.target - (r.accuracy ?? 0) > previous.target - (previous.accuracy ?? 0) ? r : previous
-    )
-    const gap = weakest.target - (weakest.accuracy ?? 0)
-    coachingCopy = (
-      <>
-        The {weakest.difficulty} set is {gap} percentage {gap === 1 ? "point" : "points"} below target.
-        Rework one missed question before reading its solution. Identify the
-        first step where your approach differed.
-      </>
-    )
-  } else {
-    coachingCopy = (
-      <>
-        Chapter complete. Keep the momentum going — move on to the next
-        chapter in your path, or put these ideas under time pressure with a
-        practice set.
-      </>
-    )
-  }
+  const remaining = sets.filter(s => !problemSetResults[s.difficulty]?.total)
+  const nextSet = remaining[0]
+  const noneAttempted = remaining.length === problemSetCount
+  const suggestChallenge = hasProblemSets && !nextSet && challengePending
+  const reviewSets = !!nextSet
+  const coachingCopy = !hasProblemSets
+    ? "Keep going with the next chapter, or try a practice set."
+    : nextSet ? "Try the next set when you’re ready. Your reading is complete."
+    : suggestChallenge ? "Try the challenge without notes, then compare your approach with the solution."
+    : "Review a question you found tricky, or apply this skill in a mixed set."
 
   return (
     <div
@@ -1566,7 +1479,7 @@ function ChapterCompletionCard({
             className="text-[10px] font-semibold uppercase tracking-[0.22em]"
             style={{ color: "var(--read-gold)" }}
           >
-            {nextSet ? "Reading complete" : "Chapter complete"}
+            Reading complete
           </p>
         </div>
         <h2
@@ -1580,81 +1493,9 @@ function ChapterCompletionCard({
           style={{ color: "var(--read-text-muted)" }}
         >
           {totalSections} section{totalSections === 1 ? "" : "s"} read
-          {hasProblemSets
-            ? noneAttempted
-              ? ` · ${problemSetCount} graded problem set${
-                  problemSetCount === 1 ? "" : "s"
-                } waiting`
-              : allSetsDone
-              ? ` · all ${problemSetCount} graded problem set${
-                  problemSetCount === 1 ? "" : "s"
-                } attempted`
-              : ` · ${attemptedProblemSetCount} of ${problemSetCount} graded problem sets attempted`
-            : ""}
+          {hasProblemSets && ` · ${problemSetCount - remaining.length} of ${problemSetCount} sets completed`}
         </p>
-
-        {/* Per-difficulty score grid — only visible when at least one set has been attempted */}
-        {hasProblemSets && attemptedRows.length > 0 && (
-          <div className="mt-5 flex flex-wrap gap-3">
-            {scoreRows.map(({ difficulty, accuracy, target, metTarget }) => (
-              <div
-                key={difficulty}
-                className="flex flex-col gap-1.5 px-4 py-3 rounded-xl border min-w-[88px]"
-                style={{
-                  backgroundColor: "var(--read-bg-inset)",
-                  borderColor:
-                    metTarget === true
-                      ? "rgba(62,207,142,0.22)"
-                      : metTarget === false
-                      ? "rgba(255,68,68,0.18)"
-                      : "var(--read-border)",
-                }}
-              >
-                <span
-                  className="text-[10px] uppercase tracking-[0.18em] font-semibold"
-                  style={{ color: "var(--read-text-faint)" }}
-                >
-                  {difficulty}
-                </span>
-                {accuracy !== null ? (
-                  <>
-                    <span
-                      className="text-[22px] font-semibold leading-none tracking-tight tabular-nums"
-                      style={{
-                        color:
-                          metTarget === true
-                            ? "var(--read-success)"
-                            : metTarget === false
-                            ? "#E07070"
-                            : "var(--read-text)",
-                      }}
-                    >
-                      {accuracy}%
-                    </span>
-                    <span
-                      className="text-[11px] leading-none"
-                      style={{ color: "var(--read-text-faint)" }}
-                    >
-                      target {target}%{metTarget === true ? " ✓" : ""}
-                    </span>
-                  </>
-                ) : (
-                  <span
-                    className="text-[20px] font-semibold leading-none"
-                    style={{ color: "var(--read-text-faint)" }}
-                  >
-                    —
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        <p
-          className="text-[14px] mt-5 leading-[1.6] max-w-xl"
-          style={{ color: "var(--read-text-body)" }}
-        >
+        <p className="text-sm mt-4 leading-relaxed" style={{color:"var(--read-text-body)"}}>
           {coachingCopy}
         </p>
 
@@ -1668,8 +1509,7 @@ function ChapterCompletionCard({
                 color: "var(--read-bg-inset)",
               }}
             >
-              {suggestChallenge ? "Try the chapter challenge" : belowTargetRows.length
-                ? "Review problem sets" : noneAttempted ? "Try the problem sets" : "Continue problem sets"}
+              {suggestChallenge ? "Try the chapter challenge" : noneAttempted ? "Open chapter review" : "Continue practice"}
               <ArrowRight className="w-3.5 h-3.5" aria-hidden />
             </a>
           ) : (
@@ -1862,7 +1702,7 @@ function SectionCard({
   const continueTarget = nextSectionId
     ? { id: nextSectionId, label: nextSectionTitle ?? "the next section" }
     : hasProblemSets
-      ? { id: "chapter-problem-sets", label: "the problem sets" }
+      ? { id: "chapter-problem-sets", label: "chapter review" }
       : null
 
   function handleContinue(e: React.MouseEvent<HTMLAnchorElement>) {
@@ -2728,16 +2568,137 @@ function PostSubmitReveal({
 
 // ---------- End-of-chapter problem sets ----------
 
+function ReviewQuestion({ q }: { q: ReaderQuestion }) {
+  const [selected, pick] = useState<number | null>(null)
+  const [parts, setParts] = useState<(number | null)[]>(() =>
+    (q.twoPartColumns ?? []).map(() => null)
+  )
+  const [revealed, reveal] = useState(false)
+  const md = (content: string, sortable = false) => (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeCaretSup]}
+      components={sortable ? sortableQuestionMdComponents : mdComponents}
+    >
+      {content}
+    </ReactMarkdown>
+  )
+  const answered = parts.length
+    ? parts.every((part) => part !== null)
+    : selected !== null
+  const right = isReaderAnswerCorrect(
+    q,
+    selected,
+    parts.length ? parts : undefined
+  )
+  return (
+    <div className="space-y-3">
+      {q.context && (
+        <PassageContext
+          text={q.context}
+          sortableTables={q.type === "Table Analysis"}
+          questionType={q.type}
+        />
+      )}
+      {q.chartSpec && <QuestionChart spec={q.chartSpec} />}
+      {md(q.prompt, q.type === "Table Analysis")}
+      {parts.length ? (
+        <ReaderTwoPartGrid
+          question={q}
+          selections={parts}
+          submitted={revealed}
+          onSelect={(col, row) =>
+            setParts(parts.map((p, i) => (col === i ? row : p)))
+          }
+        />
+      ) : (
+        <div className="space-y-2">
+          {q.options.map((option, i) => {
+            const chosen = i === selected
+            const mark =
+              revealed && i === q.correctAnswer
+                ? "success"
+                : chosen
+                  ? revealed
+                    ? "error"
+                    : "gold"
+                  : null
+            return (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={chosen}
+                disabled={revealed}
+                onClick={() => pick(i)}
+                className="w-full flex items-start gap-3 border rounded-md text-left p-2"
+                style={{
+                  backgroundColor: mark
+                    ? "var(--read-" + mark + "-soft)"
+                    : "var(--read-bg-inset)",
+                  borderColor: mark
+                    ? "var(--read-" + mark + ")"
+                    : "var(--read-border)",
+                }}
+              >
+                <span className="mt-2 font-semibold">
+                  {String.fromCharCode(65 + i)}.
+                </span>
+                <div className="min-w-0">{md(option)}</div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <details onToggle={(e) => reveal(e.currentTarget.open)}>
+        <summary>
+          {answered && !revealed ? "Check answer" : "Show solution"}{" "}
+          <ChevronRight size={16} />
+        </summary>
+        {answered && (
+          <p>
+            {right ? "Correct this time." : "Not quite."} Your original result
+            stays the same.
+          </p>
+        )}
+        {q.correctAnswer >= 0 ? (
+          <strong>Answer: {q.correctAnswerLetter}</strong>
+        ) : (
+          q.twoPartColumns?.map((column, i) => (
+            <div key={column}>
+              {md(
+                "**" + column + ":** " + q.options[q.twoPartCorrectAnswers![i]]
+              )}
+            </div>
+          ))
+        )}
+        {md(q.explanation)}
+      </details>
+    </div>
+  )
+}
+
 function ProblemSetsBlock({
   slug,
   sets,
-  targetScore,
+  title,
+  section,
+  extra,
+  follow,
+  records,
+  challenge,
+  userId,
   progress,
   update,
 }: {
   slug: string
   sets: ReaderProblemSet[]
-  targetScore: number | null
+  title: string
+  section: Section | "General"
+  extra: ReaderQuestion[]
+  follow: ReaderQuestion[]
+  records: Records
+  challenge?: ReaderQuestion
+  userId?: string | null
   progress: ChapterProgress
   update: (
     u: (prev: ChapterProgress) => ChapterProgress,
@@ -2748,71 +2709,71 @@ function ProblemSetsBlock({
     () => sets.filter((s) => s.questions.length > 0),
     [sets]
   )
-  if (readySets.length === 0) return null
-
+  if (!readySets.length) return null
   return (
-    <section
-      className="rounded-2xl border"
-      style={{
-        backgroundColor: "var(--read-bg-elevated)",
-        borderColor: "var(--read-border-strong)",
-      }}
-    >
-      <div
-        className="px-6 sm:px-8 py-6 border-b"
-        style={{ borderColor: "var(--read-border)" }}
-      >
-        <p
-          className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-          style={{ color: "var(--read-gold)" }}
-        >
-          End of Chapter
-        </p>
-        <h2
-          className="font-display text-2xl sm:text-[1.75rem] font-semibold tracking-[-0.01em] mt-1.5 leading-[1.1]"
-          style={{ color: "var(--read-text)" }}
-        >
-          Graded problem{" "}
-          <span className="font-display-italic" style={{ color: "var(--read-gold)" }}>
-            sets.
-          </span>
-        </h2>
-        <p
-          className="text-[14px] mt-3 leading-[1.75]"
-          style={{ color: "var(--read-text-body)" }}
-        >
-          These are practice checkpoints. Targets are study guidelines, not a
-          validated conversion to an official GMAT score.
-        </p>
-      </div>
-
-      <div className="px-6 sm:px-8 py-6 grid sm:grid-cols-3 gap-4">
-        {readySets.map((set) => (
-          <ProblemSetCard
-            key={set.difficulty}
+    <>
+      <ChapterWorkshop
+        ReviewQuestion={ReviewQuestion}
+        slug={slug}
+        section={section}
+        title={title}
+        owner={userId}
+        extra={extra}
+        follow={follow}
+        initial={records}
+        challenge={challenge}
+        latestSet={Object.values(progress.problemSetResults).reduce<
+          number | null
+        >(
+          (old, r) => (r?.total && r.at ? Math.min(old ?? r.at, r.at) : old),
+          null
+        )}
+        renderSets={(records, record) =>
+          readySets.map((set) => (
+            <ProblemSetCard
+              key={set.difficulty}
+              slug={slug}
+              set={set}
+              progress={progress}
+              update={update}
+              record={records[set.difficulty]}
+              saveRecord={(value) => record(set.difficulty, value)}
+            />
+          ))
+        }
+        openExercise={(label, questions, saved, saveRecord, close) => (
+          <ProblemSetRunner
+            key={label}
+            label={label}
             slug={slug}
-            set={set}
-            targetScore={targetScore}
-            progress={progress}
-            update={update}
+            set={{ difficulty: "medium", questions }}
+            supplemental
+            onProgress={() => {}}
+            onFinish={() => {}}
+            onEncounter={() => {}}
+            initialRun={
+              saved && !saved.done
+                ? {
+                    idx: saved.answers.length,
+                    answers: saved.answers,
+                    questionIds: saved.ids,
+                  }
+                : undefined
+            }
+            record={saved}
+            saveRecord={saveRecord}
+            onClose={close}
           />
-        ))}
-      </div>
-
-      {/* Interleaved mixed review — the next-step drill once the student
-          has run at least one problem set. Pulls from current chapter +
-          past completed chapters + recent misses + review queue. */}
-      <div
-        className="px-6 sm:px-8 py-6 border-t"
-        style={{ borderColor: "var(--read-border)" }}
-      >
+        )}
+      />
+      <div className="mt-6">
         <MixedReviewCard
           chapterSlug={slug}
           unlocked={hasAnyProblemSetResult(progress)}
           variant="chapter"
         />
       </div>
-    </section>
+    </>
   )
 }
 
@@ -2828,128 +2789,122 @@ function hasAnyProblemSetResult(progress: ChapterProgress): boolean {
 function ProblemSetCard({
   slug,
   set,
-  targetScore,
+  record,
+  saveRecord,
   progress,
   update,
 }: {
   slug: string
   set: ReaderProblemSet
-  targetScore: number | null
+  record?: ReviewRecord
+  saveRecord: (record: ReviewRecord) => Promise<boolean>
   progress: ChapterProgress
   update: (
     u: (prev: ChapterProgress) => ChapterProgress,
     opts?: { immediate?: boolean }
   ) => void
 }) {
-  const [activeRun, setActiveRun] = useState<{ set: ReaderProblemSet; run?: GradedSetRun } | null>(null)
+  const [activeRun, setActiveRun] = useState<{
+    set: ReaderProblemSet
+    run?: GradedSetRun
+  } | null>(null)
   const result = progress.problemSetResults[set.difficulty]
   const run = progress.problemSetRuns?.[set.difficulty]
-  const restored = resolveGradedSetRun(set.questions, set.previousQuestions, run)
+  const restored = resolveGradedSetRun(
+    set.questions,
+    set.previousQuestions,
+    run
+  )
   const resumable = restored?.run ?? null
   const runnerSet = restored ? { ...set, questions: restored.questions } : set
   // Freeze the deck when opening: the final checkpoint must not switch an
   // older in-flight set to the new content before its result is saved.
   const runningSet = activeRun?.set ?? set
-  const currentResult = resultMatchesCurrentSet(set.questions, set.previousQuestions, result)
-  const targetPct = resolveAccuracyTarget(set.targetAccuracyByScore, targetScore)
-  const achievedPct =
-    result && result.total > 0
-      ? Math.round((result.correct / result.total) * 100)
-      : null
-  const passedTarget = currentResult && achievedPct !== null && achievedPct >= targetPct
-
-  const colorVar =
-    passedTarget === true
-      ? "var(--read-success)"
-      : achievedPct !== null && currentResult
-      ? "var(--read-error)"
-      : "var(--read-gold)"
-
+  const currentResult = resultMatchesCurrentSet(
+    set.questions,
+    set.previousQuestions,
+    result
+  )
+  const last = result && result.total > 0 ? result : null
+  const reviewable =
+    record?.done &&
+    last &&
+    record.answers.filter(Boolean).length === last.correct &&
+    [set.questions, set.previousQuestions].find(
+      (qs) =>
+        qs &&
+        record.ids.length === qs.length &&
+        record.ids.every((id, i) => id === qs[i].id)
+    )
+  const label =
+    set.difficulty === "easy"
+      ? "Easy"
+      : set.difficulty === "medium"
+        ? "Medium"
+        : "Hard"
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setActiveRun({ set: runnerSet, run: resumable ?? undefined })}
-        className="group p-5 rounded-2xl border text-left transition-all duration-300 hover:-translate-y-0.5"
-        style={{
-          borderColor: "var(--read-border-strong)",
-          backgroundColor: "var(--read-bg-inset)",
-        }}
-      >
-        <div className="flex items-center justify-between mb-3">
-          <p
-            className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-            style={{ color: colorVar }}
-          >
-            {set.difficulty}
-          </p>
-          {resumable ? (
-            <span
-              className="text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-[0.18em]"
-              style={{
-                backgroundColor: "var(--read-gold-soft)",
-                color: "var(--read-gold)",
-              }}
-            >
-              Resume{restored?.previousVersion ? " previous set" : ""} · Q{resumable.idx + 1}
-            </span>
-          ) : (
-            achievedPct !== null && (
-              <span
-                className="text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-[0.18em]"
-                style={{
-                  backgroundColor: !currentResult ? "var(--read-gold-soft)" : passedTarget
-                    ? "var(--read-success-soft)"
-                    : "var(--read-error-soft)",
-                  color: !currentResult ? "var(--read-gold)" : passedTarget ? "var(--read-success)" : "var(--read-error)",
-                }}
-              >
-                {!currentResult ? "Previous set" : passedTarget ? "Passed" : "Retake"}
-              </span>
-            )
-          )}
-        </div>
-        <p
-          className="font-display text-base font-semibold tracking-tight"
-          style={{ color: "var(--read-text)" }}
+      <div className={review.set}>
+        <button
+          type="button"
+          className={review.item}
+          onClick={() =>
+            setActiveRun({ set: runnerSet, run: resumable ?? undefined })
+          }
         >
-          {set.questions.length} question{set.questions.length === 1 ? "" : "s"}
-        </p>
-        <div
-          className="mt-4 h-1.5 rounded-full overflow-hidden"
-          style={{ backgroundColor: "var(--read-border)" }}
-        >
-          <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{
-              width: `${achievedPct ?? 0}%`,
-              backgroundColor: colorVar,
-            }}
-          />
-        </div>
-        <div
-          className="mt-2.5 flex items-center justify-between text-[11px] tabular-nums"
-          style={{ color: "var(--read-text-faint)" }}
-        >
+          <ListChecks size={19} />
           <span>
-            {achievedPct === null
-              ? `Goal: ${targetPct}%`
-              : !currentResult ? `Previous set: ${achievedPct}%` : `You: ${achievedPct}% · Goal: ${targetPct}%`}
+            <strong>{label}</strong>
+            <small>
+              {runnerSet.questions.length} questions
+              {last &&
+                ` · ${currentResult ? "Last" : "Previous set"}: ${last.correct} of ${last.total} correct`}
+            </small>
           </span>
-        </div>
-      </button>
-
+          <b>
+            {resumable
+              ? "Resume · " +
+                (resumable.idx + 1) +
+                "/" +
+                runnerSet.questions.length
+              : last
+                ? "Try again"
+                : "Start"}
+          </b>
+          <ChevronRight size={16} />
+        </button>
+        {reviewable && (
+          <details className={review.inspect}>
+            <summary>Review answers</summary>
+            <Results
+              ReviewQuestion={ReviewQuestion}
+              questions={reviewable}
+              record={record}
+            />
+          </details>
+        )}
+      </div>
       {activeRun && (
         <ProblemSetRunner
           slug={slug}
           set={runningSet}
-          targetPct={targetPct}
+          label={label + " set"}
+          record={resumable ? record : undefined}
+          saveRecord={saveRecord}
           initialRun={activeRun.run}
           onClose={() => setActiveRun(null)}
-          onEncounter={(questionId) => update((prev) => ({
-            ...prev,
-            questionExposures: { ...prev.questionExposures, [questionId]: Date.now() },
-          }), { immediate: true })}
+          onEncounter={(questionId) =>
+            update(
+              (prev) => ({
+                ...prev,
+                questionExposures: {
+                  ...prev.questionExposures,
+                  [questionId]: Date.now(),
+                },
+              }),
+              { immediate: true }
+            )
+          }
           onProgress={(idx, answers) =>
             // `at` lets the merge tell a live checkpoint from the stale
             // leftovers of an already-finished run (zombie-resume fix).
@@ -2958,7 +2913,12 @@ function ProblemSetCard({
                 ...prev,
                 problemSetRuns: {
                   ...prev.problemSetRuns,
-                  [set.difficulty]: { idx, answers, at: Date.now(), questionIds: runningSet.questions.map((q) => q.id) },
+                  [set.difficulty]: {
+                    idx,
+                    answers,
+                    at: Date.now(),
+                    questionIds: runningSet.questions.map((q) => q.id),
+                  },
                 },
                 questionExposures: {
                   ...prev.questionExposures,
@@ -2986,7 +2946,9 @@ function ProblemSetCard({
                           correct: prior.correct,
                           total: prior.total,
                           at: prior.at ?? 0,
-                          ...(prior.questionIds ? { questionIds: prior.questionIds } : {}),
+                          ...(prior.questionIds
+                            ? { questionIds: prior.questionIds }
+                            : {}),
                         },
                       ]
                     : [])
@@ -3001,12 +2963,19 @@ function ProblemSetCard({
                       questionIds: runningSet.questions.map((q) => q.id),
                       attempts: (prior?.attempts ?? (prior?.total ? 1 : 0)) + 1,
                       lifetimeCorrect:
-                        (prior?.lifetimeCorrect ?? prior?.correct ?? 0) + correct,
+                        (prior?.lifetimeCorrect ?? prior?.correct ?? 0) +
+                        correct,
                       lifetimeTotal:
                         (prior?.lifetimeTotal ?? prior?.total ?? 0) + total,
                       history: [
                         ...priorHistory,
-                        { id: attemptId, correct, total, at: finishedAt, questionIds: runningSet.questions.map((q) => q.id) },
+                        {
+                          id: attemptId,
+                          correct,
+                          total,
+                          at: finishedAt,
+                          questionIds: runningSet.questions.map((q) => q.id),
+                        },
                       ].slice(-100),
                     },
                   },
@@ -3028,7 +2997,10 @@ function ProblemSetCard({
 
 function ProblemSetRunner({
   set,
-  targetPct,
+  label,
+  record,
+  saveRecord,
+  supplemental = false,
   initialRun,
   onClose,
   onEncounter,
@@ -3037,7 +3009,10 @@ function ProblemSetRunner({
 }: {
   slug: string
   set: ReaderProblemSet
-  targetPct: number
+  label: string
+  supplemental?: boolean
+  record?: ReviewRecord
+  saveRecord: (record: ReviewRecord) => Promise<boolean>
   /** Mid-set checkpoint from a previous run the student left unfinished —
    *  resume there instead of restarting (progress used to be silently lost). */
   initialRun?: GradedSetRun
@@ -3063,7 +3038,13 @@ function ProblemSetRunner({
   const [twoPartSelected, setTwoPartSelected] = useState<(number | null)[]>([])
   const [submitted, setSubmitted] = useState(false)
   const [answers, setAnswers] = useState<boolean[]>(resume?.answers ?? [])
-  const [done, setDone] = useState(false)
+  const [finished, setFinished] = useState<ReviewRecord>()
+  const [flags, setFlags] = useState<number[]>(
+    resume && record && !record.done ? record.flags : []
+  )
+  const [guessed, guess] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  const done = !!finished
 
   // Dialog semantics: Escape closes (an intentional gesture — the
   // per-question checkpoint bounds the loss to the in-flight selection),
@@ -3103,14 +3084,37 @@ function ProblemSetRunner({
     onEncounter(current.id)
     setSubmitted(true)
   }
-  function next() {
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  async function next() {
+    if (saving) return
     const isCorrect = isReaderAnswerCorrect(current, selected, twoSel)
     const nextAnswers = [...answers, isCorrect]
+    const marks = guessed ? [...flags, idx] : flags
+    const snapshot = {
+      answers: nextAnswers,
+      flags: marks,
+      ids: set.questions.map((q) => q.id),
+      at: Date.now(),
+      done: idx + 1 === set.questions.length,
+    }
+    if (supplemental) {
+      setSaving(true)
+      const ok = await saveRecord(snapshot)
+      setSaving(false)
+      setSaveError(!ok)
+      if (!ok) return
+    } else {
+      void saveRecord(snapshot)
+    }
     setAnswers(nextAnswers)
+    setFlags(marks)
+    guess(false)
+    body.current?.scrollTo(0, 0)
     if (idx + 1 >= set.questions.length) {
       const correctCount = nextAnswers.filter(Boolean).length
       onFinish(correctCount, set.questions.length)
-      setDone(true)
+      setFinished(snapshot)
       return
     }
     onProgress(idx + 1, nextAnswers)
@@ -3123,14 +3127,15 @@ function ProblemSetRunner({
   // Modal-ish overlay. No portal — just a fixed position card.
   return (
     <div
-      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto"
+      ref={body}
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto"
       style={{ backgroundColor: "rgba(0,0,0,0.75)" }}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`${set.difficulty} problem set`}
-        className="w-full max-w-2xl my-8 mx-4 rounded-2xl border"
+        aria-label={label}
+        className="w-full max-w-3xl my-4 sm:my-8 mx-2 sm:mx-4 rounded-lg border min-w-0"
         style={{
           backgroundColor: "var(--read-bg-elevated)",
           borderColor: "var(--read-border-strong)",
@@ -3145,7 +3150,7 @@ function ProblemSetRunner({
               className="text-[10px] font-semibold uppercase tracking-[0.22em]"
               style={{ color: "var(--read-gold)" }}
             >
-              {set.difficulty} set
+              {label}
             </p>
             <p
               className="font-display text-base font-semibold tracking-tight mt-1 tabular-nums"
@@ -3173,12 +3178,16 @@ function ProblemSetRunner({
         </div>
 
         {done ? (
-          <RunnerResults
-            answers={answers}
-            total={set.questions.length}
-            targetPct={targetPct}
-            onClose={onClose}
-          />
+          <div className={review.outcome}>
+            <Results
+              ReviewQuestion={ReviewQuestion}
+              questions={set.questions}
+              record={finished}
+            />
+            <button type="button" className={review.primary} onClick={onClose}>
+              Back to chapter <ArrowRight size={17} />
+            </button>
+          </div>
         ) : (
           <div className="px-6 py-6 space-y-4">
             {current.context && (
@@ -3215,70 +3224,74 @@ function ProblemSetRunner({
                 }}
               />
             ) : (
-            <div className="space-y-2">
-              {current.options.map((opt, i) => {
-                const chosen = selected === i
-                const isCorrect = current.correctAnswer === i
-                const border = submitted
-                  ? isCorrect
-                    ? "var(--read-success)"
+              <div className="space-y-2">
+                {current.options.map((opt, i) => {
+                  const chosen = selected === i
+                  const isCorrect = current.correctAnswer === i
+                  const border = submitted
+                    ? isCorrect
+                      ? "var(--read-success)"
+                      : chosen
+                        ? "var(--read-error)"
+                        : "var(--read-border)"
                     : chosen
-                    ? "var(--read-error)"
-                    : "var(--read-border)"
-                  : chosen
-                  ? "var(--read-gold-strong)"
-                  : "var(--read-border-strong)"
-                const bg = submitted
-                  ? isCorrect
-                    ? "var(--read-success-soft)"
+                      ? "var(--read-gold-strong)"
+                      : "var(--read-border-strong)"
+                  const bg = submitted
+                    ? isCorrect
+                      ? "var(--read-success-soft)"
+                      : chosen
+                        ? "var(--read-error-soft)"
+                        : "var(--read-bg-inset)"
                     : chosen
-                    ? "var(--read-error-soft)"
-                    : "var(--read-bg-inset)"
-                  : chosen
-                  ? "var(--read-gold-soft)"
-                  : "var(--read-bg-inset)"
-                return (
-                  <button
-                    key={i}
-                    onClick={() => !submitted && setSelected(i)}
-                    disabled={submitted}
-                    className="w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-colors disabled:cursor-default"
-                    style={{ borderColor: border, backgroundColor: bg }}
-                  >
-                    <span
-                      className="inline-flex items-center justify-center w-6 h-6 rounded text-xs font-semibold flex-shrink-0"
-                      style={{
-                        backgroundColor: submitted
-                          ? isCorrect
-                            ? "var(--read-success)"
-                            : chosen
-                            ? "var(--read-error)"
-                            : "var(--read-border)"
-                          : chosen
-                          ? "var(--read-gold)"
-                          : "var(--read-border)",
-                        color:
-                          submitted && (isCorrect || chosen)
-                            ? "var(--read-bg-inset)"
-                            : chosen
-                            ? "var(--read-bg-inset)"
-                            : "var(--read-text-muted)",
-                      }}
+                      ? "var(--read-gold-soft)"
+                      : "var(--read-bg-inset)"
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => !submitted && setSelected(i)}
+                      disabled={submitted}
+                      className="w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-colors disabled:cursor-default"
+                      style={{ borderColor: border, backgroundColor: bg }}
                     >
-                      {String.fromCharCode(65 + i)}
-                    </span>
-                    <div className="flex-1 min-w-0 text-[14px]" style={{ color: "var(--read-text-body)" }}>
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]}
-                        components={mdComponents}
+                      <span
+                        className="inline-flex items-center justify-center w-6 h-6 rounded text-xs font-semibold flex-shrink-0"
+                        style={{
+                          backgroundColor: submitted
+                            ? isCorrect
+                              ? "var(--read-success)"
+                              : chosen
+                                ? "var(--read-error)"
+                                : "var(--read-border)"
+                            : chosen
+                              ? "var(--read-gold)"
+                              : "var(--read-border)",
+                          color:
+                            submitted && (isCorrect || chosen)
+                              ? "var(--read-bg-inset)"
+                              : chosen
+                                ? "var(--read-bg-inset)"
+                                : "var(--read-text-muted)",
+                        }}
                       >
-                        {opt}
-                      </ReactMarkdown>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
+                        {String.fromCharCode(65 + i)}
+                      </span>
+                      <div
+                        className="flex-1 min-w-0 text-[14px]"
+                        style={{ color: "var(--read-text-body)" }}
+                      >
+                        <ReactMarkdown
+                          remarkPlugins={[remarkGfm]}
+                          rehypePlugins={[rehypeCaretSup]}
+                          components={mdComponents}
+                        >
+                          {opt}
+                        </ReactMarkdown>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
             )}
 
             {submitted && (
@@ -3290,32 +3303,66 @@ function ProblemSetRunner({
                 }}
               >
                 <ReactMarkdown
-                  remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]}
+                  remarkPlugins={[remarkGfm]}
+                  rehypePlugins={[rehypeCaretSup]}
                   components={mdComponents}
                 >
                   {current.explanation}
                 </ReactMarkdown>
-                <QuestionFeedbackBar key={current.id} questionId={current.id} variant="explanation" />
+                <QuestionFeedbackBar
+                  key={current.id}
+                  questionId={current.id}
+                  variant="explanation"
+                />
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center flex-wrap justify-end gap-2">
+              {saveError && (
+                <span role="alert">
+                  Could not save. Retry or reload for the latest attempt.
+                </span>
+              )}
+              {!submitted && (
+                <button
+                  type="button"
+                  className={review.flag}
+                  aria-pressed={guessed}
+                  onClick={() => guess(!guessed)}
+                >
+                  <Flag size={16} fill={guessed ? "currentColor" : "none"} />
+                  {guessed ? "Marked as a guess" : "Mark as a guess"}
+                </button>
+              )}
               {!submitted ? (
                 <button
                   onClick={submit}
                   disabled={!hasAnswer}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-semibold tracking-tight hover:opacity-90 hover:scale-[1.02] transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
-                  style={{ backgroundColor: "var(--read-gold)", color: "var(--read-bg-inset)" }}
+                  style={{
+                    backgroundColor: "var(--read-gold)",
+                    color: "var(--read-bg-inset)",
+                  }}
                 >
                   Submit
                 </button>
               ) : (
                 <button
                   onClick={next}
+                  disabled={saving}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-semibold tracking-tight hover:opacity-90 hover:scale-[1.02] transition-all duration-200"
-                  style={{ backgroundColor: "var(--read-gold)", color: "var(--read-bg-inset)" }}
+                  style={{
+                    backgroundColor: "var(--read-gold)",
+                    color: "var(--read-bg-inset)",
+                  }}
                 >
-                  {idx + 1 >= set.questions.length ? "Finish" : "Next"}
+                  {saving
+                    ? "Saving..."
+                    : saveError
+                      ? "Retry save"
+                      : idx + 1 >= set.questions.length
+                        ? "Finish"
+                        : "Next"}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -3323,67 +3370,6 @@ function ProblemSetRunner({
           </div>
         )}
       </div>
-    </div>
-  )
-}
-
-function RunnerResults({
-  answers,
-  total,
-  targetPct,
-  onClose,
-}: {
-  answers: boolean[]
-  total: number
-  targetPct: number
-  onClose: () => void
-}) {
-  const correct = answers.filter(Boolean).length
-  const pct = Math.round((correct / total) * 100)
-  const passed = pct >= targetPct
-  return (
-    <div className="px-6 py-10 text-center space-y-6">
-      <div
-        className="mx-auto w-16 h-16 rounded-full flex items-center justify-center"
-        style={{
-          backgroundColor: passed ? "var(--read-success-soft)" : "var(--read-error-soft)",
-        }}
-      >
-        {passed ? (
-          <Award className="w-8 h-8" style={{ color: "var(--read-success)" }} />
-        ) : (
-          <BrainCircuit className="w-8 h-8" style={{ color: "var(--read-error)" }} />
-        )}
-      </div>
-      <div>
-        <p
-          className="font-display text-5xl font-semibold tabular-nums tracking-tight"
-          style={{ color: "var(--read-text)" }}
-        >
-          {pct}%
-        </p>
-        <p
-          className="text-[13px] mt-2 tabular-nums"
-          style={{ color: "var(--read-text-muted)" }}
-        >
-          {correct} / {total} correct
-        </p>
-      </div>
-      <p
-        className="text-[14px] leading-relaxed max-w-sm mx-auto"
-        style={{ color: passed ? "var(--read-success)" : "var(--read-error)" }}
-      >
-        {passed
-          ? `Nice — you beat your target of ${targetPct}%.`
-          : `Target was ${targetPct}%. Review the chapter and retake when you're ready.`}
-      </p>
-      <button
-        onClick={onClose}
-        className="px-5 py-2.5 rounded-xl text-xs font-semibold tracking-tight hover:opacity-90 hover:scale-[1.02] transition-all duration-200"
-        style={{ backgroundColor: "var(--read-gold)", color: "var(--read-bg-inset)" }}
-      >
-        Close
-      </button>
     </div>
   )
 }
