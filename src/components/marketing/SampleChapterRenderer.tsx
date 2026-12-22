@@ -1,5 +1,4 @@
 import Link from "next/link"
-import { Children } from "react"
 import { getPublicInventory } from "@/components/marketing/content-inventory"
 import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -11,7 +10,8 @@ import {
   Sparkles,
 } from "lucide-react"
 import { getChapterBySlug, getQuestionsByIds, type ParsedChapter } from "@/lib/content"
-import { REVEAL_SENTINEL, transformRecallChecks } from "@/lib/recall-reveal"
+import { transformChapterPrompts } from "@/lib/recall-reveal"
+import { renderChapterAnswer } from "@/components/shared/ChapterAnswer"
 import SampleQuestion from "@/app/(marketing)/sample-chapter/SampleQuestion"
 import styles from "@/app/(marketing)/sample-chapter/SampleChapter.module.css"
 import { PAYWALL_ENABLED, TRIAL_DAYS } from "@/lib/entitlements"
@@ -175,16 +175,9 @@ export default function SampleChapterRenderer({
                 <div>
                   <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]} components={{
                     ...sampleMarkdownComponents,
-                    p: ({ children }) => {
-                      const parts = Children.toArray(children)
-                      if (typeof parts[0] === "string" && parts[0].startsWith(REVEAL_SENTINEL)) {
-                        parts[0] = parts[0].slice(REVEAL_SENTINEL.length)
-                        return <details><summary className="min-h-11 py-3 cursor-pointer">Reveal answer</summary><p>{parts}</p></details>
-                      }
-                      return <p>{children}</p>
-                    },
+                    p: ({ children }) => renderChapterAnswer(children) ?? <p>{children}</p>,
                   }}>
-                    {transformRecallChecks(section.body)}
+                    {transformChapterPrompts(section.body)}
                   </ReactMarkdown>
                 </div>
               </section>

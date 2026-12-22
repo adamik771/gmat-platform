@@ -1039,7 +1039,7 @@ export default async function ChaptersPage() {
       summary: c.summary ?? "",
       section: c.section,
       href: `/chapters/${c.slug}`,
-      estimatedMinutes: c.estimatedMinutes,
+      estimatedMinutes: c.editorialMinutes,
       estimatedPages: c.estimatedPages,
       // Anchor only once the user actually started the chapter — a fresh
       // chapter opens at the top (hero, summary, then the pretest in order).

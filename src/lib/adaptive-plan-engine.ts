@@ -187,7 +187,7 @@ export interface MockActivity {
 
 export type Weekday = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun"
 
-/** Real per-chapter reading estimate (slug → estimated_minutes). Guides
+/** Chapter study estimate including inline checks. Guides
  *  and unknown slugs fall back to 25. Lazy so the pure planner stays
  *  testable without touching the content loader until needed. */
 let chapterMinutesMap: Map<string, number> | null = null
@@ -1260,7 +1260,7 @@ function activitiesForDay(ctx: DayCtx): AdaptiveActivity[] {
       title: ch.title,
       section: ch.section,
       rationale: ch.reason,
-      // Real per-chapter estimate — chapters run 8-90 min and the flat
+      // Chapter length and embedded exercises vary, so the flat
       // 25 both under- and over-budgeted days. Guides (not in the
       // chapter index) keep the old default.
       estimatedMinutes: chapterMinutes(ch.chapterSlug),

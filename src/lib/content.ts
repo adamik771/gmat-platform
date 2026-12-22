@@ -859,12 +859,37 @@ export interface ChapterProblemSet {
   previousQuestionIds?: string[]
 }
 
+/** Planning allowance, not measured student time. Work through examples at
+ * about 100 words/min, then solve and review each inline check (~2 + 1 min).
+ * Graded sets and the optional challenge have separate practice blocks. */
+export function chapterStudyMinutes(
+  sections: ChapterSection[],
+  progress?: {
+    sectionsRead?: Record<string, boolean>
+    questions?: Record<string, { submitted?: boolean }>
+  }
+) {
+  let words = 0
+  const pending = new Set<string>()
+  for (const s of sections) {
+    if (progress?.sectionsRead?.[s.id]) continue
+    words += ((s.intro ?? "") + " " + s.body).match(/\S+/g)?.length ?? 0
+    for (const id of [...s.pretestQuestionIds, ...s.checkQuestionIds]) {
+      if (!progress?.questions?.[id]?.submitted) pending.add(id)
+    }
+  }
+  if (!words && !pending.size) return 0
+  return Math.max(15, 5 * Math.ceil((words / 100 + pending.size * 3) / 5))
+}
+
 export interface ParsedChapter {
   slug: string
   title: string
   /** "General" is reserved for the cross-section welcome chapter at the top
    *  of the guided path; everything else is a real exam section. */
   section: Section | "General"
+  /** Keep the original density classification independent of time spent on checks. */
+  editorialMinutes: number
   estimatedMinutes: number
   /** Approximate reading length in pages, derived from the section word count
    *  (~400 words/page). Shown in the UI instead of a time estimate so students
@@ -980,7 +1005,8 @@ function parseChapterFile(filepath: string): ParsedChapter | null {
     slug: fm.slug,
     title: fm.title,
     section: fm.section,
-    estimatedMinutes: fm.estimated_minutes,
+    editorialMinutes: fm.estimated_minutes,
+    estimatedMinutes: chapterStudyMinutes(sections),
     estimatedPages,
     prerequisites: fm.prerequisites ?? [],
     summary: fm.summary,

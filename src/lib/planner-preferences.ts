@@ -9,6 +9,7 @@ export type CheckIn = {
 }
 export type Preferences = {
   slots: number[]
+  week?: { monday: string; slots: number[] }
   reserve: boolean
   off: string[]
   records: CheckIn[]
@@ -28,16 +29,28 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === "object" && !Array.isArray(v)
 }
 
-export function parsePreferences(value: unknown): Preferences | null {
-  if (!isRecord(value)) return null
-  const { slots, reserve, off, records } = value
-  if (
-    !Array.isArray(slots) ||
-    slots.length !== 7 ||
-    !slots.every(
+export function validSlots(slots: unknown): slots is number[] {
+  return (
+    Array.isArray(slots) &&
+    slots.length === 7 &&
+    slots.every(
       (m) =>
         Number.isInteger(m) && m >= 0 && m <= 600 && (m % 15 === 0 || m === 145)
-    ) ||
+    )
+  )
+}
+
+function validWeek(value: unknown): value is NonNullable<Preferences["week"]> {
+  return isRecord(value) && validDay(value.monday) &&
+    new Date(value.monday).getUTCDay() === 1 && validSlots(value.slots)
+}
+
+export function parsePreferences(value: unknown): Preferences | null {
+  if (!isRecord(value)) return null
+  const { slots, reserve, off, records, week } = value
+  if (
+    !validSlots(slots) ||
+    (week !== undefined && !validWeek(week)) ||
     typeof reserve !== "boolean" ||
     !Array.isArray(off) ||
     off.length > 100 ||
@@ -74,7 +87,10 @@ export function parsePreferences(value: unknown): Preferences | null {
     ids.add(id)
     safe.push({ id, key, day, minutes, status })
   }
-  return { slots: [...slots], reserve, off: [...new Set(off)], records: safe }
+  return {
+    slots: [...slots], reserve, off: [...new Set(off)], records: safe,
+    ...(week ? { week: { monday: week.monday, slots: [...week.slots] } } : {}),
+  }
 }
 
 export function readSavedPlan(value: unknown): SavedPlan | null {

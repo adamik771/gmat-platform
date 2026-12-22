@@ -22,7 +22,7 @@ import InviteFriend from "@/components/dashboard/InviteFriend"
 import StudyHoursChart from "./StudyHoursChart"
 import FirstRunGuide from "./FirstRunGuide"
 import ConsultOffer from "./ConsultOffer"
-import { getAllChapters, getAllQuestions } from "@/lib/content"
+import { chapterStudyMinutes, getAllChapters, getAllQuestions } from "@/lib/content"
 import { createSupabaseServer, getRequestUser } from "@/lib/supabase/server"
 import { getReviewQueue, type ReviewCandidate } from "@/lib/review-queue"
 import { gatherFlaggedQuestionIds } from "@/lib/mock"
@@ -125,6 +125,14 @@ export default async function DashboardPage() {
   // table via getUserState and shared across both query blocks below. Stays
   // null until we have a `user`, mirroring how `user` itself is guarded.
   let state: UserState = {}
+  function readingTime(slug: string) {
+    const chapter = getAllChapters().find(c => c.slug === slug)
+    if (!chapter) return null
+    const progress = (state.chapter_progress as
+      Record<string, Parameters<typeof chapterStudyMinutes>[1]> | undefined)?.[slug]
+    if (isChapterRead(chapter.sections, progress?.sectionsRead)) return null
+    return chapterStudyMinutes(chapter.sections, progress) || null
+  }
 
   // "Resume" card target — the chapter the student most recently touched
   // (highest lastSeenAt across all chapter_progress entries) plus the
@@ -500,10 +508,7 @@ export default async function DashboardPage() {
         ) {
           const slug =
             topFocus.href.split("/chapters/")[1]?.split(/[#?]/)[0] ?? ""
-          const chapter = getAllChapters().find((c) => c.slug === slug)
-          if (chapter?.estimatedMinutes) {
-            topFocusMinutes = chapter.estimatedMinutes
-          }
+          topFocusMinutes = readingTime(slug)
         } else if (topFocus.type === "practice") {
           topFocusMinutes = 15
         } else if (topFocus.type === "review") {
@@ -1367,6 +1372,7 @@ export default async function DashboardPage() {
   // chapter has been touched, to starting the guided course at chapter one.
   if (!topFocus) {
     if (resumeTarget && !resumeTarget.isComplete) {
+      topFocusMinutes = readingTime(resumeTarget.slug)
       topFocus = {
         type: "weak-topic-chapter",
         title: `Continue: ${resumeTarget.title}`,

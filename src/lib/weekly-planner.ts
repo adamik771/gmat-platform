@@ -25,6 +25,9 @@ export type Lesson = {
   section: Section | "General"
   href: string
   read?: boolean
+  hasSets?: boolean
+  studyMinutes?: number
+  remainingMinutes?: number
   pretest?: "ready" | "passed" | "attempted"
 }
 export type PlannerInput = {
@@ -60,6 +63,8 @@ export type Task = {
   steps: string[]
   pretest?: Lesson["pretest"]
   mock?: boolean
+  topicPractice?: boolean
+  chapterTotal?: number
 }
 export type Entry = {
   task: Task
@@ -92,6 +97,34 @@ export function calendar(todayIso: string, examDate: string | null) {
   return { today, iso, date, dayOf, exam, end, weeks, weekDays }
 }
 
+// The recurring schedule is the fallback for every week except the one
+// explicitly confirmed. Slot values include work already logged that day.
+export function availability(prefs: Preferences, todayIso: string, examDate: string | null) {
+  const { iso, exam, today } = calendar(todayIso, examDate)
+  const monday = iso(0)
+  const override = prefs.week?.monday === monday ? prefs.week : undefined
+  const slots = override?.slots ?? prefs.slots
+  const locked = days.map((_, i) =>
+    i < today ? "Past" :
+    exam !== null && exam >= today && i >= exam - 1 ? "Exam break" :
+    prefs.off.includes(iso(i)) ? "Day off" : null
+  )
+  return { monday, slots, locked, confirmed: !!override }
+}
+
+export function planThisWeek(
+  prefs: Preferences,
+  todayIso: string,
+  examDate: string | null,
+  requested: number[]
+): Preferences {
+  const { monday, locked, slots } = availability(prefs, todayIso, examDate)
+  return {
+    ...prefs,
+    week: { monday, slots: slots.map((m, i) => locked[i] ? m : requested[i]) },
+  }
+}
+
 const label = (s: Lesson["section"]): Task["section"] =>
   s === "DI" ? "Data Insights" : s === "General" ? "Exam prep" : s
 const mockKey = "official"
@@ -108,6 +141,17 @@ const mixed = prep("mixed", "Mixed practice", "/test-builder")
 const debrief = prep("debrief", "Review your practice exam", "/mock")
 const rest = prep("checklist", "Test-day checklist", "/mock")
 const sectionPractice = prep("rehearse", "Rehearse section pacing", "/practice")
+
+// At 10 hours allow about five regular topics. Each doubling grows that
+// target by ~35%. Dense chapters also draw down a separate time budget.
+function readingBudget(minutes: number) {
+  const topics = Math.max(1, Math.round(5 * (minutes / 600) ** Math.log2(1.35)))
+  return { topics, minutes: Math.min(topics * 60, Math.max(15, Math.floor(minutes * 0.6 / 5) * 5)) }
+}
+
+const partKey = (key: string) => key.replace(/^chapter-/, "part-")
+const chapterKey = (key: string) => key.replace(/^part-/, "chapter-")
+const isReading = (t: Task) => !t.id.endsWith("r") && /^(chapter|part)-/.test(t.key)
 
 export function buildSchedule(input: PlannerInput, prefs: Preferences) {
   const { todayIso, examDate, official, weak, chapters, drills } = input
@@ -155,6 +199,23 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
     "Official practice exam " + (roadmap.officialNumber ?? ""),
     "/mock"
   )
+  // Practice has its own key so a moved or completed block cannot be
+  // mistaken for a chapter read, an in-app drill score or an official exam.
+  const practice = new Map<string, Lesson>()
+  for (const ch of chapters) {
+    if (ch.section === "General" || ch.hasSets === false) continue
+    const slug = ch.key.slice("chapter-".length)
+    practice.set(ch.key, {
+      ...ch,
+      key: "apply-" + slug,
+      href: ch.href + "#chapter-problem-sets",
+    })
+  }
+  const corrections = new Map([...practice].map(([key, item]) => [
+    key, { ...item, key: item.key.replace(/^apply-/, "correct-") },
+  ]))
+  const examples = chapters.filter(ch => practice.has(ch.key))
+    .map(ch => ({ ...ch, key: ch.key.replace(/^chapter-/, "examples-") }))
   const lookup = new Map(
     [
       review,
@@ -166,6 +227,10 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       officialTask,
       ...drills,
       ...chapters,
+      ...chapters.map(ch => ({ ...ch, key: partKey(ch.key) })),
+      ...examples,
+      ...practice.values(),
+      ...corrections.values(),
     ].map((t) => [t.key, t])
   )
   function task(item: Lesson, id: string, minutes: number): Task {
@@ -218,11 +283,52 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
           "Find the first decision that went wrong and write down a cue for next time.",
         ],
       }
+    if (item.key.startsWith("correct-"))
+      return {
+        ...base,
+        mode: "Error review",
+        why: "Check whether you can now solve the questions you missed or guessed.",
+        steps: [
+          "Return to today’s questions on this topic, including correct guesses. Cover the solutions.",
+          "Redo one or two from scratch. If you missed none, solve a new variation.",
+          "Write down the first decision you would change next time.",
+        ],
+      }
+    if (item.key.startsWith("apply-") || item.key.startsWith("examples-")) {
+      const inProgress = item.key.startsWith("examples-")
+      const solving = Math.max(5, Math.floor(minutes * 0.6 / 5) * 5)
+      return {
+        ...base,
+        mode: inProgress ? "Example practice" : "Topic practice",
+        topicPractice: true,
+        why: "Use what you learned on unfamiliar questions before moving on.",
+        steps: [
+          inProgress
+            ? "Redo a worked example from the section you just studied. Try a similar question in your Official Guide or on GMAT Club."
+            : "Find unseen questions on " + item.title + " in your Official Guide or on GMAT Club. The chapter set works too.",
+          "Solve for " + solving + " minutes without notes. Mark any guess, even if you’re fairly sure.",
+          "Use the last " + (minutes - solving) + " minutes to redo misses and guesses. Name the clue you missed before reading the explanation.",
+        ],
+      }
+    }
+    if (item.key.startsWith("part-"))
+      return {
+        ...base,
+        mode: "Chapter block",
+        chapterTotal: item.studyMinutes,
+        why: "This session covers part of the chapter. Continue from your last unread section next time.",
+        steps: [
+          "Work through the examples and try each check before reading its solution.",
+          "Stop at a natural break. Finishing this block does not mark the chapter read.",
+        ],
+      }
     if (item.key.startsWith("chapter-"))
       return {
         ...base,
+        chapterTotal: !item.read && item.studyMinutes && minutes < item.studyMinutes
+          ? item.studyMinutes : undefined,
         pretest: item.pretest,
-        mode: item.read ? "Reinforcement" : "Chapter",
+        mode: item.read ? "Reinforcement" : item.hasSets === false ? "Orientation" : "Chapter",
         why: item.read
           ? "Recent results point back to this topic."
           : "Use the next unread section as your starting point.",
@@ -250,9 +356,11 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
   const entries: Entry[] = []
   const waiting: Task[] = []
   const warnings: string[] = []
-  const caps = Array.from({ length: end }, (_, d) =>
-    remaining(d) <= 1 || prefs.off.includes(iso(d)) ? 0 : prefs.slots[d % 7]
-  )
+  const current = availability(prefs, todayIso, examDate)
+  const caps = Array.from({ length: end }, (_, d) => {
+    if (remaining(d) <= 1 || prefs.off.includes(iso(d))) return 0
+    return d < 7 ? current.slots[d] : prefs.slots[d % 7]
+  })
   const left = [...caps]
   const ids = new Set(prefs.records.map((r) => r.id))
   const retries: CheckIn[] = []
@@ -288,6 +396,7 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       !r.id.endsWith("r") &&
       !ids.has(r.id + "r") &&
       d + 9 >= today &&
+      !r.key.startsWith("part-") &&
       r.key !== "checklist" &&
       r.key !== "debrief"
     )
@@ -371,6 +480,8 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       moved ? r.minutes : r.status === "retry" ? 30 : 15
     )
     if (!moved) {
+      t.chapterTotal = undefined
+      t.pretest = undefined
       t.mode = r.status === "retry" ? "Reinforcement" : "Recall"
       t.title =
         (r.status === "retry" ? "Work through: " : "Quick check: ") + t.title
@@ -385,24 +496,63 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
     if (book(t, from) < 0) waiting.push(t)
   }
 
-  const focus = weak
-    .flatMap((w) => [
-      lookup.get("chapter-" + w.chapterSlug),
-      lookup.get("drill-" + w.setSlug),
-    ])
-    .filter((t): t is Lesson => !!t)
+  const focus = weak.flatMap((w) => {
+    const drill = lookup.get("drill-" + w.setSlug)
+    return drill ? [drill] : []
+  })
+  // Partial reading is calendar credit only. Reader progress can reduce
+  // the same estimate, so take the smaller remainder rather than subtract twice.
   const unread = chapters.filter((ch) => !ch.read)
+  const partial = new Map<string, number>()
+  const practiced = new Map<string, number>()
+  const covered = new Map<string, number>()
+  for (const ch of chapters) if (ch.read) covered.set(ch.key, -Infinity)
+  for (const record of prefs.records) {
+    if (record.status === "move") continue
+    const d = dayOf(record.day)
+    if (record.key.startsWith("part-") && d < 0) {
+      const key = chapterKey(record.key)
+      partial.set(key, (partial.get(key) ?? 0) + record.minutes)
+    }
+    if (record.key.startsWith("chapter-") && !record.id.endsWith("r"))
+      covered.set(record.key, Math.max(covered.get(record.key) ?? -Infinity, d))
+    if (record.key.startsWith("apply-"))
+      practiced.set(record.key, Math.max(practiced.get(record.key) ?? -Infinity, d))
+  }
+  const weakChapters = new Set(weak.map((w) => "chapter-" + w.chapterSlug))
   const load: Record<Section, number> = { Quant: 0, Verbal: 0, DI: 0 }
   const weight: Record<Section, number> = { Quant: 1, Verbal: 1, DI: 1 }
   weak.forEach((w, i) => {
     weight[w.section] += 1 / (i + 1)
   })
   const usage = new Map<string, number>()
-  let chapterIndex = 0
   let index = 0
   const allSections: Section[] = ["Quant", "Verbal", "DI"]
-  for (let d = today; d < end; d++) {
+  let allowance = readingBudget(0)
+  let weekCapacity = 0
+  let elapsed = 0
+  const started = new Set<string>()
+  const eligible = caps.map((m, d) =>
+    remaining(d) <= 14 || entries.some(e => e.day === d && e.task.mock) ? 0 : m
+  )
+  function accountReading(t: Task) {
+    const key = chapterKey(t.key)
+    if (lookup.get(key)?.hasSets !== false) started.add(key)
+    allowance.minutes -= t.minutes
+    if (t.key.startsWith("part-")) partial.set(key, (partial.get(key) ?? 0) + t.minutes)
+  }
+  for (let d = 0; d < end; d++) {
+    if (d % 7 === 0) {
+      weekCapacity = sum(eligible.slice(d, d + 7))
+      allowance = readingBudget(weekCapacity)
+      started.clear()
+      elapsed = 0
+    }
+    elapsed += eligible[d]
     const booked = entries.filter((e) => e.day === d)
+    const readings = booked.filter(e => isReading(e.task))
+    for (const e of readings) accountReading(e.task)
+    if (d < today) continue
     if (booked.some((e) => e.task.mock)) continue
     const fresh = iso(d)
     let serial = 0
@@ -448,7 +598,83 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       put(task(review, nextId(), m), d)
       open -= m
     }
-    const n = Math.ceil(open / 65)
+    // Spread introductions across available days. A long reading carries
+    // forward before the next topic, without unlocking its graded practice.
+    const topics = readings.filter(e => e.task.key.startsWith("chapter-"))
+      .map(e => e.task.key)
+    let unfinished = readings.find(e => e.task.key.startsWith("part-"))?.task.key
+    for (const key of topics) covered.set(key, d)
+    const target = weekCapacity ? Math.max(1, Math.round(allowance.topics * elapsed / weekCapacity)) : 0
+    // Allow a whole short lesson on a short day; the weekly budget still
+    // reserves practice time. Never strand a chapter on a 15-minute schedule.
+    let room = Math.max(30, Math.floor(caps[d] * 0.7 / 5) * 5) - sum(readings.map(e => e.task.minutes))
+    while (remaining(d) > 14 && unread.length && open >= 15) {
+      const chapter = unread[0]
+      const key = chapter.key
+      if (covered.has(key) || moves.some(m => m.key === key)) {
+        unread.shift()
+        continue
+      }
+      const part = partKey(key)
+      if (used.has(part) || moves.some(m => m.key === part &&
+        !entries.some(e => e.task.id === m.id && e.day < d))) break
+      const intro = chapter.hasSets === false
+      if (!intro && !started.has(key) && started.size >= target) break
+      const full = chapter.studyMinutes ?? (intro ? 15 : 60)
+      const needed = Math.max(15, Math.min(chapter.remainingMinutes ?? full, full - (partial.get(key) ?? 0)))
+      let minutes = Math.min(needed, room, allowance.minutes, 120, open)
+      if (minutes < needed && needed >= 30) minutes = Math.min(minutes, needed - 15)
+      if (minutes < 15) break
+      const recap = open - minutes < 15 ? open - minutes : 0
+      if (recap && (open > room || open > allowance.minutes || minutes < needed)) {
+        minutes = open - 15
+        if (minutes < 15) break
+      }
+      const block = task(minutes === needed ? chapter : lookup.get(part)!, nextId(), minutes)
+      if (recap && minutes === needed) {
+        minutes = open
+        block.minutes = minutes
+        block.steps.push("Use the last " + recap + " minutes to recall the main idea without notes.")
+      }
+      put(block, d)
+      accountReading(block)
+      room -= minutes
+      open -= minutes
+      if (chapter.section !== "General") load[chapter.section] += minutes
+      if (minutes < needed) {
+        unfinished = part
+        break
+      }
+      unread.shift()
+      covered.set(key, d)
+      topics.push(key)
+    }
+    const topic = topics.find(key => practice.has(key))
+
+    const focusTopics = [...covered.keys()]
+      .filter((key) => practice.has(key))
+      .sort((a, b) => {
+        const last = (key: string) => practiced.get(practice.get(key)!.key) ?? -Infinity
+        const tier = (key: string) =>
+          topics.includes(key) ? 0 : d - last(key) < 2 ? 3 : weakChapters.has(key) ? 1 : 2
+        return tier(a) - tier(b) || last(a) - last(b) || covered.get(b)! - covered.get(a)!
+      })
+      .map(key => practice.get(key)!)
+      .filter(item => !used.has(item.key) && !moves.some(m => m.key === item.key && m.day === fresh))
+
+    // Allow a gap between solving and reworking the same topic on long days.
+    const correction = topic && open >= 135 && focusTopics.includes(practice.get(topic)!)
+      ? corrections.get(topic) : undefined
+    const redo = correction && !used.has(correction.key) &&
+      !moves.some(m => m.key === correction.key && m.day === fresh)
+    if (redo) open -= 20
+    let newSets = topics.filter(key => focusTopics.includes(practice.get(key)!)).length
+    const example = unfinished && lookup.get(unfinished.replace(/^part-/, "examples-"))
+    if (example && !used.has(example.key) && !moves.some(m => m.key === example.key && m.day === fresh)) {
+      focusTopics.splice(newSets, 0, example)
+      newSets++
+    }
+    const n = Math.max(Math.ceil(open / 65), Math.min(newSets, Math.floor(open / 15)))
     for (let i = 0; open >= 15 && i < n; i++) {
       const minutes = Math.floor(open / (n - i) / 5) * 5
       const section = [...allSections].sort(
@@ -462,10 +688,10 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
           return rank(a) - rank(b)
         })[0]
       let item: Lesson | undefined
-      if (i === 0 && focus.length && (d === today || d % 2 === 0))
+      if (i < newSets || i % 2 === 0) item = focusTopics.shift()
+      if (item) practiced.set(item.key, d)
+      if (!item && i <= 1 && focus.length && (d === today || d % 2 === 0))
         item = focus[Math.floor((d - today + 1) / 2) % focus.length]
-      if (!item && index % 3 === 0 && remaining(d) > 14)
-        item = unread[chapterIndex++]
       if (!item && index % 5 === 4) item = mixed
       if (!item || used.has(item.key)) item = drill ?? mixed
       used.add(item.key)
@@ -475,6 +701,7 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       open -= minutes
       index++
     }
+    if (redo) put(task(correction, nextId(), 20), d)
   }
   entries.sort((a, b) => a.day - b.day || Number(b.done) - Number(a.done))
   // Match a saved run only once, and only to its exact drill on that day.

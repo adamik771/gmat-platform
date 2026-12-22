@@ -20,7 +20,7 @@ import {
   Target,
   TrendingDown,
 } from "lucide-react"
-import { getAllChapters, getAllQuestions, getQuestionSets } from "@/lib/content"
+import { chapterStudyMinutes, getAllChapters, getAllQuestions, getQuestionSets } from "@/lib/content"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
   computeStudyPlan,
@@ -215,6 +215,7 @@ export default async function StudyPlanPage({
           const pretest = ch.sections.flatMap(s => s.pretestQuestionIds)
             .map(id => bank.get(id)).filter(q => q && !q.twoPartColumns && q.options.length)
           const progress = readProgress[ch.slug] as {
+            sectionsRead?: Record<string, boolean>
             questions?: Record<string,{submitted?:boolean;selected?:number;skipped?:boolean}>
           } | undefined
           const submitted = pretest.filter(q => q && progress?.questions?.[q.id]?.submitted)
@@ -225,7 +226,10 @@ export default async function StudyPlanPage({
           })
           return {
             key: "chapter-"+ch.slug, title: ch.title, section: ch.section, read: read(ch),
+            studyMinutes: ch.estimatedMinutes,
+            remainingMinutes: chapterStudyMinutes(ch.sections, progress),
             href: "/chapters/"+ch.slug,
+            hasSets: ch.problemSets.some(set => set.questionIds.length > 0),
             pretest: pretest.length < 2 ? undefined : passed ? "passed" :
               submitted.length === pretest.length ? "attempted" : "ready",
           }
@@ -977,7 +981,10 @@ export default async function StudyPlanPage({
     if (action.type === "mock" || action.type === "baseline") return "2 h 15 min"
     if (action.type === "weak-topic-chapter") {
       const chapter = pathChapters.find(ch => action.href === "/chapters/" + ch.slug)
-      return chapter?.estimatedMinutes ? `About ${chapter.estimatedMinutes} min` : null
+      if (!chapter) return null
+      const minutes = chapterStudyMinutes(chapter.sections, readProgress[chapter.slug])
+      return minutes && !isChapterRead(chapter.sections, readProgress[chapter.slug]?.sectionsRead)
+        ? `About ${minutes} min including checks` : null
     }
     if (action.type === "review" && plan?.reviewDueCount) {
       return `About ${Math.max(5, Math.min(plan.reviewDueCount, 10) * 2)} min`

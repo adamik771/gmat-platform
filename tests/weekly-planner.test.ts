@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
+import { chapterStudyMinutes, getAllChapters } from "@/lib/content"
 import {
+  availability,
   buildSchedule,
+  planThisWeek,
   calendar,
   checkIn,
   type PlannerInput,
@@ -207,5 +210,184 @@ describe("weekly planner", () => {
         records: [{ ...a.records[0], key: "https://example.org" }],
       })
     ).toBeNull()
+  })
+})
+
+describe("weekly availability", () => {
+  it("uses the current week's daily limits, not next week's or the usual template", () => {
+    const slots = [0, 0, 60, 0, 90, 120, 30]
+    const plan = planThisWeek(base, input.todayIso, null, slots)
+    expect(availability(plan, input.todayIso, null).confirmed).toBe(true)
+    expect(plan.week?.slots.slice(0,2)).toEqual(base.slots.slice(0,2))
+    const current = buildSchedule({ ...input, examDate: null }, plan)
+    expect(current.caps.slice(2,7)).toEqual(slots.slice(2))
+    expect(current.caps.slice(7,14)).toEqual(base.slots)
+    for (const day of [2,3,4,5,6]) {
+      const load = current.entries.filter(e => e.day === day).reduce((m,e) => m + e.task.minutes,0)
+      expect(load).toBeLessThanOrEqual(slots[day])
+    }
+    expect(availability(plan,"2026-12-21",null).confirmed).toBe(false)
+    expect(buildSchedule({ ...input, todayIso: "2026-12-21" },plan).caps.slice(0,7)).toEqual(base.slots)
+    expect(parsePreferences(plan)).toEqual(plan)
+  })
+
+  it("does not erase recorded work or days off, even if every remaining day is zero", () => {
+    const saved = checkIn(base,[today[0]],input.todayIso,"done")
+    saved.off = ["2026-12-17"]
+    const before = structuredClone(saved)
+    const edited = planThisWeek(saved,input.todayIso,null,Array(7).fill(0))
+    const sched = buildSchedule(input,edited)
+    expect(saved).toEqual(before)
+    expect(edited.records).toEqual(before.records)
+    expect(edited.off).toEqual(before.off)
+    expect(sched.entries.filter(e=>e.day<7).every(e=>e.done)).toBe(true)
+    expect(sched.entries.some(e=>e.done && e.task.id===today[0].task.id)).toBe(true)
+    expect(sched.entries.some(e=>e.day>=7)).toBe(true)
+    expect(availability(edited,input.todayIso,null).locked[3]).toBe("Day off")
+  })
+
+  it("accepts only valid local Monday overrides including the 145-minute mock slot", () => {
+    const week = { monday: "2026-12-28", slots:[0, 30, 145, 45, 120, 60, 60] }
+    expect(parsePreferences({...base, week})?.week).toEqual(week)
+    for (const invalid of [null, { ...week, monday:"2026-12-29" }, { ...week, slots:[0,1] },
+      { ...week, slots:Array(7).fill(-30) }, { ...week, slots:Array(7).fill(615) }])
+      expect(parsePreferences({...base,week:invalid})).toBeNull()
+    expect(availability({...base,week},"2027-01-03",null).confirmed).toBe(true)
+    expect(availability({...base,week},"2027-01-04",null).confirmed).toBe(false)
+    expect(availability(base,input.todayIso,"2026-12-19").locked).toEqual(["Past","Past",null,null,"Exam break","Exam break","Exam break"])
+  })
+})
+
+describe("practice-first pacing", () => {
+  const chapters = Array.from({length: 24}, (_, n) => ({
+    key: "chapter-topic-" + n, title: "Topic " + n, href: "/chapters/topic-" + n,
+    section: "Quant" as const, hasSets: true, read: n < 3,
+  }))
+  const example = { ...input, todayIso: "2026-12-14", examDate: null,
+    official: [...input.official, { date:"2026-11-29", examNumber:2, total:655 }],
+    chapters, weak: [{ ...input.weak[0], chapterSlug: "topic-1" }],
+  }
+  const weekWith = (minutes: number) => ({
+    ...base, slots:[minutes,minutes,minutes,minutes,minutes,0,0],
+  })
+  const firstWeek = (minutes: number) =>
+    buildSchedule(example,weekWith(minutes)).entries.filter(e => e.day < 7)
+  it("increases coverage by about a third per doubling and keeps most added time for practice", () => {
+    const topics = (minutes:number) => firstWeek(minutes)
+      .filter(e => e.task.mode === "Chapter").map(e => e.task.key)
+    expect(topics(120)).toHaveLength(5)
+    expect(topics(240)).toHaveLength(7)
+    expect(topics(480)).toHaveLength(9)
+    expect(topics(480)).toEqual(chapters.slice(3,12).map(c => c.key))
+    for (const m of [120,240]) {
+      const practice = (n:number) => firstWeek(n).filter(e => e.task.mode !== "Chapter")
+        .reduce((total, e) => total + e.task.minutes, 0)
+      expect(practice(2*m) - practice(m)).toBeGreaterThanOrEqual(0.6 * 5 * m)
+    }
+    const learned = new Set([0,1,2].map(i => "topic-" + i))
+    for (const day of [0,1,2,3,4]) {
+      const entries = firstWeek(480).filter(e => e.day === day)
+      expect(entries.reduce((m,e)=>m+e.task.minutes,0)).toBe(480)
+      const lessons = entries.filter(e=>e.task.mode === "Chapter")
+      expect(lessons.length).toBeGreaterThan(0)
+      const extra = entries.filter(e=>e.task.topicPractice)
+      expect(extra.length).toBeGreaterThan(1)
+      for (const {task} of lessons) {
+        learned.add(task.key.slice(8))
+        expect(extra.some(e=>e.task.href===task.href+"#chapter-problem-sets")).toBe(true)
+      }
+      for (const e of extra) expect(learned.has(e.task.key.slice(6))).toBe(true)
+      expect(entries.at(-1)?.task.mode).toBe("Error review")
+    }
+    expect(firstWeek(480).some(e => e.task.key === "apply-topic-1")).toBe(true)
+  })
+  it("splits a long chapter, preserves a moved block and resumes without double-counting progress", () => {
+    const long = { ...chapters[3], studyMinutes: 100, remainingMinutes: 100 }
+    const start = { ...example, chapters: [long,...chapters.slice(4)] }
+    const prefs = weekWith(120)
+    const plan = buildSchedule(start,prefs)
+    const first = plan.entries[0]
+    expect(first.task).toMatchObject({key:"part-topic-3",minutes:80,chapterTotal:100})
+    expect(plan.entries.some(e => e.day===0 && e.task.key==="apply-topic-3")).toBe(false)
+    expect(plan.entries.find(e => e.task.key==="examples-topic-3")?.task.href).toBe(long.href)
+    const saved = checkIn(prefs,[first],start.todayIso,"done")
+    expect(parsePreferences(saved)).toEqual(saved)
+    const after = buildSchedule({...start, todayIso:"2026-12-15",
+      chapters:[{...long,remainingMinutes:35}, ...chapters.slice(4)]},saved)
+    expect(after.entries.find(e => e.task.id===first.task.id)?.done).toBe(true)
+    expect(after.entries.find(e => e.task.key===long.key)).toMatchObject({day:1,task:{minutes:20}})
+    expect(after.entries.some(e=>e.task.id===first.task.id+"r")).toBe(false)
+    expect(long.read).toBe(false)
+    const postponed = buildSchedule(start,checkIn(prefs,[first],start.todayIso,"move"))
+    expect(postponed.entries.filter(e=>e.task.key===first.task.key)).toHaveLength(1)
+    expect(postponed.entries.find(e=>e.task.key===long.key)?.day).toBe(2)
+  })
+  it("budgets the actual syllabus, including unfinished chapters, without rushing dense material", () => {
+    const curriculum = getAllChapters().map(c=>({
+      key:"chapter-"+c.slug, title:c.title, section:c.section, href:"/chapters/"+c.slug,
+      studyMinutes:c.estimatedMinutes, hasSets:c.problemSets.length>0,
+    }))
+    const dense = curriculum.findIndex(c=>c.key==="chapter-data-sufficiency")
+    expect(dense).toBeGreaterThan(0)
+    for (const [start, expected] of [[0,[5,7]], [dense,[3,4]]] as const) {
+      const counts = [120,240].map(m=>{
+        const {entries} = buildSchedule({...example, chapters:curriculum.slice(start)},weekWith(m))
+        const week = entries.filter(e=>e.day<7)
+        for (const day of [0,1,2,3,4]) {
+          expect(week.filter(e=>e.day===day).reduce((n,e)=>n+e.task.minutes,0)).toBe(m)
+        }
+        return week.filter(e=>e.task.mode==="Chapter").length
+      })
+      expect(counts).toEqual(expected)
+    }
+  })
+  it("counts inline questions once, excludes submitted work and leaves separate sets out", () => {
+    const chapter = getAllChapters().find(c=>c.slug==="data-sufficiency")!
+    expect(chapter.estimatedMinutes).toBeGreaterThan(chapter.editorialMinutes)
+    const section = { ...chapter.sections[1], intro:"", body:"word ".repeat(3000),
+      pretestQuestionIds:["a"],checkQuestionIds:["a","b"] }
+    expect(chapterStudyMinutes([section])).toBe(40)
+    expect(chapterStudyMinutes([section],{questions:{a:{submitted:true}}})).toBe(35)
+    expect(chapterStudyMinutes([section],{sectionsRead:{[section.id]:true}})).toBe(0)
+  })
+  it("uses small gaps for recall without manufacturing a five-minute practice set", () => {
+    const start = { ...example, chapters:[{...chapters[3],studyMinutes:25}] }
+    const short = buildSchedule(start,weekWith(30)).entries[0].task
+    expect(short.minutes).toBe(30)
+    expect(short.steps.at(-1)).toContain("last 5 minutes")
+    const tiny = buildSchedule(start,weekWith(15)).entries
+    expect(tiny[0].task.mode).toBe("Chapter block")
+    expect(tiny[1].task.key).toBe(chapters[3].key)
+  })
+  it("doesn't turn outside questions into test scores or replace a done chapter with a new one", () => {
+    const prefs = weekWith(240)
+    const original = structuredClone(example)
+    const entries = firstWeek(240)
+    const chapter = entries.find(e => e.task.mode === "Chapter")!
+    const extra = entries.find(e => e.task.topicPractice)!
+    const saved = checkIn(prefs,[chapter,extra],example.todayIso,"done")
+    const plan = buildSchedule(example,saved)
+    const sameDay = plan.entries.filter(e=>e.day===0)
+    expect(sameDay.filter(e=>e.task.mode==="Chapter")).toHaveLength(1)
+    expect(sameDay.find(e=>e.task.topicPractice)).toMatchObject({
+      done:true, task:{key:extra.task.key,href:extra.task.href},
+    })
+    expect(sameDay.some(e=>e.confirmed)).toBe(false)
+    expect(plan.entries.some(e=>e.task.id === extra.task.id+"r" && e.day >= 2)).toBe(true)
+    expect(parsePreferences(saved)).toEqual(saved)
+    expect(example).toEqual(original)
+  })
+  it("handles introductory pages and still reserves mock days and the final week", () => {
+    const start = { ...example, official: [], chapters: [
+      { ...chapters[0], key:"chapter-welcome", hasSets:false, read:false },
+      ...chapters.slice(3),
+    ]}
+    const plan = buildSchedule(start,weekWith(480))
+    expect(plan.entries.filter(e=>e.day===0)).toHaveLength(1)
+    expect(plan.entries[0].task.mock).toBe(true)
+    expect(plan.entries.some(e=>e.task.key==="apply-welcome")).toBe(false)
+    expect(plan.entries.find(e=>e.task.key==="chapter-welcome")?.task.minutes).toBe(15)
+    const last = buildSchedule({...example, examDate:"2026-12-20"},weekWith(480))
+    expect(last.entries.every(e=>!e.task.topicPractice && !e.task.mock && e.day<5)).toBe(true)
   })
 })

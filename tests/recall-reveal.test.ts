@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest"
-import { REVEAL_SENTINEL, transformRecallChecks } from "@/lib/recall-reveal"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
+import rehypeCaretSup from "@/lib/rehype-caret-sup"
+import { getAllChapters } from "@/lib/content"
+import { renderChapterAnswer } from "@/components/shared/ChapterAnswer"
+import { REVEAL_SENTINEL, transformChapterPrompts, transformRecallChecks } from "@/lib/recall-reveal"
 
 describe("transformRecallChecks", () => {
   it("splits a clean recall check into question + hidden answer", () => {
@@ -82,5 +89,59 @@ describe("transformRecallChecks", () => {
         "More prose after.",
       ].join("\n")
     )
+  })
+})
+
+describe("chapter answer visibility", () => {
+  const prompts = getAllChapters().flatMap(c => c.sections.flatMap(s =>
+    s.body.split("\n").filter(line => line.includes("**Self-explanation prompt.**"))
+  ))
+  function render(md: string) {
+    return renderToStaticMarkup(createElement(ReactMarkdown, {
+      remarkPlugins: [remarkGfm],
+      rehypePlugins: [rehypeCaretSup],
+      components: { p: ({ children }) => renderChapterAnswer(children) ?? createElement("p", null, children) },
+    }, transformChapterPrompts(md)))
+  }
+
+  it("separates the model response from coaching without hiding formulae in the question", () => {
+    const prompt = '> **Self-explanation prompt.** Why (a) and (b)? If you can say "because `x` doubles," you have it.'
+    const html = render(prompt)
+    const [visible, answer] = html.split("<details")
+    expect(visible).toContain("Why (a) and (b)?")
+    expect(visible).not.toContain("because")
+    expect(answer).toContain("Reveal answer")
+    expect(answer).toContain("Hide answer")
+    expect(answer).toContain(">Answer</span>")
+    expect(answer).toContain("<code>x</code>")
+    expect(answer).toContain("you have it.")
+    expect(transformRecallChecks(prompt)).toBe(prompt)
+  })
+
+  it("keeps hints distinct and open-ended questions intact", () => {
+    expect(render("**Self-explanation prompt.** How? (Hint: try a smaller number.)")).toContain("Show hint")
+    const open = '> **Self-explanation prompt.** Why does (a + b) matter? Give your own example.'
+    expect(transformChapterPrompts(open)).toBe(open)
+    expect(render(open)).not.toContain("<details")
+  })
+
+  it("lets the learner attempt both parts before revealing their respective answers", () => {
+    const html = render(prompts.find(p => p.includes("Cover the units-digit cycle table"))!)
+    const parts = html.split("<details")
+    expect(parts).toHaveLength(3)
+    expect(parts[1]).toContain("Now apply them")
+    expect(parts[1]).not.toContain("<strong>7</strong>")
+    expect(parts[2]).toContain("<strong>7</strong>")
+  })
+
+  it("renders every marked response closed and preserves the flashcard input across the course", () => {
+    const md = prompts.join("\n\n")
+    const html = render(md)
+    expect(prompts.length).toBeGreaterThan(130)
+    expect(transformRecallChecks(md)).toBe(md)
+    expect(html).not.toContain(REVEAL_SENTINEL)
+    expect(html).not.toMatch(/<details[^>]*\sopen\b/)
+    expect(html.match(/<details/g)?.length).toBeGreaterThanOrEqual(125)
+    expect(html.replace(/<details[\s\S]*?<\/details>/g, "")).not.toContain("If you can say")
   })
 })
