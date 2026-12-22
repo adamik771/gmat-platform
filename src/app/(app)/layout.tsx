@@ -8,6 +8,7 @@ import {
   Calendar,
   MessageCircle,
   Sparkles,
+  Layers,
   Target,
   Wrench,
   BarChart3,
@@ -51,6 +52,7 @@ const navItems = [
   { label: "Course", href: "/learn", icon: GraduationCap },
   { label: "Study Plan", href: "/study-plan", icon: Calendar },
   { label: "Chapters", href: "/chapters", icon: Sparkles },
+  { label: "Flashcards", href: "/study-plan/flashcards", icon: Layers },
   { label: "Practice", href: "/practice", icon: Target },
   { label: "Review", href: "/review", icon: RotateCcw },
   { label: "Exams", href: "/mock", icon: FlaskConical },
@@ -59,6 +61,12 @@ const navItems = [
   { label: "Score Calc", href: "/score-calculator", icon: Calculator },
   { label: "Error Log", href: "/error-log", icon: AlertCircle },
 ]
+
+// Nested destinations such as Flashcards own their header and active link.
+const routes = [...navItems].sort((a, b) => b.href.length - a.href.length)
+function currentItem(pathname: string) {
+  return routes.find(item => pathname === item.href || pathname.startsWith(item.href + "/"))
+}
 
 function SidebarLink({
   item,
@@ -114,6 +122,7 @@ function Sidebar({
   onClose?: () => void
   onIntent: (href: string) => void
 }) {
+  const activeItem = currentItem(pathname)
   return (
     <div className="flex flex-col h-full">
       {/* Logo */}
@@ -150,7 +159,7 @@ function Sidebar({
           <SidebarLink
             key={item.href}
             item={item}
-            active={pathname.startsWith(item.href)}
+            active={activeItem === item}
             collapsed={collapsed}
             onClick={onClose}
             onIntent={onIntent}
@@ -360,7 +369,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const currentLabel =
     pathname.startsWith("/admin")
       ? "Admin"
-      : navItems.find((i) => pathname.startsWith(i.href))?.label ?? "Dashboard"
+      : currentItem(pathname)?.label ?? "Dashboard"
 
   return (
     <div
