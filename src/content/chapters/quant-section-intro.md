@@ -5,7 +5,7 @@ section: Quant
 estimated_minutes: 14
 prerequisites: []
 summary: |
-  GMAT Focus Quant is 21 Problem Solving questions in 45 minutes with no calculator — Data Sufficiency moved to Data Insights, geometry is gone, and every number is built to be handled mentally. This chapter maps the section, the topic list, and the one lever that moves scores fastest — choosing the method before doing the math — then shows you exactly how the Quant chapters ahead are organized and how to work each one.
+  GMAT Focus Quant is 21 Problem Solving questions in 45 minutes with no calculator — you will use arithmetic and algebra to solve problems. Data Sufficiency belongs to Data Insights. This chapter maps the section, the topic list, and the one lever that moves scores fastest — choosing the method before doing the math — then shows you exactly how the Quant chapters ahead are organized and how to work each one.
 sections:
   - id: how-quant-works
     type: reading
@@ -57,13 +57,13 @@ Focus Quant draws from a short, closed list of topics. This matters more than it
 | Statistics | Mean, median, range, standard deviation as a concept |
 | Counting and probability | Arrangements, combinations, probability of events |
 
-And here is what is **not** on the list: **geometry**. Focus Quant no longer tests geometry or coordinate geometry — the triangles, circles, and slope formulas that filled chapters of old-GMAT prep are gone. If you studied for the old test, reallocate those hours. If you are starting fresh, you dodged it entirely.
+If you are using older material, check each drill against this list. Spend your time translating word problems into equations, testing answer choices and recognizing when an estimate is enough.
 
 Look at the table again: almost everything reduces to **arithmetic executed cleanly plus a translation skill**. Algebra is arithmetic with a letter in it. Rate problems are division with a story attached. Word problems are a language exercise before they are a math exercise. This is why the path starts with arithmetic foundations rather than the "interesting" topics — every later chapter spends the fluency you build in the first three.
 
 **Trap to watch.** Students skim the topic list, recognize every word — "I know fractions, I know percents" — and skip ahead to hard problems. Recognizing a topic and executing it in under two minutes without a calculator are different skills. That gap is where my own first score came from; the foundations chapters close it.
 
-> **Self-explanation prompt.** Why would removing geometry and the calculator make the section *more* learnable rather than less? (Fewer topics and mentally-sized numbers mean the test must reward a small set of repeatable techniques — and a small set of techniques is exactly what you can train to mastery.)
+> **Self-explanation prompt.** Why look at the answer choices before starting a long calculation? If you can say "widely spaced options may let me estimate, while close options might require an exact answer," you know what to look for.
 
 ## @method-selection
 
@@ -109,7 +109,7 @@ The measuring stick for your progress is not a feeling — it is the **six offic
 
 The whole chapter on one screen — lock these in before you start the foundations.
 
-**The hard constraints.** Quant is **21 Problem Solving questions in 45 minutes** — about **2:08 each** — with **no calculator**. Data Sufficiency is gone to Data Insights; geometry is removed from Quant (light geometric reasoning can still appear inside Data Insights contexts). The section is scored **60–90** and is exactly one-third of your **205–805** total. You can bookmark, revisit within the section, and change up to three answers at the end.
+**The hard constraints.** Quant is **21 Problem Solving questions in 45 minutes** — about **2:08 each** — with **no calculator**. Data Sufficiency belongs to Data Insights. The section is scored **60–90** and is exactly one-third of your **205–805** total. You can bookmark, revisit within the section, and change up to three answers at the end.
 
 **The content.** A closed list: arithmetic, number properties, algebra, word problems, rates/ratios/percents, statistics, counting and probability — finite, learnable, finishable, and nearly all of it reducing to clean arithmetic plus translation. That is why foundations come first.
 
@@ -119,6 +119,6 @@ The whole chapter on one screen — lock these in before you start the foundatio
 
 **Trap to watch.** The urge to skip foundations because the topics look familiar. Familiar is not fast, and fast-without-a-calculator is the actual test. I thought I was above the foundations material when I started; I was not, and finding that out cheaply in a chapter beats finding it out expensively in an exam.
 
-> **Recall check.** Close your eyes and recite: the question count and time, the two things the Focus Edition removed from Quant, and the one question method selection asks. (21 in 45; Data Sufficiency moved out and geometry removed; "what is the cheapest route to the answer?")
+> **Recall check.** How many Quant questions are there, how much time do you have, and what should you ask before calculating? (21 questions in 45 minutes. Ask which method gives the answer with the least work.)
 
 That is the section. Now go build the engine it runs on — turn to **Arithmetic: Order of Operations & Signed Numbers** and start with the grammar of every calculation you will do on test day.

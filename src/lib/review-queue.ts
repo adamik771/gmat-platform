@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { isRetiredQuestion } from "./question-revisions"
 
 /**
  * Spaced-retrieval review queue.
@@ -232,7 +233,7 @@ export async function getReviewQueue(
     }
   >) {
     const sectionValue = row.section as ReviewCandidate["section"]
-    if (!SECTIONS.has(sectionValue)) continue
+    if (!SECTIONS.has(sectionValue) || isRetiredQuestion(row.question_id)) continue
     const existing = agg.get(row.question_id)
     const sessionCreatedAt = row.practice_sessions?.created_at ?? null
     if (!existing) {

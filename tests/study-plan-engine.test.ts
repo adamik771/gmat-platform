@@ -4,7 +4,10 @@ import {
   normalizeWeeklyHoursTarget,
   perDayMinutes,
 } from "@/lib/study-hours"
-import { buildWeeklyCadence, pickNextChapters } from "@/lib/study-plan-engine"
+import { buildWeeklyCadence, computeStudyPlan } from "@/lib/study-plan-engine"
+import { guidedPathFor, pickNextChapters } from "@/lib/guided-path"
+import { adaptiveReadings } from "@/lib/adaptive-plan-engine"
+import { getAllChapters } from "@/lib/content"
 import type {
   StudyPlanOutput,
   WeakArea,
@@ -297,56 +300,107 @@ describe("buildWeeklyCadence — output varies with inputs (not a fixed rotation
   })
 })
 
-describe("pickNextChapters — recency-aware recommendation", () => {
-  type Ch = { slug: string; read: boolean; engaged: boolean }
-  const ch = (slug: string, read: boolean, engaged: boolean): Ch => ({ slug, read, engaged })
-  const run = (chapters: Ch[]) =>
-    pickNextChapters(
-      chapters,
-      (c) => c.read,
-      (c) => c.engaged,
-    )
+describe("pickNextChapters — guided reading order", () => {
+  type Ch = { slug: string; read: boolean }
+  const ch = (slug: string, read: boolean): Ch => ({ slug, read })
+  const run = (chapters: Ch[]) => pickNextChapters(chapters, c => c.read)
   const slugs = (cs: Ch[]) => cs.map((c) => c.slug)
 
   it("brand-new student (no engagement) gets chapter 1 as next", () => {
-    const r = run([ch("a", false, false), ch("b", false, false), ch("c", false, false)])
+    const r = run([ch("a", false), ch("b", false), ch("c", false)])
     expect(r.nextUp?.slug).toBe("a")
     expect(slugs(r.upcoming)).toEqual(["a", "b", "c"])
     expect(r.skippedEarlier).toEqual([])
   })
 
-  it("the Mikayel case: an early chapter left 1 section short no longer pins as next", () => {
-    // a = "Welcome" (engaged but not fully read), b/c read, d/e untouched.
+  it("defers an unfinished welcome once the next two lessons are complete", () => {
     const r = run([
-      ch("welcome", false, true),
-      ch("b", true, true),
-      ch("c", true, true),
-      ch("d", false, false),
-      ch("e", false, false),
+      ch("gmat-welcome", false),
+      ch("b", true),
+      ch("c", true),
+      ch("d", false),
+      ch("e", false),
     ])
-    expect(r.nextUp?.slug).toBe("d") // forward from furthest engaged (c), NOT welcome
+    expect(r.nextUp?.slug).toBe("d")
     expect(slugs(r.upcoming)).toEqual(["d", "e"])
-    expect(slugs(r.skippedEarlier)).toEqual(["welcome"]) // not lost, just deprioritized
-    // welcome still appears in the cadence queue — after the forward work.
-    expect(slugs(r.readingQueue)).toEqual(["d", "e", "welcome"])
+    expect(slugs(r.skippedEarlier)).toEqual(["gmat-welcome"])
+    expect(slugs(r.readingQueue)).toEqual(["d", "e", "gmat-welcome"])
   })
 
-  it("continues the furthest chapter when it is itself incomplete", () => {
-    const r = run([ch("a", true, true), ch("b", false, true), ch("c", false, false)])
-    expect(r.nextUp?.slug).toBe("b") // continue b, the furthest engaged + incomplete
+  it("never defers an unfinished lesson just because later ones are done", () => {
+    const r = run([ch("a", true), ch("b", false), ch("c", true), ch("d", true)])
+    expect(r.nextUp?.slug).toBe("b")
+    expect(slugs(r.upcoming)).toEqual(["b"])
   })
 
-  it("falls back to a skipped-earlier chapter when everything forward is done", () => {
-    // skipped a; engaged + read b and c; nothing forward left.
-    const r = run([ch("a", false, false), ch("b", true, true), ch("c", true, true)])
-    expect(r.nextUp?.slug).toBe("a")
-    expect(slugs(r.skippedEarlier)).toEqual(["a"])
+  it("does not show the curriculum as complete if only Welcome is left", () => {
+    const r = run([ch("gmat-welcome", false), ch("b", true), ch("c", true)])
+    expect(r.nextUp?.slug).toBe("gmat-welcome")
+    expect(slugs(r.upcoming)).toEqual(["gmat-welcome"])
+    expect(slugs(r.skippedEarlier)).toEqual(["gmat-welcome"])
   })
 
   it("returns null next when every chapter is read", () => {
-    const r = run([ch("a", true, true), ch("b", true, true)])
+    const r = run([ch("a", true), ch("b", true)])
     expect(r.nextUp).toBeNull()
     expect(r.upcoming).toEqual([])
+  })
+})
+
+describe("guided path after a detour into Reading Comprehension", () => {
+  const chapters = getAllChapters()
+  const rc = chapters[37]
+  const progressThrough = (n: number) => Object.fromEntries(chapters.slice(0, n).map(ch =>
+    [ch.slug, { sectionsRead: Object.fromEntries(ch.sections.filter(s => s.type === "reading").map(s => [s.id, true])) }]))
+  const topic = "Reading Comprehension"
+  const signal = { chapterSlug: rc.slug, section: "Verbal" as const, title: topic,
+    reason: "Missed questions", priority: 90, drivingQuestionIds: [] }
+
+  it("doesn't skip earlier lessons after a pretest, one reading, or an obsolete section", () => {
+    expect(rc.slug).toBe("verbal-13-rc-reading-process")
+    for (const id of ["obsolete", ...rc.sections.map(s => s.id)]) {
+      const progress = { ...progressThrough(3), [rc.slug]: { sectionsRead: { [id]: true }, lastSeenAt: 99 } }
+      const original = structuredClone(progress)
+      const path = guidedPathFor(chapters, progress)
+      expect(path.upcoming).toEqual(chapters.slice(3, 6))
+      expect(path.readingQueue).toContain(rc)
+      expect(path.eligible.has(rc.slug)).toBe(false)
+      expect(progress).toEqual(original)
+    }
+  })
+
+  it("keeps chapter 38 credit and skips it only when the learner reaches it", () => {
+    const finished = progressThrough(38)[rc.slug]
+    const path = guidedPathFor(chapters, { ...progressThrough(3), [rc.slug]: finished })
+    expect(path.nextUp?.slug).toBe(chapters[3].slug)
+    expect(path.read.size).toBe(4)
+    expect(path.readingQueue).not.toContain(rc)
+    expect(path.eligible.has(rc.slug)).toBe(false)
+    expect(guidedPathFor(chapters, progressThrough(37)).nextUp?.slug).toBe(rc.slug)
+    expect(guidedPathFor(chapters, progressThrough(38)).nextUp?.slug).toBe(chapters[38].slug)
+  })
+
+  it("keeps RC weaknesses visible without promoting a future lesson into today's focus", async () => {
+    const db = { from: () => ({ select: () => ({ eq: () => ({
+      limit: () => ({ data: [false, true, false].map((is_correct, id) => ({ id, topic, section: "Verbal", is_correct })) }),
+      in: () => ({ data: [] }),
+    }) }) }) } as unknown as Parameters<typeof computeStudyPlan>[0]
+    for (const n of [3, 37]) {
+      const result = await computeStudyPlan(db, "test", {
+        path: guidedPathFor(chapters, progressThrough(n)), reviewQueue: [], officialExamCount: 1,
+        targetScore: null, examDate: null,
+      })
+      expect(result.weakAreas[0].chapterSlug).toBe(rc.slug)
+      expect(result.todaysFocus[0].href).toBe("/chapters/" + chapters[n].slug)
+    }
+  })
+
+  it("keeps both intake and diagnostic signals from skipping ahead in the detailed plan", () => {
+    for (const signals of [[], [signal]]) {
+      const readings = adaptiveReadings(progressThrough(3), signals, [topic])
+      expect(readings.map(r => r.chapterSlug)).toEqual(chapters.slice(3, 9).map(c => c.slug))
+    }
+    expect(adaptiveReadings(progressThrough(37), [signal])[0]).toEqual(signal)
   })
 })
 

@@ -3,7 +3,8 @@ import path from "node:path"
 import { parse as parseYaml } from "yaml"
 import type { Difficulty, QuestionType, Section } from "@/types"
 import type { ChartSpec } from "./chart-spec"
-import { chapterChallenges } from "./chapter-challenges.ts"
+import { chapterChallenges, retiredChallenges } from "./chapter-challenges.ts"
+import { practiceOrder, previousDeck } from "./question-revisions.ts"
 import {
   TEST_CAPS,
   COMING_SOON_CHAPTERS,
@@ -673,6 +674,19 @@ export function getAllQuestions(): ParsedQuestion[] {
   return results
 }
 
+let historyQuestions: ParsedQuestion[] | undefined
+
+/** Old prompts and answer keys are for explicit lookups, never new pools. */
+export function getQuestionsForHistory(): ParsedQuestion[] {
+  if (historyQuestions) return historyQuestions
+  const dir = path.join(CONTENT_ROOT, "retired-questions")
+  const archived = fs.readdirSync(dir)
+    .filter(file => file.endsWith(".md"))
+    .flatMap(file => parseQuestionFile(path.join(dir, file)))
+  historyQuestions = [...getAllQuestions(), ...archived, ...retiredChallenges]
+  return historyQuestions
+}
+
 export function getQuestionsBySection(section: Section): ParsedQuestion[] {
   return getAllQuestions().filter((question) => !question.challengeFor && question.section === section)
 }
@@ -712,7 +726,7 @@ export function getQuestionsBySetSlug(slug: string): ParsedQuestion[] {
 export function getQuestionsByIds(ids: readonly string[]): ParsedQuestion[] {
   if (ids.length === 0) return []
   const byId = new Map<string, ParsedQuestion>()
-  for (const q of getAllQuestions()) byId.set(q.id, q)
+  for (const q of getQuestionsForHistory()) byId.set(q.id, q)
   const out: ParsedQuestion[] = []
   for (const id of ids) {
     const q = byId.get(id)
@@ -990,7 +1004,8 @@ function parseChapterFile(filepath: string): ParsedChapter | null {
       difficulty: d,
       targetAccuracyByScore: fm.problem_sets![d]!.target_accuracy_by_score,
       questionIds: fm.problem_sets![d]!.question_ids,
-      previousQuestionIds: fm.problem_sets![d]!.previous_question_ids,
+      previousQuestionIds: fm.problem_sets![d]!.previous_question_ids ??
+        previousDeck(fm.problem_sets![d]!.question_ids),
     }))
 
   // Reading length in pages from the section prose (~400 words/page), so the UI
@@ -1364,7 +1379,7 @@ export function getPracticeChapterGroups(): PracticeChapterGroup[] {
       // source-file order and clustering C keys again.
       if (ch.slug === "data-sufficiency") return 0
       if (a.setSlug !== b.setSlug) return a.setSlug.localeCompare(b.setSlug)
-      return a.number - b.number
+      return practiceOrder(a) - practiceOrder(b)
     })
 
     // Choose N so no test exceeds the cap; prefer fewer, fuller tests.

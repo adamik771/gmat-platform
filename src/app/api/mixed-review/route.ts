@@ -163,7 +163,7 @@ export async function POST(request: Request) {
     if (tally[best] > 0) globalSection = best
   }
   const inSection = (id: string) =>
-    globalSection === null || qIndex.get(id)?.section === globalSection
+    qIndex.has(id) && (globalSection === null || qIndex.get(id)?.section === globalSection)
 
   // Allocation
   const chosen = new Set<string>()

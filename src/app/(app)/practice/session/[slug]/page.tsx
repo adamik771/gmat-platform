@@ -29,6 +29,7 @@ import {
 import { TOPIC_TO_SET } from "@/lib/topic-chapter-map"
 import { loadPracticeExposure, loadSelectionState } from "@/lib/practice-exposure-data"
 import { PREVIOUS_PRACTICE_TEST_IDS } from "@/lib/previous-practice-tests"
+import { isRetiredQuestion, previousDeck } from "@/lib/question-revisions"
 import { readSavedForReview } from "@/lib/spaced-review"
 import SessionClient, { type SessionQuestion, type WeakTopicHint } from "./SessionClient"
 
@@ -109,6 +110,11 @@ export default async function PracticeSessionPage({
   // The ordinary entitlement gate above applies equally to old memberships.
   const previousQuestions = chapterTest && PREVIOUS_PRACTICE_TEST_IDS[slug]
     ? getQuestionsByIds([...PREVIOUS_PRACTICE_TEST_IDS[slug]]).map(toSessionQuestion)
+    : undefined
+  // Only send the changed items, not a second copy of an entire drill.
+  const oldDeck = previousDeck(playable.map(q => q.id))
+  const retiredQuestions = oldDeck
+    ? getQuestionsByIds(oldDeck.filter(isRetiredQuestion)).map(toSessionQuestion)
     : undefined
 
   if (playable.length === 0) {
@@ -232,6 +238,7 @@ export default async function PracticeSessionPage({
       section={questions[0].section}
       questions={delivered}
       previousQuestions={previousQuestions}
+      retiredQuestions={retiredQuestions}
       skillLevel={skill.level}
       skillAttempts={skill.attempts}
       weakestTopic={weakestTopic ?? undefined}

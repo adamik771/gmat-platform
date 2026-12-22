@@ -8,6 +8,7 @@ import { daysUntil, localDayIso } from "@/lib/utils"
 import { deriveExamRoadmap, parseOfficialExamEntries } from "@/lib/official-exams"
 import { getUserTz } from "@/lib/tz"
 import { isChapterRead } from "@/lib/chapter-progress-merge"
+import { guidedPathFor } from "@/lib/guided-path"
 import {
   ArrowRight,
   BookOpen,
@@ -24,7 +25,6 @@ import { chapterStudyMinutes, getAllChapters, getAllQuestions, getQuestionSets }
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
   computeStudyPlan,
-  pickNextChapters,
   type FocusAction,
   type StudyPlanOutput,
   type WeakArea,
@@ -117,6 +117,8 @@ export default async function StudyPlanPage({
   // Per-chapter reading progress (sectionsRead), for the guided-path
   // "Upcoming chapters" panel + the weekly cadence's reading queue.
   let readProgress: Record<string, { sectionsRead?: Record<string, boolean> }> = {}
+  const pathChapters = getAllChapters()
+  let path: ReturnType<typeof guidedPathFor> | undefined
 
   try {
     const supabase = await createSupabaseServer()
@@ -147,6 +149,8 @@ export default async function StudyPlanPage({
           { sectionsRead?: Record<string, boolean> }
         >
       }
+
+      path = guidedPathFor(pathChapters, readProgress)
 
       // Fire the independent reads concurrently rather than in series. Each
       // only depends on user.id (+ a date window), and computeStudyPlan takes
@@ -200,18 +204,15 @@ export default async function StudyPlanPage({
         const todayIso = localDayIso(new Date(), tz)
         const [signals, recent] = await Promise.all([
           computeStudyPlan(supabase, user.id, {
-            targetScore, examDate, flaggedQuestionIds: gatherFlaggedQuestionIds(state), officialExamCount,
+            targetScore, examDate, flaggedQuestionIds: gatherFlaggedQuestionIds(state), officialExamCount, path,
           }),
           supabase.from("practice_sessions").select("slug, created_at, total_questions")
             .eq("user_id", user.id).order("created_at", { ascending: false }).limit(500),
         ])
         if (recent.error) return <PlanUnavailable />
         const bank = new Map(getAllQuestions().map(q => [q.id, q]))
-        const chapters = getAllChapters()
-        const read = (ch: typeof chapters[number]) => isChapterRead(ch.sections, readProgress[ch.slug]?.sectionsRead)
-        const { readingQueue } = pickNextChapters(chapters, read, ch =>
-          Object.values(readProgress[ch.slug]?.sectionsRead ?? {}).some(Boolean))
-        const curriculum: Lesson[] = [...readingQueue, ...chapters.filter(read)].map(ch => {
+        const { readingQueue, read, eligible } = path
+        const curriculum: Lesson[] = [...readingQueue, ...pathChapters.filter(ch => read.has(ch.slug))].map(ch => {
           const pretest = ch.sections.flatMap(s => s.pretestQuestionIds)
             .map(id => bank.get(id)).filter(q => q && !q.twoPartColumns && q.options.length)
           const progress = readProgress[ch.slug] as {
@@ -225,7 +226,8 @@ export default async function StudyPlanPage({
             return answer?.submitted && !answer.skipped && answer.selected === q.correctAnswer
           })
           return {
-            key: "chapter-"+ch.slug, title: ch.title, section: ch.section, read: read(ch),
+            key: "chapter-"+ch.slug, title: ch.title, section: ch.section, read: read.has(ch.slug),
+            ahead: !eligible.has(ch.slug),
             studyMinutes: ch.estimatedMinutes,
             remainingMinutes: chapterStudyMinutes(ch.sections, progress),
             href: "/chapters/"+ch.slug,
@@ -298,6 +300,7 @@ export default async function StudyPlanPage({
           .eq("user_id", user.id)
           .eq("reviewed", true),
         computeStudyPlan(supabase, user.id, {
+          path,
           targetScore,
           examDate,
           flaggedQuestionIds: gatherFlaggedQuestionIds(state),
@@ -499,34 +502,10 @@ export default async function StudyPlanPage({
   } catch {
     return <PlanUnavailable />
   }
-  if (!details) return <PlanUnavailable />
+  if (!details || !path) return <PlanUnavailable />
 
-  // ---------- Derived: next chapters on the guided path ----------
-  // getAllChapters() returns the guided-path order; a chapter is read when
-  // every section is marked read. The first three incomplete chapters feed
-  // the "Up next" panel; the full queue feeds the weekly cadence. (The old
-  // /lessons library is deprecated — chapters are the curriculum.)
-  const pathChapters = getAllChapters()
-  // Shared reading-sections completion rule — the old inline every-section
-  // predicate (pretest + summary included) disagreed with /chapters and kept
-  // "Chapters read" pinned low for students who read everything but never
-  // clicked the pretest/summary cards.
-  const isChapterReadHere = (ch: (typeof pathChapters)[number]) =>
-    isChapterRead(ch.sections, readProgress[ch.slug]?.sectionsRead)
-  // A chapter is "engaged" once any section has been read — anchors the
-  // recommendation to where the student actually is.
-  const isChapterEngaged = (ch: (typeof pathChapters)[number]) => {
-    const sr = readProgress[ch.slug]?.sectionsRead
-    return sr ? Object.values(sr).some(Boolean) : false
-  }
-  const incompleteChapters = pathChapters.filter((ch) => !isChapterReadHere(ch))
-  // Recency-aware "Up next": recommend forward from the furthest chapter the
-  // student has touched, so a single unread section in chapter 1 no longer pins
-  // "Welcome to the GMAT" as next after they've moved on (see pickNextChapters).
-  const {
-    upcoming: upcomingChapters,
-  } = pickNextChapters(pathChapters, isChapterReadHere, isChapterEngaged)
-  const chaptersDoneCount = pathChapters.length - incompleteChapters.length
+  const upcomingChapters = path.upcoming
+  const chaptersDoneCount = path.read.size
   const totalChapters = pathChapters.length
 
   // ---------- Derived: calendar for the current week (Mon → Sun) ----------
@@ -1169,7 +1148,7 @@ export default async function StudyPlanPage({
               className="text-[10px] font-semibold uppercase tracking-[0.22em]"
               style={{ color: "#C9A84C" }}
             >
-              Weakest topics
+              Optional topic review
             </p>
             <div
               className="h-px flex-1"

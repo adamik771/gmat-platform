@@ -5,6 +5,7 @@ import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import {
   getAllChapters,
+  getQuestionsForHistory,
   getAllQuestions,
   getChapterBySlug,
   getPracticeChapterGroups,
@@ -77,7 +78,7 @@ export default async function ChapterDetailPage({
 
   // Build a single id → ParsedQuestion map once so section lookups are O(1).
   const byId = new Map<string, ParsedQuestion>()
-  for (const q of getAllQuestions()) byId.set(q.id, q)
+  for (const q of getQuestionsForHistory()) byId.set(q.id, q)
   const challenge = getAllQuestions().find(q => q.challengeFor === slug)
 
   function resolveIds(ids: string[]): ReaderQuestion[] {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { chapterStudyMinutes, getAllChapters } from "@/lib/content"
+import { guidedPathFor } from "@/lib/guided-path"
 import {
   availability,
   buildSchedule,
@@ -69,6 +70,41 @@ const week = buildSchedule(input, base)
 const today = week.entries.filter((e) => e.day === week.today)
 
 describe("weekly planner", () => {
+  it("schedules the next unread lesson, not an out-of-order chapter or its extra sets", () => {
+    const chapters = getAllChapters()
+    const rc = chapters[37]
+    for (const state of ["untouched", "partial", "finished", "logged"]) {
+      const completed = state === "finished" || state === "logged"
+      const prefs = state === "logged" ? { ...base, records: [{
+        key: "chapter-" + rc.slug, id: input.todayIso + ":0", day: input.todayIso,
+        status: "done" as const, minutes: 30,
+      }] } : base
+      const original = structuredClone(prefs)
+      const progress = Object.fromEntries([...chapters.slice(0, 3), rc].map(ch => [
+        ch.slug, { sectionsRead: Object.fromEntries(ch.sections.slice(0, ch === rc && !completed ? Number(state === "partial") : undefined)
+          .map(s => [s.id, true])) },
+      ]))
+      const path = guidedPathFor(chapters, progress)
+      const schedule = buildSchedule({
+        ...input,
+        weak: [{ ...input.weak[0], topic: "Reading Comprehension", section: "Verbal", chapterSlug: rc.slug, setSlug: null }],
+        chapters: [...path.readingQueue, ...chapters.filter(ch => path.read.has(ch.slug))].map(ch => ({
+          key: "chapter-" + ch.slug, title: ch.title, section: ch.section, href: "/chapters/" + ch.slug,
+          read: path.read.has(ch.slug), ahead: !path.eligible.has(ch.slug), studyMinutes: ch.estimatedMinutes,
+          hasSets: ch.problemSets.some(set => set.questionIds.length > 0),
+        })),
+      }, prefs)
+      expect(prefs).toEqual(original)
+      if (state === "logged") expect(schedule.entries.some(e => e.done && e.task.key === "chapter-" + rc.slug)).toBe(true)
+      const tasks = schedule.entries.filter(e => !e.done && e.day >= schedule.today && e.day < 7).map(e => e.task)
+      expect(schedule.phase(0)).toContain(chapters[3].title)
+      expect(tasks.find(t => /^(chapter|part)-/.test(t.key))?.href).toBe("/chapters/" + chapters[3].slug)
+      // A logged session retains its spaced recall, never a new reading or extra set.
+      expect(tasks.filter(t => t.href.includes(rc.slug)).map(t => t.mode))
+        .toEqual(state === "logged" ? ["Recall"] : [])
+    }
+  })
+
   it("anchors dates to the provided local calendar, not the server day", () => {
     const c = calendar("2027-01-03", null)
     expect(c.today).toBe(6)

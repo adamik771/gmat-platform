@@ -13,7 +13,7 @@ import {
 import { createSupabaseServer } from "@/lib/supabase/server"
 import { getUserState } from "@/lib/user-state"
 import { MOCK_SECTIONS } from "@/lib/mock"
-import { getAllQuestions, getQuestionsByIds } from "@/lib/content"
+import { getQuestionsForHistory, getQuestionsByIds } from "@/lib/content"
 import {
   buildEnhancedReport,
   type DiagnosticAttempt,
@@ -269,7 +269,7 @@ export default async function MockReportPage() {
       }>>>
     >
     const forDate = reviewEdits[targetDate] ?? {}
-    const qIndex = new Map(getAllQuestions().map((q) => [q.id, q]))
+    const qIndex = new Map(getQuestionsForHistory().map((q) => [q.id, q]))
     for (const section of MOCK_SECTIONS) {
       for (const edit of forDate[section] ?? []) {
         const q = qIndex.get(edit.questionId)
@@ -301,7 +301,7 @@ export default async function MockReportPage() {
       for (const id of forDate[section] ?? []) flatIds.add(id)
     }
     if (flatIds.size > 0) {
-      const qIndex = new Map(getAllQuestions().map((q) => [q.id, q]))
+      const qIndex = new Map(getQuestionsForHistory().map((q) => [q.id, q]))
       for (const section of MOCK_SECTIONS) {
         for (const id of forDate[section] ?? []) {
           const q = qIndex.get(id)

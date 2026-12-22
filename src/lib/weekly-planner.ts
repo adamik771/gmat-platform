@@ -25,6 +25,7 @@ export type Lesson = {
   section: Section | "General"
   href: string
   read?: boolean
+  ahead?: boolean
   hasSets?: boolean
   studyMinutes?: number
   remainingMinutes?: number
@@ -154,7 +155,9 @@ const chapterKey = (key: string) => key.replace(/^part-/, "chapter-")
 const isReading = (t: Task) => !t.id.endsWith("r") && /^(chapter|part)-/.test(t.key)
 
 export function buildSchedule(input: PlannerInput, prefs: Preferences) {
-  const { todayIso, examDate, official, weak, chapters, drills } = input
+  const { todayIso, examDate, official, chapters, drills } = input
+  const ahead = new Set(chapters.filter(ch => ch.ahead).map(ch => ch.key))
+  const weak = input.weak.filter(w => !ahead.has("chapter-" + w.chapterSlug))
   const cal = calendar(todayIso, examDate)
   const { today, iso, dayOf, exam, end } = cal
   const remaining = (d: number): number =>
@@ -506,7 +509,9 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
   const partial = new Map<string, number>()
   const practiced = new Map<string, number>()
   const covered = new Map<string, number>()
-  for (const ch of chapters) if (ch.read) covered.set(ch.key, -Infinity)
+  // A completed detour still counts as read, but should not seed extra
+  // chapter assignments while the learner is catching up to it.
+  for (const ch of chapters) if (ch.read && !ch.ahead) covered.set(ch.key, -Infinity)
   for (const record of prefs.records) {
     if (record.status === "move") continue
     const d = dayOf(record.day)
@@ -600,7 +605,7 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
     }
     // Spread introductions across available days. A long reading carries
     // forward before the next topic, without unlocking its graded practice.
-    const topics = readings.filter(e => e.task.key.startsWith("chapter-"))
+    const topics = readings.filter(e => e.task.key.startsWith("chapter-") && !ahead.has(e.task.key))
       .map(e => e.task.key)
     let unfinished = readings.find(e => e.task.key.startsWith("part-"))?.task.key
     for (const key of topics) covered.set(key, d)
@@ -646,13 +651,15 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
         break
       }
       unread.shift()
+      // A lesson introduced by this schedule is ready for practice.
+      ahead.delete(key)
       covered.set(key, d)
       topics.push(key)
     }
     const topic = topics.find(key => practice.has(key))
 
     const focusTopics = [...covered.keys()]
-      .filter((key) => practice.has(key))
+      .filter(key => practice.has(key) && !ahead.has(key))
       .sort((a, b) => {
         const last = (key: string) => practiced.get(practice.get(key)!.key) ?? -Infinity
         const tier = (key: string) =>

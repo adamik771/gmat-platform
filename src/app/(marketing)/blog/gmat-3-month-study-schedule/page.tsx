@@ -310,7 +310,7 @@ export default function PostPage() {
             This is the engine of the back half. After each mock, spend the
             following days fixing exactly what the debrief exposed. If Data
             Insights timing collapsed, drill Data Insights pacing. If you
-            missed a cluster of geometry, rebuild geometry. Don&apos;t take
+            missed several ratio questions, revisit ratios. Don&apos;t take
             another mock until you&apos;ve repaired the last one &mdash; an
             untreated weakness will just show up again and waste your next
             official exam.

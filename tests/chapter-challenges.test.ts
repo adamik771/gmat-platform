@@ -21,7 +21,8 @@ describe("optional transfer questions", () => {
     expect(chapterChallenges.map(q => q.challengeFor).sort()).toEqual(chapters.map(c => c.slug).sort())
     expect(getQuestionsByIds(chapterChallenges.map(q => q.id))).toEqual(chapterChallenges)
     for (const q of chapterChallenges) {
-      expect(q.id).toBe("challenge-" + q.challengeFor + "-v1-q1")
+      const version = q.challengeFor === "quant-03-estimation" ? 2 : 1
+      expect(q.id).toBe("challenge-" + q.challengeFor + "-v" + version + "-q1")
       expect(fixed.has(q.id)).toBe(false)
       expect(drills.has(q.setSlug)).toBe(false)
       expect(q.section).toBe(chapters.find(c => c.slug === q.challengeFor)?.section)
@@ -60,7 +61,9 @@ describe("optional transfer questions", () => {
       return first - Math.ceil(first / 5) === 37
     })
     expect(answer("quant-01")).toBe(String(Math.max(...stock)))
-    expect(answer("quant-03")).toBe(Math.round((101 - Math.sqrt(9997)) * 100) + " cm")
+    const oldMargin = (498 - 452) / 498
+    const newMargin = (502 - 455) / 502
+    expect(answer("quant-03")).toBe((100 * (newMargin / oldMargin - 1)).toFixed(1) + "%")
     const flashes = integers.filter(t => t % 18 === 0 && t % 30 === 0 && t % 24 !== 12)
     expect(answer("quant-07")).toBe(String(flashes.length))
     const square = integers.find(n => n > 100 && n % 7 === 2 && n % 5 === 4 && Number.isInteger(Math.sqrt(n)))

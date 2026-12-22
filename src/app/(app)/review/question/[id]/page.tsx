@@ -20,6 +20,7 @@ import {
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
   getAllQuestions,
+  getQuestionsByIds,
   getChapterTest,
   getQuestionsBySetSlug,
   type ParsedQuestion,
@@ -65,7 +66,7 @@ export default async function QuestionReviewPage({
 }) {
   const { id } = await params
   const allQuestions = getAllQuestions()
-  const question = allQuestions.find((q) => q.id === id)
+  const [question] = getQuestionsByIds([id])
   if (!question) notFound()
 
   // ---- Personalised attempt history ----

@@ -25,7 +25,7 @@ Let's go.
 
 ## What Quant actually measures
 
-The surface of GMAT Quant is familiar. Algebra, arithmetic, number properties, statistics, probability, a few word problems. No trigonometry. No calculus. No matrices. No geometry — GMAT Focus dropped it. The raw mathematical content is what a strong high school student knows, plus a few recognition patterns. Any adult who took algebra II and remembers it reasonably well has the content floor.
+The surface of GMAT Quant is familiar. Algebra, arithmetic, number properties, statistics, probability, a few word problems. No trigonometry. No calculus. No matrices. The raw mathematical content is what a strong high school student knows, plus a few recognition patterns. Any adult who took algebra II and remembers it reasonably well has the content floor.
 
 What Quant *actually* measures is layered on top of that floor and has almost nothing to do with more math. It measures three things, in this order of importance above the 70th percentile.
 
@@ -769,7 +769,7 @@ Beyond the subskill traps, the answer-choice structure itself sets specific snar
 
 *The "almost" distractor.* Four answer choices are close to each other and one is far away. The far-away one is usually a trap — it's the answer for a student who set up the problem wrong in a specific classic way (e.g., added percent changes instead of multiplying).
 
-*The "off by factor of two" trap.* The correct answer is x, and a distractor is 2x or x/2. This is the answer for a student who forgot to divide a diameter by 2 to get a radius, or who counted pairs when the question asked for individuals.
+*The "off by factor of two" trap.* The correct answer is x, and a distractor is 2x or x/2. For example, counting both AB and BA gives twice the correct number of unordered pairs. Check whether changing the order creates a genuinely new outcome.
 
 *The "missing the zero case" distractor.* The correct answer is {0, 5}, and a distractor is {5}. The distractor is for the student who divided by x without considering x = 0.
 

@@ -14,7 +14,7 @@ sections:
       Two quick questions before the lesson. Miss them freely — attempting first sharpens what the reading lands on. As you work, notice whether you reached for algebra by reflex.
     pretest_question_ids:
       - backsolving-q1
-      - backsolving-q2
+      - backsolving-q54
   - id: why-backsolving-wins
     type: reading
     title: "Why backsolving wins"

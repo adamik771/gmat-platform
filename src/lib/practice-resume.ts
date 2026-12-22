@@ -8,6 +8,7 @@
  */
 
 import { MAX_PRACTICE_QUESTIONS } from "./practice-save"
+import { previousDeck } from "./question-revisions"
 
 export const PRACTICE_RESUME_VERSION = 1 as const
 export const PRACTICE_RESUME_TTL_MS = 7 * 24 * 60 * 60_000
@@ -250,9 +251,19 @@ export function restorePracticeResumeVersions<T extends ResumeQuestionShape>(
   current: T[],
   previous: T[] | undefined,
   expected: { userId: string; slug: string; now?: number },
+  retired?: T[],
 ) {
   const live = restorePracticeResume(raw, current, expected)
   if (live) return { ...live, previousVersion: false }
+  if (retired?.length) {
+    const ids = previousDeck(current.map(q => q.id))
+    if (ids) {
+      const byId = new Map([...current, ...retired].map(q => [q.id, q]))
+      const deck = ids.map(id => byId.get(id)).filter((q): q is T => !!q)
+      const restored = deck.length === ids.length && restorePracticeResume(raw, deck, expected)
+      if (restored) return { ...restored, previousVersion: true }
+    }
+  }
   const old = previous?.length ? restorePracticeResume(raw, previous, expected) : null
   return old ? { ...old, previousVersion: true } : null
 }

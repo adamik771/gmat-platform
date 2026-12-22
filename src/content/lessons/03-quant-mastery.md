@@ -12,7 +12,7 @@ duration: 120
 
 The first thing I had to relearn for myself, and the first thing worth internalizing here: the GMAT Quant section is not testing what you learned in school. It is testing whether you can read carefully, recognize setups quickly, and avoid traps that were built specifically to catch test-takers who are working on autopilot.
 
-This is the single biggest reframe you need. Most people walk into Quant prep thinking, "I need to relearn algebra, geometry, and statistics." They buy a stack of textbooks, grind through hundreds of drills on quadratic formulas, and then get blindsided on test day by problems that barely use the formulas they memorized. The math on the GMAT is not hard math. A strong 10th grader in any competitive school system has been exposed to every concept tested on GMAT Focus Quant. What a strong 10th grader usually cannot do is what the GMAT actually measures: translating dense English prompts into clean mathematical setups, choosing the efficient path among several valid ones, and staying calm while a clock ticks down.
+This is the single biggest reframe you need. Most people walk into Quant prep thinking, "I need to relearn algebra, arithmetic, and statistics." They buy a stack of textbooks, grind through hundreds of drills on quadratic formulas, and then get blindsided on test day by problems that barely use the formulas they memorized. The math on the GMAT is not hard math. A strong 10th grader in any competitive school system has been exposed to every concept tested on GMAT Focus Quant. What a strong 10th grader usually cannot do is what the GMAT actually measures: translating dense English prompts into clean mathematical setups, choosing the efficient path among several valid ones, and staying calm while a clock ticks down.
 
 I scored 735 as a non-native speaker, and I want to be transparent with you: my raw math skill is not exceptional. What I trained was pattern recognition. When I see a problem, I do not ask, "What math do I need?" I ask, "What kind of trap is this, and what is the fastest clean path to the answer?" That is the shift. The students who plateau in the mid-600s on Quant are almost always the ones still treating it like a math test. The ones who break into 85+ on the Focus scale treat it like a logic and reading test where numbers happen to be involved.
 
@@ -35,7 +35,7 @@ The topic coverage you can expect, in rough order of frequency:
 - **Statistics and probability** — mean, median, range, standard deviation, basic probability, combinatorics
 - **Exponents and roots** — including problems that look hard but collapse once you simplify
 
-Geometry is gone from GMAT Focus Quant. No circles, no triangles, no coordinate geometry in this section. If you are working from older prep material, you can skip the geometry chapters for Quant purposes. Any geometry-flavored spatial reasoning you encounter will show up in Data Insights, not here.
+When choosing practice material, look for Problem Solving questions built around arithmetic and algebra. Save Data Sufficiency for Data Insights.
 
 The adaptive algorithm matters too. Focus is question-level adaptive within the section, meaning the next question is chosen based on your running performance. Early questions matter more than late ones — not because they are weighted heavier in some mystical way, but because they calibrate the difficulty band you end up in. This has a practical consequence: never rush the first third of the section. I would rather you spend 2:30 on question 3 to lock it in than save 20 seconds by guessing and get routed to an easier band for the rest of the test.
 
@@ -193,8 +193,6 @@ If you are short on time, 70% of your Quant prep should live in Tier S. These ar
 
 - **Number properties.** Divisibility rules, primes, even/odd, factors and multiples, remainders. High-yield sub-topics: the LCM/GCF relationship, remainder patterns, properties of prime factorizations.
 - **Quadratic equations and factoring.** High-yield sub-topics: differences of squares, factoring ax² + bx + c, recognizing when a quadratic collapses into a linear problem after simplification.
-
-Geometry is **not** in this list. The GMAT Focus Quant section does not test geometry. If you see geometry in your prep materials for Quant, skip it.
 
 **Tier B — Important but narrower.** Show up reliably but usually in predictable forms.
 

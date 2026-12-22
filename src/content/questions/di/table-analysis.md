@@ -1288,57 +1288,32 @@ The correct answer is C.
 
 ---
 
-## Q31
+## Q94
 **difficulty:** Medium
 **type:** Table Analysis
-**topic:** Scientific Measurements
+**topic:** Rates and Proportions
 
-The following table shows the diameter (in mm) and mass (in grams) of five spherical ball bearings made of different alloys:
+A service desk recorded the following results for five teams. A reopened case is counted once in the number closed, but it did not stay resolved.
 
-| Bearing | Diameter (mm) | Mass (g) |
-|---------|---------------|----------|
-| Type A  | 20            | 33.5     |
-| Type B  | 15            | 14.1     |
-| Type C  | 25            | 65.4     |
-| Type D  | 10            | 4.2      |
-| Type E  | 30            | 113.0    |
+| Team | Cases closed | Cases reopened | Staff hours |
+|------|--------------|----------------|-------------|
+| A | 108 | 12 | 16 |
+| B | 150 | 24 | 20 |
+| C | 100 | 9 | 14 |
+| D | 133 | 13 | 18 |
+| E | 168 | 14 | 24 |
 
-Given that volume of a sphere = (4/3)π r³, which bearing has the HIGHEST density (mass/volume)?
+Which team had the highest number of cases that stayed resolved per staff hour?
 
-- A) Type A
-- B) Type B
-- C) Type C
-- D) Type D
-- E) Type E
+- A) Team A
+- B) Team B
+- C) Team C
+- D) Team D
+- E) Team E
 
 **answer:** D
-**explanation:** Density is defined as rho = m / V, where m is mass and V is volume. For a sphere of radius r, the volume formula V = (4/3) * pi * r^3 applies. Because the factor (4/3) * pi is a positive constant shared by every bearing, comparing densities reduces to comparing the ratio m / r^3 across all five types: the bearing with the largest m / r^3 has the highest density.
-
-Each bearing's diameter d is given; the radius is r = d / 2. The five radii are therefore:
-
-- Type A: r = 20 / 2 = 10 mm
-- Type B: r = 15 / 2 = 7.5 mm
-- Type C: r = 25 / 2 = 12.5 mm
-- Type D: r = 10 / 2 = 5 mm
-- Type E: r = 30 / 2 = 15 mm
-
-Because rho = m / ((4/3) * pi * r^3) = [m / r^3] / ((4/3) * pi), rankings follow from the dimensionless index k = m / r^3:
-
-- Type A: r^3 = 10^3 = 1000; k = 33.5 / 1000 = 0.0335
-- Type B: r^3 = 7.5^3 = 421.875; k = 14.1 / 421.875 ≈ 0.03342
-- Type C: r^3 = 12.5^3 = 1953.125; k = 65.4 / 1953.125 ≈ 0.03349
-- Type D: r^3 = 5^3 = 125; k = 4.2 / 125 = 0.0336
-- Type E: r^3 = 15^3 = 3375; k = 113.0 / 3375 ≈ 0.03348
-
-Ordering from highest to lowest: Type D (0.0336) > Type A (0.0335) > Type C (0.03349) > Type E (0.03348) > Type B (0.03342). Type D produces the largest k value.
-
-Using V = (4/3) * pi * r^3 with pi ≈ 3.14159 to confirm with actual density:
-
-- Type D: V = (4/3) * 3.14159 * 125 ≈ 523.60 mm^3; rho = 4.2 / 523.60 ≈ 0.008021 g/mm^3
-
-No other bearing achieves a density above 0.008000 g/mm^3; the next highest is Type A at approximately 0.007998 g/mm^3. Although the five values are numerically close — reflecting that all bearings are made of similarly dense metal alloys — Type D's ratio of mass to cube-of-radius is strictly the largest, giving it the highest density.
-
-The correct answer is D.
+**explanation:** Subtract reopened cases before dividing by hours. A had 96/16 = 6, B had 126/20 = 6.3, and C had 91/14 = 6.5. D had 120/18, or 6 and 2/3. E had 154/24, less than 6.5. Team D therefore had the highest rate.
+**common_trap:** Team E resolved the most cases overall, but it also used the most hours. Compare rates, not totals.
 **related_reading:** reading-di-03-table-analysis
 
 ---
