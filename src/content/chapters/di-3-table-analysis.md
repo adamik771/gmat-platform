@@ -117,7 +117,7 @@ problem_sets:
       - table-analysis-q28
       - table-analysis-q29
       - table-analysis-q30
-      - table-analysis-q31
+      - table-analysis-q94
       - table-analysis-q32
   hard:
     target_accuracy_by_score:

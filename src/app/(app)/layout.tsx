@@ -27,6 +27,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import FeedbackWidget from "@/components/beta/FeedbackWidget"
+import WeekCheckIn from "./study-plan/WeekCheckIn"
 import StudyTimer from "@/components/shared/StudyTimer"
 import ServiceWorkerRegistrar from "@/components/offline/ServiceWorkerRegistrar"
 import OfflineBanner from "@/components/offline/OfflineBanner"
@@ -527,6 +528,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           last so the banner's stacking context is above other
           absolutely-positioned UI. */}
       <ServiceWorkerRegistrar />
+      {userId && <WeekCheckIn key={userId + pathname} owner={userId} pathname={pathname} />}
       {userId && <PlatformActivityTracker />}
       {userId && <OfflineSyncTrigger userId={userId} />}
       <div className="fixed top-0 inset-x-0 z-[60] pointer-events-none">

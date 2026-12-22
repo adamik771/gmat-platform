@@ -9,7 +9,7 @@ type: reference
 
 ## Introduction
 
-Data Sufficiency is the most learnable format on the test. The answer choices are always the same five. The reasoning style is always the same: is the information sufficient? The problems recycle a finite library of quantitative content — number properties, linear equations, inequalities, statistics, geometry, probability. Master DS, and you've unlocked a quarter to a third of the DI section's score impact.
+Data Sufficiency is the most learnable format on the test. The answer choices are always the same five. The reasoning style is always the same: is the information sufficient? The problems recycle a finite library of quantitative content — number properties, linear equations, inequalities, statistics, ratios, probability. Master DS, and you've unlocked a quarter to a third of the DI section's score impact.
 
 I score 735s on this test. DS is the format where my error rate is closest to zero, and it got there from explicit systematic training — the five-step process applied to every problem, the negation test on every yes/no question, the counterexample hunt on every value question. Every DS error I made during prep was logged, labeled with its trap pattern, and used to drive targeted practice. That methodology is what this guide teaches.
 
@@ -127,7 +127,7 @@ Map your two (or three) judgments to the answer choice via the decision flow abo
 "What is the value of x?"
 "How many students are in the class?"
 "What is the average age of the employees?"
-"What is the perimeter of the triangle?"
+"How much did the supplier charge per unit?"
 
 The answer is a single number. Sufficient means the statements force a unique number.
 
@@ -263,24 +263,18 @@ Together: factor of 24 AND > 6. Candidates: 8, 12, 24. Still multiple. *Not suff
 
 *Trap to avoid.* Thinking "combined" narrowed it enough. Always check if the remaining set has more than one value.
 
-### Value DS worked example 7 — geometry value
+### Value DS worked example 7: a fixed fee
 
-*Stem.* What is the area of triangle ABC?
+*Stem.* A seller paid a flat delivery fee plus a fixed amount per item. How much was the delivery fee?
 
-*(1)* The base AB = 8.
-*(2)* The height from C to AB = 5.
+*(1)* The total for 8 items was $62.
+*(2)* The total for 5 items was $41.
 
-*Analysis.*
+*Analysis.* With (1) alone, a unit price of $7 leaves a $6 fee, but a unit price of $6 leaves a $14 fee. With (2) alone those same unit prices leave fees of $6 and $11. Neither total fixes the fee by itself.
 
-(1) Base alone doesn't determine area — need height. *Not sufficient.*
+Together, the difference in cost is $21 for 3 additional items. Each costs $7, so the fee is $41 - 5 × $7 = $6.
 
-(2) Height alone doesn't determine area — need base. *Not sufficient.*
-
-Together: area = (1/2)(8)(5) = 20. *Sufficient.*
-
-*Answer: (C).*
-
-*Recognition cue.* Classical area problem — need both dimensions.
+*Answer: (C).* Subtracting the totals cancels the fee because it is the same on each order.
 
 ### Value DS traps, expanded
 
@@ -299,7 +293,7 @@ Together: area = (1/2)(8)(5) = 20. *Sufficient.*
 "Is x > 0?"
 "Does the team have more than 10 members?"
 "Is n divisible by 3?"
-"Is the triangle isosceles?"
+"Did fewer than 10% of the orders arrive late?"
 
 The answer is yes or no. Sufficient means the statements force a definitive answer, consistently.
 
@@ -532,11 +526,11 @@ Factoring 60 gives multiple (x, y) pairs. Statements narrow the candidates via a
 
 Statements provide inequalities or specific values. Solve by case analysis or substitution.
 
-### Geometry + algebra
+### Ratios and totals
 
-"In triangle ABC, angle A = 60°. What is the length of side BC?"
+"Two teams shared a bonus in the ratio 2 to 3. How much did the first team receive?"
 
-Statements give other sides or angles. The question is whether the given constraints pin the triangle down to a single shape — you never need trigonometry (the GMAT does not test it in any edition).
+The ratio tells you the first team received two fifths of the bonus. Look for a statement that fixes the size of one part. The total would do it. So would the difference between the two payments, since that difference is one part.
 
 ### Statistics + algebra
 
@@ -586,24 +580,18 @@ Together: x > y AND both positive. Both positive means |x| = x and |y| = y. x > 
 
 *Answer: (C).*
 
-### Advanced worked example 3 — geometry + algebra
+### Advanced worked example 3: a threshold without exact values
 
-*Stem.* In the coordinate plane, is the distance from point P(x, y) to the origin less than 5?
+*Stem.* A second shift produced more units than the first. Across the two shifts, were more than 90% of units accepted?
 
-*(1)* x = 3.
-*(2)* y = 3.
+*(1)* The acceptance rate in the first shift was 85%.
+*(2)* The acceptance rate in the second shift was 95%.
 
-*Analysis.*
+*Analysis.* With (1) alone, a second shift twice as large could have a rate of 85% or 100%. Those give combined rates of 85% and 95%. With (2) alone, the smaller shift could have a rate of 50% or 95%, again giving opposite answers when the second shift is twice as large.
 
-Distance from P to origin = √(x² + y²). Less than 5 iff x² + y² < 25.
+Together the rates straddle 90% by equal amounts. If the shifts were the same size the combined rate would be exactly 90%. Every extra unit of weight goes to the 95% shift, so the combined rate must be above 90%.
 
-(1) x = 3. Then x² + y² = 9 + y². This is < 25 iff y² < 16, iff −4 < y < 4. Since we don't know y, the answer depends. *Not sufficient.*
-
-(2) y = 3. Symmetric. *Not sufficient.*
-
-Together: x = 3 AND y = 3. Then x² + y² = 9 + 9 = 18 < 25. Answer yes. *Sufficient.*
-
-*Answer: (C).*
+*Answer: (C).* The ordering of the shift sizes is enough. Their actual sizes are not needed.
 
 ### Advanced worked example 4 — statistics
 
@@ -679,7 +667,7 @@ For harder problems, budget 2:30. Above 2:30, guess and move.
 
 *Skip redundant arithmetic.* If you can see the structure, don't compute. "Two equations in two unknowns" → sufficient without solving.
 
-*Recognize structural sufficiency.* Some problems have answers determined by structure. "Perimeter of a triangle > 0" is always yes.
+*Recognize structural sufficiency.* Some problems have answers determined by structure. For instance, if x is positive and y is negative, x - y must be positive.
 
 *Use the negation test fast.* Practice it until you can apply in 10 seconds per statement.
 

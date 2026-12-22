@@ -57,7 +57,7 @@ sections:
 
   - id: topic-specific-patterns
     type: reading
-    title: "Topic-specific patterns — equations, inequalities, geometry, stats"
+    title: "Topic-specific patterns — equations, inequalities, ratios, stats"
     check_question_ids:
       - data-sufficiency-q17
       - data-sufficiency-q20
@@ -88,9 +88,9 @@ problem_sets:
       - data-sufficiency-q5
       - data-sufficiency-q16
       - data-sufficiency-q59
-      - data-sufficiency-q18
+      - data-sufficiency-q101
       - data-sufficiency-q19
-      - data-sufficiency-q31
+      - data-sufficiency-q104
       - data-sufficiency-q32
       - data-sufficiency-q33
       - data-sufficiency-q34
@@ -111,16 +111,16 @@ problem_sets:
       - data-sufficiency-q92
       - data-sufficiency-q62
       - data-sufficiency-q24
-      - data-sufficiency-q25
+      - data-sufficiency-q102
       - data-sufficiency-q73
       - data-sufficiency-q64
-      - data-sufficiency-q35
+      - data-sufficiency-q105
       - data-sufficiency-q36
       - data-sufficiency-q37
       - data-sufficiency-q38
       - data-sufficiency-q39
       - data-sufficiency-q40
-      - data-sufficiency-q41
+      - data-sufficiency-q106
       - data-sufficiency-q42
   hard:
     target_accuracy_by_score:
@@ -135,10 +135,10 @@ problem_sets:
       - data-sufficiency-q14
       - data-sufficiency-q15
       - data-sufficiency-q48
-      - data-sufficiency-q29
+      - data-sufficiency-q103
       - data-sufficiency-q30
       - data-sufficiency-q43
-      - data-sufficiency-q44
+      - data-sufficiency-q107
       - data-sufficiency-q45
 ---
 
@@ -228,7 +228,7 @@ A number's square is odd if and only if the number itself is odd. Rephrase: "Is 
 
 From statement: (x + y)² = (x - y)² + 4xy = 16 + 20 = 36, so x + y = ±6. That's two possible values → **not sufficient**. But notice you didn't have to solve for x and y individually — you used the algebraic identity to get to x + y directly.
 
-**Rephrasing geometry questions.** "Is triangle ABC isosceles?" Rephrase to "Does triangle ABC have at least two equal sides, OR equivalently, at least two equal angles?" The "or equivalently" form often lets you use statements about angles instead of sides (or vice versa).
+**Rephrasing percentage questions.** "Did returns exceed 5% of the orders?" For a positive number of orders, ask instead: "Is 20 times the number of returns greater than the number of orders?" The threshold is the same. A statement giving the two counts can now answer the question directly.
 
 **Rephrasing inequality questions.** "Is x > y?" often rephrases to "Is x - y > 0?" — now statements that give you info about "x - y" (like "x² > y²" or "x + y > 0") become relevant.
 
@@ -396,15 +396,16 @@ A student who's already read (2) sees Statement (1) and thinks "x is a positive 
 
 The cure: **mentally reset to "stem only" before each statement test.** Some students literally cover Statement (2) with a finger when working on Statement (1). The discipline matters more than the technique.
 
-**Trap 2: Figure-not-to-scale on geometry DS.**
+**Trap 2: Assuming two groups are the same size.**
 
-GMAT DS geometry figures are *illustrative*, not metric. The figure may show what looks like a right triangle, equal sides, parallel lines, or a square — but unless the problem text says so, none of it is given. Inferring properties from how the figure looks is a guaranteed wrong answer on hard geometry DS.
+*Example.* "Did more than half the customers renew? (1) At one branch 70% renewed, and at the other 40% renewed." All customers belong to exactly one of the two branches.
 
-*Example.* "In triangle ABC, what is the length of BC?" with a figure that looks like a right triangle at vertex A. (1) AB = 6, AC = 8.
+Averaging 70% and 40% gives 55%. But that assumes the branches have equal numbers of customers. Try two possible splits:
 
-A student who trusts the figure invokes Pythagoras: 6² + 8² = 36 + 64 = 100, so BC = 10. **Sufficient — but wrong.** Without the problem stating that angle A is 90°, BC could be anything between |8 − 6| = 2 and 6 + 8 = 14 (the triangle inequality). The figure looked right-angled, but no statement actually said so. **Insufficient.**
+- With 100 customers at each branch, 70 + 40 = 110 of 200 renew. **Yes.**
+- With 100 at the first and 300 at the second, 70 + 120 = 190 of 400 renew. **No.**
 
-The cure: **never use a property unless the problem text gives it to you in writing.** A figure is a visual aid, not a source of constraints. Build the habit of asking "is that given in the stem or only suggested by the picture?" before using any property.
+Both cases fit the statement. The answer changes, so (1) is **insufficient**. Before averaging two rates, check what each rate is a percentage of.
 
 **Trap 3: The "I solved it, so it's sufficient" reflex on value DS.**
 
@@ -418,13 +419,13 @@ The cure: **after every value-DS statement test, ask explicitly "is this the *on
 
 **The unified discipline behind all three.**
 
-Each of these traps comes from a different cognitive shortcut: importing information you shouldn't, trusting visual cues over text, or stopping at "an answer" instead of checking for uniqueness. The fix in each case is the same shape: **explicitly re-state the standard before committing to an answer.**
+Each of these traps comes from a different cognitive shortcut: importing information you shouldn't, assuming equal group sizes, or stopping at "an answer" instead of checking for uniqueness. The fix in each case is the same shape: **explicitly re-state the standard before committing to an answer.**
 
 - "Statement (1) alone" → reset to stem-only context.
-- Geometry figure → only properties given in writing are usable.
+- Combined rate → check the group sizes before averaging.
 - Value DS sufficient → exactly one value, not just *a* value.
 
-> **Self-explanation prompt.** Why is each of these three traps fundamentally a *discipline* failure rather than a *knowledge* failure? If you can say "because the algebra and geometry are usually right; what's missing is the meta-check that the rules of DS (stem-only context, text-not-figure, uniqueness for value) are being honored at each step," you've understood the actual error mode on hard DS. The knowledge isn't the bottleneck — the rule-following is.
+> **Self-explanation prompt.** What should you check before calling a statement sufficient? If you can say "I used only the stem and this statement, made no extra assumptions, and ruled out a second answer," you have a test for all three traps.
 
 ## @topic-specific-patterns
 
@@ -443,12 +444,11 @@ Each math topic has DS-specific patterns that come up repeatedly. Learning these
 - **Adding inequalities:** if a > b and c > d, then a + c > b + d. Works cleanly. *Subtracting* or *multiplying* inequalities does NOT work cleanly — signs matter.
 - **Multiplying by a variable:** if you multiply by x without knowing x's sign, you can't preserve the inequality direction. Always check whether x > 0 or x < 0.
 
-### Geometry
+### Ratios and percentages
 
-- **Similar triangles / ratios:** one ratio + one actual length usually pins down everything.
-- **Right triangles:** if you have two sides (including hypotenuse specification), Pythagorean gets the third.
-- **Regular polygons:** knowing the number of sides OR one interior angle pins down everything (since exterior angle = 360/n).
-- **Inscribed figures:** the shared dimension (diagonal, diameter) is often the key piece.
+- **Share or count?** If 3 of every 5 orders ship on time, the share is fixed at 60%. The count depends on how many orders there are.
+- **Combined rates:** try changing the relative sizes of the groups. If both groups exceed a target, their combined rate must exceed it too, even without the sizes.
+- **Changes over time:** a 20% increase followed by a 20% decrease takes 100 to 120 and then to 96. The second change uses a different base.
 
 ### Statistics
 
@@ -535,7 +535,7 @@ Data Sufficiency is the most mechanical question type on the GMAT once you inter
 | Answer choice C when A was actually sufficient alone | C-trap — commit before reading (2) |
 | Yes/no "sufficient" requires a yes answer | No — a definite "no" is also sufficient |
 | Using Statement (2) info when testing (1) alone | Statement cross-contamination — reset to stem-only before each test |
-| Inferring "this looks like a right triangle" from a figure | Figure-not-to-scale — only text-given properties are usable |
+| Averaging two percentages without checking the group sizes | Try different group sizes and see whether the answer changes |
 | Solving a quadratic and calling it sufficient | "I solved it" reflex — two roots fail the uniqueness test on value DS |
 
 **Time-management targets.**
@@ -555,6 +555,6 @@ If you're past 2:30 on any DS question, you're almost certainly over-computing. 
 | "x² = k" for x value | Insufficient (two values) |
 | "x is an integer, x² < 20" | Often sufficient if stem constrains sign |
 | "Is n even?" with "n² even" | Sufficient — parity survives squaring |
-| "Is the triangle right?" with "a² + b² = c²" | Sufficient by converse of Pythagorean |
+| "Is the combined renewal rate over 50%?" when both groups exceed 50% | Sufficient: every weighted average of these rates exceeds 50% |
 
 Drill the 45 questions in this chapter's problem sets with the decision tree at your elbow. By the end, the AD/BCE grid should be unconscious — and your DS questions should average under 90 seconds.

@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { AlertCircle, X } from "lucide-react"
 import { createSupabaseServer, getRequestUser } from "@/lib/supabase/server"
-import { getAllQuestions, getChapterTest, type ParsedQuestion } from "@/lib/content"
+import { getQuestionsForHistory, getChapterTest, type ParsedQuestion } from "@/lib/content"
 import {
   classifyMistakes,
   persistAutoClassifications,
@@ -138,7 +138,7 @@ export default async function ErrorLogPage({
 
       // Build a question-id → ParsedQuestion map once so each row lookup is O(1).
       const byId = new Map<string, ParsedQuestion>()
-      for (const q of getAllQuestions()) byId.set(q.id, q)
+      for (const q of getQuestionsForHistory()) byId.set(q.id, q)
 
       // /practice/session only resolves question-bank set slugs and
       // ch-<chapter>-t<n> test slugs. Mock/review/diagnostic session slugs
@@ -321,7 +321,7 @@ export default async function ErrorLogPage({
   // categorization (trap, sub-skill, time bucket) without having to
   // tag every row by hand.
   const questionsById = new Map<string, ParsedQuestion>()
-  for (const q of getAllQuestions()) questionsById.set(q.id, q)
+  for (const q of getQuestionsForHistory()) questionsById.set(q.id, q)
   const classifierInput: MistakeAttemptInput[] = mistakes.map((m) => ({
     questionId: m.questionId,
     section: m.section,

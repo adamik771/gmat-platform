@@ -500,15 +500,15 @@ The correct answer is C.
 
 ---
 
-## Q18
+## Q101
 **difficulty:** Easy
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Ratios
 
-What is the area of rectangle ABCD?
+A workshop sold only standard and student tickets. How many student tickets did it sell?
 
-(1) The length of diagonal AC is 10.
-(2) The perimeter of ABCD is 28.
+(1) It sold 120 tickets in total.
+(2) It sold four standard tickets for every student ticket.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -517,15 +517,8 @@ What is the area of rectangle ABCD?
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** C
-**explanation:** We are asked for the area of rectangle ABCD. Letting L denote its length and W its width, the area equals LW, so it suffices to determine the value of the product LW; the individual values of L and W are not required.
-
-Statement (1) states that diagonal AC has length 10. Since the diagonal, length, and width of a rectangle satisfy L² + W² = 10² = 100, this fixes the sum of the squares but not the product. For example, L = 6 and W = 8 satisfy L² + W² = 100 and give an area of 48, whereas L = W = √50 also satisfy L² + W² = 100 and give an area of 50. Because two different areas are possible, Statement (1) alone is not sufficient.
-
-Statement (2) states that the perimeter of ABCD is 28, so 2(L + W) = 28, which gives L + W = 14. This fixes the sum but not the product. For example, L = 6 and W = 8 give L + W = 14 and an area of 48, whereas L = 7 and W = 7 give L + W = 14 and an area of 49. Because two different areas are possible, Statement (2) alone is not sufficient.
-
-Taking the two statements together, we have L² + W² = 100 and L + W = 14. Applying the identity (L + W)² = L² + 2LW + W², we obtain 14² = 100 + 2LW, so 196 = 100 + 2LW, giving 2LW = 96 and therefore LW = 48. The area is determined to be 48, so the two statements together are sufficient.
-
-The correct answer is C.
+**explanation:** The total alone allows many splits. The ratio alone allows 4 standard and 1 student, or 8 standard and 2 students. Together, each group of 5 includes 1 student ticket. There are 120 / 5 = 24 groups, so the answer is 24.
+**common_trap:** A ratio gives the share. You still need the size of the group.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -710,15 +703,15 @@ The correct answer is C.
 
 ---
 
-## Q25
+## Q102
 **difficulty:** Medium
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Overlapping Sets
 
-In triangle ABC, what is the measure of angle A?
+Of 80 subscribers, 50 use the mobile app. How many use both the app and the website?
 
-(1) Angle B = 70 degrees.
-(2) Triangle ABC is isosceles.
+(1) Exactly 40 use the website.
+(2) At least 12 subscribers use neither service.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -727,10 +720,8 @@ In triangle ABC, what is the measure of angle A?
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** E
-**fastest_path:** Together, B=70 and 'isosceles' still allow three equal-angle pairings. Compute A under each pairing.
-**explanation:** (1) gives A+C=110, so A is not fixed. (2) gives no angle measure and does not specify the equal sides, so it is insufficient. Together, if A=B then A=70; if B=C then A=40; if A=C then 2A+70=180 and A=55. Multiple values remain possible, so even both statements are insufficient. Choice E.
-**common_trap:** Do not assume which two sides or angles are equal. 'Isosceles' alone permits AB=AC, AB=BC, or AC=BC.
-**takeaway:** In geometry DS, test every configuration allowed by an unspecified relationship; one diagram is not proof.
+**explanation:** Let b be the number using both. With (1), the number using at least one is 50 + 40 - b. This leaves b - 10 using neither. Statement (2) only requires b - 10 to be at least 12. Both b = 22 and b = 30 work: they leave 12 and 20 using neither. Even together the statements do not fix b.
+**common_trap:** A lower bound on the number using neither gives a bound on the overlap, not its exact value.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -825,15 +816,15 @@ The correct answer is A.
 
 ---
 
-## Q29
+## Q103
 **difficulty:** Hard
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Remainders
 
-A circle is inscribed in square ABCD. What is the area of the circle?
+A publisher has n copies of a book, where n is a positive integer. If the copies are packed in cartons of 12, how many copies are left after filling as many cartons as possible?
 
-(1) The diagonal of square ABCD is 10 √2.
-(2) The area of the region inside the square but outside the circle is 100 - 25π.
+(1) Dividing n by 36 leaves a remainder of 17.
+(2) Dividing 5n by 12 leaves a remainder of 1.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -842,15 +833,8 @@ A circle is inscribed in square ABCD. What is the area of the circle?
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** D
-**explanation:** Because the circle is inscribed in square ABCD, the circle is tangent to all four sides, so its diameter equals the side length of the square. If we let s denote the side of the square, then the radius of the circle is s/2 and the area of the circle is π(s/2)². Determining the area of the circle is therefore equivalent to determining s.
-
-Consider Statement (1) alone. The diagonal of a square with side s has length s√2. Setting s√2 = 10√2 gives s = 10. The radius is then 5, and the area of the circle is π(5)² = 25π. The value is uniquely determined, so Statement (1) alone is sufficient.
-
-Consider Statement (2) alone. The region inside the square but outside the circle has area s² − π(s/2)² = s²(1 − π/4). Setting this equal to 100 − 25π = 100(1 − π/4) gives s²(1 − π/4) = 100(1 − π/4). Since 1 − π/4 is a nonzero constant, it follows that s² = 100, so s = 10. The radius is 5, and the area of the circle is 25π. The value is uniquely determined, so Statement (2) alone is sufficient.
-
-Each statement alone fixes the side length at 10 and hence the area of the circle at 25π; no combination of the statements is required.
-
-The correct answer is D.
+**explanation:** (1) Each group of 36 fills three cartons. Of the remaining 17, another 12 fill a carton, leaving 5. (2) Write 5n = 12k + 1. Multiplying by 5 gives 25n = 60k + 5. Subtract 24n, a multiple of 12, from both sides. This leaves n equal to a multiple of 12 plus 5. Each statement fixes the remainder independently.
+**common_trap:** You need the remainder, not the number of copies. Multiplying by 5 works because 25 is one more than a multiple of 12.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -885,15 +869,15 @@ The correct answer is C.
 
 ---
 
-## Q31
+## Q104
 **difficulty:** Easy
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Rates
 
-In triangle PQR, what is the measure of angle P?
+A ticket desk processed orders at a constant rate during a shift. Did it process more than 200 orders?
 
-(1) Angle Q = 70 degrees.
-(2) Angle R = 55 degrees.
+(1) The shift lasted 5 hours.
+(2) The desk processed 40 orders per hour.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -902,15 +886,8 @@ In triangle PQR, what is the measure of angle P?
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** C
-**explanation:** The task is to determine the measure of angle P in triangle PQR. Because the three interior angles of any triangle sum to 180 degrees, we have P + Q + R = 180, so P = 180 - Q - R. A single value of P can be established only when both of the other two angle measures are known.
-
-Consider Statement (1) alone, which gives Q = 70. This reduces the relationship to P + R = 110, but it places no restriction on how those 110 degrees are divided between P and R. For example, P could be 60 with R = 50, or P could be 40 with R = 70. Since more than one value of P is possible, Statement (1) alone is not sufficient.
-
-Consider Statement (2) alone, which gives R = 55. This reduces the relationship to P + Q = 125, again leaving the split between P and Q undetermined. For example, P could be 70 with Q = 55, or P could be 50 with Q = 75. Since more than one value of P is possible, Statement (2) alone is not sufficient.
-
-Taking the two statements together, Q = 70 and R = 55, so P = 180 - 70 - 55 = 55. A unique value is obtained, so the two statements together are sufficient.
-
-The correct answer is C.
+**explanation:** Five hours alone does not give the rate, and 40 orders per hour alone does not give the duration. Together the desk processed 5 × 40 = 200 orders. That is not more than 200, so the answer is a definite no.
+**common_trap:** A definite no is sufficient for a yes-or-no question.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -1005,15 +982,15 @@ The correct answer is D.
 
 ---
 
-## Q35
+## Q105
 **difficulty:** Medium
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Percent Change
 
-In the xy-plane, line L passes through the points (2, 5) and (a, b). What is the value of b?
+A retailer sold one product in both April and May. The number of units sold fell by 15% in May. Did revenue from that product increase from April to May?
 
-(1) The slope of line L is 3.
-(2) a = 6.
+(1) The price per unit rose by more than 15%.
+(2) The price per unit rose by 20%.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -1021,16 +998,9 @@ In the xy-plane, line L passes through the points (2, 5) and (a, b). What is the
 - D) EACH statement ALONE is sufficient.
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
-**answer:** C
-**explanation:** Line L passes through the points (2, 5) and (a, b), and the task is to determine the value of b, which is the y-coordinate of the second point. Since b depends jointly on the line's slope and on the location of the point along that line, it is helpful to recall that the slope of L can be written as (b - 5)/(a - 2). The value of b is therefore determined only when both this slope and the corresponding value of a are known.
-
-Consider Statement (1) alone, which states that the slope of line L is 3. This gives the relationship (b - 5)/(a - 2) = 3, or equivalently b = 5 + 3(a - 2). Because a is not specified, b is not determined. For example, if a = 3 then b = 8, whereas if a = 4 then b = 11. Two different values of b arise, so Statement (1) alone is not sufficient.
-
-Consider Statement (2) alone, which states that a = 6. This fixes only the x-coordinate of the second point and says nothing about the slope of L. A line through (2, 5) and (6, b) may have any slope, so b is unrestricted. For instance, a slope of 1 gives b = 9, while a slope of 2 gives b = 13. Two different values of b arise, so Statement (2) alone is not sufficient.
-
-Taking the two statements together, we have both the slope and the value of a. Substituting a = 6 into b = 5 + 3(a - 2) yields b = 5 + 3(6 - 2) = 5 + 12 = 17. The value of b is uniquely determined, so the two statements together are sufficient.
-
-The correct answer is C.
+**answer:** B
+**explanation:** With (1), a 16% price increase gives 1.16 × 0.85 = 0.986 of April revenue, a decrease. A 20% increase gives 1.20 × 0.85 = 1.02, an increase. Both price changes exceed 15%, so (1) does not decide the question. Statement (2) fixes the second calculation and gives a definite yes.
+**common_trap:** A 15% fall in units requires a price rise of more than 15% just to break even.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -1192,15 +1162,15 @@ The correct answer is C.
 
 ---
 
-## Q41
+## Q106
 **difficulty:** Medium
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Weighted Average
 
-A rectangle has area 48. What is its perimeter?
+A team shipped 120 orders on Monday and Tuesday combined. Was its average fee per order for the two days greater than $8?
 
-(1) The length is 3 times the width.
-(2) The length and width are both integers.
+(1) The team collected $984 in fees across the two days.
+(2) The average fee was $10 on Monday and $6 on Tuesday.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -1209,13 +1179,8 @@ A rectangle has area 48. What is its perimeter?
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** A
-**explanation:** We are told that a rectangle has area 48, and we must determine its perimeter. Let L denote the length and W denote the width, so that LW = 48. The perimeter equals 2(L + W). To answer the question, we need a single, determined value for L + W.
-
-Statement (1) tells us that the length is 3 times the width, so L = 3W. Substituting into LW = 48 gives 3W^2 = 48, hence W^2 = 16. Since the width must be positive, W = 4, and therefore L = 3(4) = 12. The perimeter is then 2(12 + 4) = 32, a single determined value. Statement (1) alone is sufficient.
-
-Statement (2) tells us that the length and width are both integers. Many pairs of positive integers have product 48, and they yield different perimeters. For example, if L = 6 and W = 8, then L + W = 14 and the perimeter is 28; but if L = 12 and W = 4, then L + W = 16 and the perimeter is 32. Two distinct perimeters arise from the same information, so Statement (2) alone is not sufficient. The integer condition restricts the dimensions to a finite list of factor pairs, but it does not single out one shape, which is why it fails to fix the perimeter.
-
-The correct answer is A.
+**explanation:** The threshold for 120 orders is 120 × $8 = $960. Statement (1) puts the total above that amount. With (2), the split matters. At 60 orders each day the average is exactly $8, but at 90 on Monday and 30 on Tuesday it is $9. Only (1) fixes the answer.
+**common_trap:** Daily averages have equal weight only when the days have equal numbers of orders.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -1275,15 +1240,15 @@ The sequence s_1, s_2, s_3, ... is defined by s_n = s_(n-1) + s_(n-2) for all n 
 
 ---
 
-## Q44
+## Q107
 **difficulty:** Hard
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Overlapping Sets
 
-In the xy-plane, the circle C has center (h, k) and radius r. Does the point (3, 4) lie inside circle C?
+Of 150 survey respondents, exactly 90 subscribed to a newsletter. Did more than half of those subscribers also attend a webinar?
 
-(1) The circle passes through the point (6, 8).
-(2) h = 0 and k = 0.
+(1) Exactly 100 respondents attended the webinar.
+(2) Fewer than 50 respondents attended the webinar without subscribing.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -1292,10 +1257,8 @@ In the xy-plane, the circle C has center (h, k) and radius r. Does the point (3,
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** C
-**fastest_path:** Statement (2) fixes the center; then statement (1) fixes the radius as the origin-to-(6,8) distance, 10.
-**explanation:** Statement (1) gives one point on the circle but leaves its center and radius unknown, so it is insufficient. Statement (2) places the center at the origin but gives no radius, so it is also insufficient. Together, the radius is the distance from (0,0) to (6,8): sqrt(36 + 64) = 10. The point (3,4) is 5 units from the origin, which is less than 10, so it lies inside. Together sufficient: C.
-**common_trap:** Assuming a point lies inside merely because its coordinates are smaller than those of a point on the circle.
-**takeaway:** For circle inclusion, compare center-to-point distance with the radius; location and scale may come from separate statements.
+**explanation:** The threshold is more than 45 subscribers. With (1) alone, 60 nonsubscribers could attend, leaving 40 subscribers, or 40 could attend, leaving 60. With (2) alone, even 0 nonsubscribers could attend alongside either 20 or 80 subscribers. Together at most 49 of the 100 attendees were nonsubscribers, so at least 51 were subscribers. That forces yes.
+**common_trap:** The denominator is the 90 subscribers, not all 150 respondents. A bound can decide a yes-or-no question.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -1362,32 +1325,25 @@ The correct answer is C.
 
 ---
 
-## Q47
+## Q108
 **difficulty:** Easy
 **type:** Data Sufficiency
-**topic:** Geometry — Triangle Area
+**topic:** Averages
 
-In a plane, triangle ABC has vertices A, B, and C. What is the area of triangle ABC?
+A lab ran several tests, each with a recorded cost. What was the average cost per test?
 
-(1) The length of side BC is 10 units.
-(2) The perpendicular distance from vertex A to line BC is 6 units.
+(1) The total cost was $360.
+(2) The lab ran 15 tests.
 
-- A) Statement (1) ALONE is sufficient, but statement (2) alone is not sufficient.
-- B) Statement (2) ALONE is sufficient, but statement (1) alone is not sufficient.
+- A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
+- B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
 - C) BOTH statements TOGETHER are sufficient, but NEITHER statement ALONE is sufficient.
 - D) EACH statement ALONE is sufficient.
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** C
-**explanation:** We are asked for the area of triangle ABC. The area of any triangle equals one-half the product of a base and the perpendicular height to that base, so the area is determined precisely when we can fix both a base length and the corresponding perpendicular height. Here it is natural to take side BC as the base, in which case the matching height is the perpendicular distance from the opposite vertex A to line BC.
-
-Consider Statement (1) alone. We are told that BC = 10, which supplies a base. However, no information is given about how far vertex A lies from line BC, so the height is unknown. Vertex A may be placed close to line BC, giving a small area, or far from it, giving a large area; for instance, a height of 1 yields area 5, while a height of 4 yields area 20. Because two different areas are possible, Statement (1) alone is not sufficient.
-
-Consider Statement (2) alone. We are told that the perpendicular distance from A to line BC is 6, which supplies the height for base BC. However, no length is given for BC, so the base is unknown. If BC = 2 the area is 6, while if BC = 10 the area is 30. Since two different areas are possible, Statement (2) alone is not sufficient.
-
-Taking the two statements together, we have base BC = 10 and the corresponding perpendicular height equal to 6. The area is therefore one-half times 10 times 6, which equals 30. The value is uniquely determined, so the two statements together are sufficient. We note that the exact shape of the triangle, including its other side lengths and angles, is not needed; a base together with its perpendicular height fixes the area on its own.
-
-The correct answer is C.
+**explanation:** The total cost alone could cover any number of tests. The number of tests alone does not tell us their cost. Together, divide the total by the number of tests: $360 / 15 = $24.
+**common_trap:** An average needs a total and a count for the same group.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -1449,45 +1405,38 @@ The correct answer is C.
 
 ---
 
-## Q50
+## Q109
 **difficulty:** Medium
 **type:** Data Sufficiency
-**topic:** Right Triangle — Missing Leg
+**topic:** Divisibility
 
-In right triangle ABC, angle C is the right angle and side AB is the hypotenuse. What is the length of side BC?
+A warehouse has n identical cartons, where n is a positive integer. Can the cartons be divided into groups of 18 with none left over?
 
-(1) AB = 13.
-(2) AC = 5.
+(1) The cartons can be divided into groups of 6 with none left over.
+(2) The cartons can be divided into groups of 9 with none left over.
 
-- A) Statement (1) ALONE is sufficient, but statement (2) alone is not sufficient.
-- B) Statement (2) ALONE is sufficient, but statement (1) alone is not sufficient.
+- A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
+- B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
 - C) BOTH statements TOGETHER are sufficient, but NEITHER statement ALONE is sufficient.
 - D) EACH statement ALONE is sufficient.
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** C
-**explanation:** We are asked to determine the length of side BC in right triangle ABC, where the right angle is at C and AB is the hypotenuse. Because angle C is the right angle, the Pythagorean theorem gives AB^2 = AC^2 + BC^2, so BC^2 = AB^2 - AC^2. Determining BC therefore requires knowing both the length of the hypotenuse AB and the length of the other leg AC.
-
-Statement (1) tells us that AB = 13. This fixes the hypotenuse but says nothing about leg AC, so BC is not determined. For example, if AC = 5, then BC^2 = 169 - 25 = 144 and BC = 12; but if AC = 12, then BC^2 = 169 - 144 = 25 and BC = 5. Two different values of BC are possible, so Statement (1) alone is not sufficient.
-
-Statement (2) tells us that AC = 5. This fixes one leg but says nothing about the hypotenuse AB, so BC is not determined. For example, if AB = 13, then BC^2 = 169 - 25 = 144 and BC = 12; but if AB = 5*sqrt(2), then BC^2 = 50 - 25 = 25 and BC = 5. Two different values of BC are possible, so Statement (2) alone is not sufficient.
-
-Taking the two statements together, we have AB = 13 and AC = 5. Then BC^2 = AB^2 - AC^2 = 169 - 25 = 144, so BC = 12, a single determined value. The two statements together are sufficient.
-
-The correct answer is C.
+**explanation:** With (1), 6 cartons fail and 18 work. With (2), 9 fail and 18 work. Together n must be a multiple of both 6 and 9. The least common multiple is 18, so every possible n works.
+**common_trap:** Do not multiply the two group sizes. They share a factor of 3.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
 
-## Q51
+## Q114
 **difficulty:** Medium
 **type:** Data Sufficiency
-**topic:** Parallel Lines and Transversals
+**topic:** Divisibility
 
-In a plane, two distinct lines l and m are cut by a transversal t. Are lines l and m parallel?
+A manufacturer has n boxes, where n is a positive integer. Can all the boxes be packed into full shipments of 15 boxes each?
 
-(1) Two corresponding angles formed by the transversal are equal in measure.
-(2) The transversal t is perpendicular to both line l and line m.
+(1) The boxes can be packed into full shipments of 45 boxes each.
+(2) The boxes can be split equally among 5 depots so that each depot receives a multiple of 3 boxes.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) alone is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) alone is not sufficient.
@@ -1496,15 +1445,8 @@ In a plane, two distinct lines l and m are cut by a transversal t. Are lines l a
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** D
-**explanation:** We are given two distinct lines l and m in a plane, both cut by a transversal t. The question asks whether l and m are parallel; a definite answer of "yes" or a definite answer of "no" is sufficient.
-
-Evaluate Statement (1) alone. Two corresponding angles formed by the transversal are equal in measure. By the converse of the corresponding-angles postulate, if a transversal cuts two lines so that a pair of corresponding angles is equal, then the two lines are parallel. Thus l and m must be parallel, and the answer is a definite "yes." Statement (1) alone is sufficient.
-
-Evaluate Statement (2) alone. The transversal t is perpendicular to both line l and line m. In the Euclidean plane, two lines that are each perpendicular to the same line are parallel to each other. Hence l and m must be parallel, and the answer is again a definite "yes." Statement (2) alone is sufficient.
-
-Because each statement alone determines that the lines are parallel, there is no need to combine them; combining the statements would be unnecessary. Each statement expresses a standard, independent criterion for parallelism.
-
-The correct answer is D.
+**explanation:** The target is divisibility by 15. From (1), every shipment of 45 can be split into three full shipments of 15. From (2), each depot receives the same number, say 3k. The total is then 5 × 3k = 15k. Either statement alone guarantees a yes.
+**common_trap:** In (2), use both facts: the shares are equal and each share is a multiple of 3. You do not need the exact number of boxes.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 
@@ -1571,63 +1513,49 @@ The correct answer is E.
 
 ---
 
-## Q54
+## Q110
 **difficulty:** Hard
 **type:** Data Sufficiency
-**topic:** Triangle Area — Two Sides and the Angle Between Them
+**topic:** Integer Constraints
 
-What is the area of triangle ABC?
+A shop sold only $7 and $11 notebooks, at least one of each. How many $11 notebooks did it sell?
 
-(1) AB = 8 and AC = 6.
-(2) Angle BAC = 90°.
+(1) The total revenue from notebooks was $205.
+(2) It sold fewer than 23 notebooks in total.
 
-- A) Statement (1) ALONE is sufficient, but statement (2) alone is not sufficient.
-- B) Statement (2) ALONE is sufficient, but statement (1) alone is not sufficient.
+- A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
+- B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
 - C) BOTH statements TOGETHER are sufficient, but NEITHER statement ALONE is sufficient.
 - D) EACH statement ALONE is sufficient.
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** C
-**explanation:** The question asks for the area of triangle ABC. The area of any triangle equals one-half the product of two of its sides and the sine of the angle included between those two sides. In this case, taking AB and AC as the two sides, the area equals (1/2)(AB)(AC)(sin angle BAC). Determining the area therefore requires knowing both side lengths AB and AC and the measure of the included angle BAC.
-
-Statement (1) gives AB = 8 and AC = 6 but provides no information about the included angle BAC. Without that angle, the area is not determined. For example, if angle BAC is very small, the triangle is nearly degenerate and its area is close to 0, whereas if angle BAC = 90 degrees the area is (1/2)(8)(6)(1) = 24. Since two different angle measures yield two different areas, Statement (1) alone is not sufficient.
-
-Statement (2) gives angle BAC = 90 degrees but provides no side lengths. A right angle at A is consistent with triangles of many different sizes and therefore many different areas; for instance, legs of 8 and 6 give area 24, while legs of 4 and 3 give area 6. Since two different outcomes are possible, Statement (2) alone is not sufficient.
-
-Taking the two statements together, we have AB = 8, AC = 6, and the included angle BAC = 90 degrees. The area is then (1/2)(8)(6)(sin 90 degrees) = (1/2)(48)(1) = 24. The area is uniquely determined, so the two statements together are sufficient.
-
-The correct answer is C.
+**explanation:** Let b count $11 notebooks and n count all notebooks. Revenue is 7n + 4b. With (1), both n = 19, b = 18 and n = 23, b = 11 give $205. With (2) alone, many mixes work. Together n must be at least 19 because 18 notebooks earn at most $198. For n = 19, 20, 21 or 22, subtract 7n from 205 to get 72, 65, 58 or 51. Only 72 is divisible by 4, so b = 18.
+**common_trap:** Express the revenue as the base price for every notebook plus the upgrade for each premium notebook.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 
 ---
 
-## Q55
+## Q111
 **difficulty:** Medium
 **type:** Data Sufficiency
-**topic:** Rectangle Area — Given Perimeter and One Dimension
+**topic:** Ratios
 
-A rectangle has perimeter P and area A. What is the value of A?
+A clinic employed only full-time and part-time nurses. How many nurses were employed before a hiring round?
 
-(1) The rectangle's perimeter is 28.
-(2) The rectangle's length is 3 times its width.
+(1) The ratio of full-time to part-time nurses was 3 to 2 before hiring.
+(2) After 6 part-time nurses joined and no other staff changed, the numbers of full-time and part-time nurses were equal.
 
-- A) Statement (1) ALONE is sufficient, but statement (2) alone is not sufficient.
-- B) Statement (2) ALONE is sufficient, but statement (1) alone is not sufficient.
+- A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
+- B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
 - C) BOTH statements TOGETHER are sufficient, but NEITHER statement ALONE is sufficient.
 - D) EACH statement ALONE is sufficient.
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** C
-**explanation:** We are asked for the area A of a rectangle, where A equals the product of its length and width. Determining A therefore requires enough information to fix both dimensions, or at least to fix their product.
-
-Statement (1) states that the perimeter is 28, so 2(length + width) = 28, which gives length + width = 14. A fixed sum of the two dimensions does not fix their product. For example, a rectangle with dimensions 7 and 7 has area 49, while a rectangle with dimensions 13 and 1 also has perimeter 28 but area 13. Because two different areas are possible, Statement (1) alone is not sufficient.
-
-Statement (2) states that the length is 3 times the width. Let w = width; then the length is 3w and the area is 3w squared. This expression depends on w, which is unknown. For example, w = 1 gives area 3, while w = 2 gives area 12. Because two different areas are possible, Statement (2) alone is not sufficient.
-
-Taking the statements together, we have length + width = 14 and length = 3 times width. Substituting gives 3w + w = 14, so 4w = 14 and w = 3.5. Then the length is 10.5, and the area is 10.5 times 3.5 = 36.75. A unique value results, so the two statements together are sufficient. Note that the specific perimeter value of 28 in Statement (1) is essential, not a distractor; without an absolute measurement the ratio in Statement (2) alone could be scaled to any size.
-
-The correct answer is C.
+**explanation:** (1) gives counts of 3k and 2k, but not k. (2) says the original gap was 6, which could mean 10 and 4 or 16 and 10. Together the gap is 3k - 2k = k = 6. The original total was 5k = 30.
+**common_trap:** Find the gap in ratio units before converting to counts.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 
@@ -2448,15 +2376,15 @@ Since Statement (1) alone settles the question while Statement (2) alone does no
 
 ---
 
-## Q85
+## Q112
 **difficulty:** Medium
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Percentages
 
-A right circular cylinder has volume V. What is V?
+A supplier offers a discount on a single order. Is the final price of the order below $300?
 
-(1) The radius of the base is 3.
-(2) The height of the cylinder is twice the radius of the base.
+(1) The undiscounted price is less than $350.
+(2) The discount is at least 15% of the undiscounted price.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -2465,13 +2393,8 @@ A right circular cylinder has volume V. What is V?
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** C
-**explanation:** The volume of a right circular cylinder is V = πr²h, where r is the base radius and h is the height. To determine V we need both r and h, or enough information to fix the product r²h.
-
-Statement (1) gives r = 3 but says nothing about h. If h = 1, then V = π(9)(1) = 9π; if h = 2, then V = π(9)(2) = 18π. Two different volumes are possible, so Statement (1) alone is not sufficient.
-
-Statement (2) says h = 2r, a relationship that lets us write V = πr²(2r) = 2πr³, but it provides no value for r. If r = 1, then V = 2π; if r = 2, then V = 16π. Two different volumes are possible, so Statement (2) alone is not sufficient.
-
-Taking the statements together, r = 3 and h = 2r = 6, so V = π(3²)(6) = 54π, a single determined value. Both statements together are sufficient while neither alone suffices. The correct answer is C.
+**explanation:** The first statement allows a $340 order with a small discount or a $200 order. The second allows $200 or $500 orders, each discounted by 15%. Together the final price is less than $350 × 0.85 = $297.50. That is below $300 in every case.
+**common_trap:** You can prove a threshold without finding the exact price.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---
@@ -2756,15 +2679,15 @@ Since Statement (1) alone settles the question while Statement (2) alone does no
 
 ---
 
-## Q96
+## Q113
 **difficulty:** Hard
 **type:** Data Sufficiency
-**topic:** Geometry
+**topic:** Weighted Average
 
-In the coordinate plane, line k passes through the point (2, 5). What is the slope of line k?
+A store sold only basic and premium plans, with at least one of each. A basic plan cost $18 and a premium plan cost $30. Was the average price per plan greater than $25?
 
-(1) Line k also passes through the point (6, 13).
-(2) Line k is perpendicular to the line whose equation is x + 2y = 8.
+(1) More than 60% of the plans sold were premium.
+(2) Revenue from premium plans was more than 2.5 times revenue from basic plans.
 
 - A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
 - B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
@@ -2773,13 +2696,8 @@ In the coordinate plane, line k passes through the point (2, 5). What is the slo
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** D
-**explanation:** The slope of a non-vertical line is a single number, so for sufficiency a statement must pin the slope down to exactly one value. We are already told line k passes through (2, 5).
-
-Statement (1) gives a second point on line k, namely (6, 13). The slope through two distinct points is the change in y divided by the change in x: (13 − 5) / (6 − 2) = 8 / 4 = 2. Two distinct points determine a unique slope, so the slope of line k is 2. Statement (1) alone is sufficient.
-
-Statement (2) says line k is perpendicular to the line x + 2y = 8. Solving that equation for y gives y = −(1/2)x + 4, so its slope is −1/2. Two lines are perpendicular when their slopes are negative reciprocals, so the slope of line k is the negative reciprocal of −1/2, which is 2. This is a single determined value, so Statement (2) alone is sufficient.
-
-Because each statement alone determines the slope to be 2, there is no need to combine them. That the two statements agree is incidental and is not required for either to be sufficient. The correct answer is D.
+**explanation:** If p is the fraction of plans that were premium, the average was 18 + 12p. It exceeded 25 exactly when p exceeded 7/12, about 58.3%. Statement (1) clears that threshold. For (2), let P and B count premium and basic plans. Then 30P > 2.5 × 18B, so P > 1.5B. Thus more than 3 out of every 5 plans were premium. That also forces yes.
+**common_trap:** A revenue ratio is not a count ratio. Divide out the prices before comparing the numbers sold.
 **related_reading:** reading-di-02-data-sufficiency-logic
 
 ---

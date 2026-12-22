@@ -236,18 +236,17 @@ export default function PostPage() {
             &ldquo;Sometimes yes&rdquo; means not sufficient.
           </p>
 
-          <H3>3. Geometry value questions</H3>
+          <H3>3. Ratios and actual counts</H3>
           <p>
-            Common DS variant. &ldquo;What is the area of triangle
-            ABC?&rdquo; with statements about side lengths or angles.
+            A company sold two standard plans for every three premium
+            plans. How many premium plans did it sell?
           </p>
           <p>
-            Sufficiency requires that the triangle is uniquely
-            determined &mdash; not just that one is consistent with the
-            statement. Two triangles can have the same two sides and
-            different areas, so &ldquo;sides AB and BC are both 5&rdquo;
-            is not sufficient by itself even though it constrains the
-            shape significantly.
+            The ratio alone allows both 3 and 30 premium sales. If the
+            company sold 80 plans in total, those 80 plans form 16 groups
+            of five. Each group includes three premium plans, so the
+            answer is 48. A share tells you the mix; a total gives you
+            the scale.
           </p>
 
           <H3>4. Conditional / system questions</H3>

@@ -25,7 +25,7 @@ This chapter is long because the section structure is deep. It is not long becau
 
 ### Section overview
 
-On the surface, Quant tests algebra, arithmetic, number properties, and statistics. No geometry (removed from GMAT Focus Quant — light geometric reasoning can still appear inside Data Insights contexts). No calculus. No trigonometry. No advanced combinatorics. The raw knowledge required is covered by a strong high school curriculum.
+On the surface, Quant tests algebra, arithmetic, number properties, and statistics. No calculus. No trigonometry. No advanced combinatorics. The raw knowledge required is covered by a strong high school curriculum.
 
 Underneath, Quant tests three things in this order of importance: method selection, precision under speed, and pattern recognition. Method selection — given a problem and five answer choices, which of several legitimate approaches gets you to the answer fastest? — is the single largest lever above the 70th percentile. Precision under speed is whether you can compute accurately at roughly two minutes per problem, including translation and recovery from the occasional false start. Pattern recognition is whether you can see that today's problem is structurally identical to something you've solved before, even when the surface detail looks different.
 
@@ -194,14 +194,6 @@ Combinations nCk = n! / (k!(n−k)!) when order doesn't matter. Permutations nPk
 Traps: confusing combinations with permutations — a committee of 3 from 10 is combinations; choosing president, VP, and secretary from 10 is permutations. Computing "at least one" by summing cases instead of using the complement — much faster: P(at least one) = 1 − P(none).
 
 Example. A jar has 6 red and 4 blue marbles. Three drawn without replacement. Probability of at least one red? Complement: P(none red) = C(4,3)/C(10,3) = 4/120 = 1/30. Answer = 1 − 1/30 = 29/30.
-
-#### Coordinate geometry (not tested on GMAT Focus Quant — optional background)
-
-Geometry was removed from the Focus Quant section. This subsection stays as optional background only: light coordinate reasoning can surface inside Data Insights contexts (reading points off a scatter plot, slope-as-rate), and the ideas below cost little to keep warm.
-
-Must-know: distance, slope, line equations in slope-intercept (y = mx + b) and standard (ax + by = c) form, parallel lines have equal slopes, perpendicular lines have slopes whose product is −1, midpoint is the average of coordinates.
-
-Traps: forgetting to flip the sign when computing a perpendicular slope (a line with slope 3/4 has a perpendicular of slope −4/3); misreading y-intercept in standard form (rearrange to slope-intercept first).
 
 #### Sequences and patterns
 

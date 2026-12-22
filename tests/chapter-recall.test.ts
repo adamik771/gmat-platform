@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { flashcardContext } from "@/content/flashcard-context"
 import { getAllChapters, getAllQuestions } from "@/lib/content"
 import {
   cardsFor,
@@ -38,6 +39,46 @@ describe("chapter flashcards", () => {
       }
     }
     console.log(chapters.length, "decks,", seen.size, "cards")
+  })
+  it("keeps standalone prompts attached to the reviewed chapter checks", () => {
+    const rendered = new Map(
+      chapters.flatMap((chapter) =>
+        cardsFor(chapter).map((c) => [recallKey(chapter.slug, c.id), c] as const)
+      )
+    )
+    for (const [key, copy] of Object.entries(flashcardContext)) {
+      // A chapter rewrite changes its digest. Flag orphaned copy for review.
+      expect(rendered.get(key), key).toMatchObject(copy)
+    }
+    for (const [key, c] of rendered) {
+      expect(c.front, key).not.toMatch(
+        /\b(?:the same two conditions|in the Maria problem|the loop, in order|what are the main takeaways from this chapter)\b|\(Answer:/i
+      )
+    }
+  })
+  it("shows the study routine without resetting an existing welcome card rating", () => {
+    const welcome = chapters.find((c) => c.slug === "gmat-welcome")!
+    const id = "de04d8696fb1fd79"
+    const rating = nextRating(null, true, now)
+    const state = { [recallKey(welcome.slug, id)]: rating }
+    const saved = dueCards(welcome, state, now).find((c) => c.id === id)!
+    expect(saved.front).toMatch(/six steps.*new chapter/i)
+    expect(saved.back.match(/^\d\. /gm)).toHaveLength(6)
+    expect(saved).toMatchObject({
+      sectionId: "how-the-platform-works",
+      recalledAt: now,
+      due: rating.due,
+      ready: false,
+    })
+    expect(dueCards(welcome, state, rating.due).find((c) => c.id === id)?.ready).toBe(true)
+  })
+  it("includes both statements and the question on the ticket-sales card", () => {
+    const ds = chapters.find((c) => c.slug === "data-sufficiency")!
+    const ticket = cardsFor(ds).find((c) => c.id === "f89a27ee80dee245")!
+    expect(ticket.front).toMatch(/more than half.*\$30/)
+    expect(ticket.front).toContain("(1) Sales totaled $1,110")
+    expect(ticket.front).toMatch(/\(2\).*\$23.*\$25/)
+    expect(ticket.back).toContain("**E.")
   })
   it("does not assign unread content; due cards are scoped to the completed section", () => {
     expect(deckPlan({}, now).decks.every((d) => !d.due)).toBe(true)

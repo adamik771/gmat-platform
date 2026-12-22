@@ -144,7 +144,7 @@ const hard = new Set([
   "two-part-analysis-q50",
   "two-part-analysis-q52",
   "two-part-analysis-q69",
-  "two-part-analysis-q82",
+  "two-part-analysis-q99",
   "two-part-analysis-q93",
   "verbal-foundations-q12",
   "verbal-foundations-q23",

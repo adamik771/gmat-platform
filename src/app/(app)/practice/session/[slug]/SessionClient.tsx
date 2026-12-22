@@ -116,6 +116,7 @@ interface SessionClientProps {
   questions: SessionQuestion[]
   /** Explicit previous membership for this same test; recovery only. */
   previousQuestions?: SessionQuestion[]
+  retiredQuestions?: SessionQuestion[]
   /** Adaptive-mode signals from the server. `skillLevel` is the
    *  student's current proficiency in [0, 1]; `skillAttempts` is the
    *  cumulative attempt count on this topic. Both come from
@@ -1214,6 +1215,7 @@ export default function SessionClient({
   section,
   questions: questionsProp,
   previousQuestions,
+  retiredQuestions,
   skillLevel,
   skillAttempts,
   weakestTopic,
@@ -1270,13 +1272,15 @@ export default function SessionClient({
         local,
         questionsProp,
         previousQuestions,
-        { userId, slug, now: Date.now() }
+        { userId, slug, now: Date.now() },
+        retiredQuestions
       )
       const serverRestored = restorePracticeResumeVersions(
         initialActivePractice,
         questionsProp,
         previousQuestions,
-        { userId, slug, now: Date.now() }
+        { userId, slug, now: Date.now() },
+        retiredQuestions
       )
       const restored =
         localRestored && serverRestored

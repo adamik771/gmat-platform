@@ -3,6 +3,7 @@
 import { useMemo, useState, useRef, useEffect, type ReactNode } from "react"
 import {
   ArrowRight,
+  ExternalLink,
   CalendarMinus,
   CalendarCheck2,
   Check,
@@ -44,12 +45,17 @@ import {
   type CheckIn,
 } from "@/lib/planner-preferences"
 import c from "./planner.module.css"
+import WeekCheckIn from "./WeekCheckIn"
 
 const palette = ["#dabb6b", "#aea2db", "#85b5d9", "#75c8ab"]
 const color = (e: Entry) => palette[sections.indexOf(e.task.section)]
 const modes = {
   Recall: RefreshCw,
   Reinforcement: BookOpen,
+  "Chapter block": BookOpen,
+  "Example practice": Target,
+  "Topic practice": Target,
+  "Error review": RefreshCw,
   "Timed set": Timer,
   "Full mock": Flag,
   Preparation: CalendarCheck2,
@@ -174,6 +180,7 @@ export default function WeeklyPlanner({
           { ...s.prefs, slots, reserve }
         )
       : null
+  const confirmed = s.prefs.week?.monday === iso(0)
   const busy = s.prefs.off.includes(input.todayIso)
   const ids = weekDays(week)
   const view = entries.filter((e) => ids.includes(e.day))
@@ -293,10 +300,26 @@ export default function WeeklyPlanner({
               </li>
             ))}
           </ol>
+          {t.topicPractice && (
+            <div className={c.sources}>
+              <a href="https://www.mba.com/exam-prep/gmat-official-starter-kit"
+                target="_blank" rel="noopener noreferrer">
+                Official Starter Kit <ExternalLink />
+              </a>
+              <a href="https://gmatclub.com/forum/search.php?view=search_tags"
+                target="_blank" rel="noopener noreferrer">
+                GMAT Club filters <ExternalLink />
+              </a>
+            </div>
+          )}
           <Link href={t.href} prefetch={false} className={c.start}>
-            {t.mock
+            {t.key.startsWith("examples-")
+              ? "Open chapter examples"
+              : t.topicPractice || t.key.startsWith("correct-")
+              ? "Open chapter questions"
+              : t.mock
               ? "Open Exams"
-              : t.key.startsWith("chapter-")
+              : t.key.startsWith("chapter-") || t.key.startsWith("part-")
                 ? "Open chapter"
                 : t.key.startsWith("drill-")
                   ? "Start practice"
@@ -334,7 +357,7 @@ export default function WeeklyPlanner({
                   className={c.primary}
                   onClick={() => record([e], "done")}
                 >
-                  <Check /> Mark done
+                  <Check /> {t.mode === "Chapter block" ? "Finish this block" : "Mark done"}
                 </button>
                 {!t.id.endsWith("r") && t.section !== "Exam prep" && (
                   <button
@@ -414,6 +437,7 @@ export default function WeeklyPlanner({
                       {t.section}
                     </span>
                     <span>{e.done ? "Done" : t.mode}</span>
+                    {!e.done && t.chapterTotal && <span>~{time(t.chapterTotal)} full chapter</span>}
                     {e.original !== d && <span>From {date(e.original)}</span>}
                   </small>
                 </span>
@@ -507,9 +531,12 @@ export default function WeeklyPlanner({
             </div>
             <h1>{road ? "Your roadmap" : phase(week)}</h1>
           </div>
-          <button className={c.soft} onClick={adjust}>
-            <SlidersHorizontal /> Adjust plan
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <WeekCheckIn owner={owner} manual />
+            <button className={c.soft} onClick={adjust}>
+              <SlidersHorizontal /> Adjust plan
+            </button>
+          </div>
         </header>
         <div className={c.tabs}>
           <div className={c.views}>
@@ -690,7 +717,9 @@ export default function WeeklyPlanner({
                 {time(load)} <span>planned</span>
               </div>
               <div className={c.meta}>
-                {time(sum(s.prefs.slots))} available per full week
+                {confirmed && week === 0
+                  ? time(budget) + " available this week"
+                  : time(sum(s.prefs.slots)) + " available per full week"}
               </div>
               <div className={c.bar}>
                 {sections.map((section, i) => (
@@ -841,8 +870,11 @@ export default function WeeklyPlanner({
               </p>
               <h3>Practice and recall</h3>
               <p>
-                After a check-in, the planner looks for a follow-up at least two
-                days later. Difficult material gets a longer review.
+                More hours add a few new topics and mainly more practice. Chapter
+                estimates include reading, examples and quick checks. Graded sets
+                are separate. After a check-in,
+                the planner looks for a follow-up at least two days later.
+                Marking outside practice done does not change your accuracy.
               </p>
               {left !== null && left <= 7 ? (
                 <p>No full mock in the final week.</p>
@@ -873,7 +905,7 @@ export default function WeeklyPlanner({
               </div>
               {!valid && <p role="alert">Choose today or a later date.</p>}
               <div className={c.field}>
-                <strong>Weekly availability</strong>
+                <strong>Usual weekly hours</strong>
                 <strong className={c.gold}>{time(sum(slots))}</strong>
               </div>
               <div className={c.presets} role="group" aria-label="Weekly hours">
@@ -897,8 +929,9 @@ export default function WeeklyPlanner({
                 })}
               </div>
               <p className={c.helper}>
-                Changes start today. Days off and completed sessions stay
-                unchanged.
+                {confirmed
+                  ? "Your usual hours resume next Monday. Use This week's hours to change the current week."
+                  : "Changes start today. Days off and completed sessions stay unchanged."}
               </p>
               <div className={c.slots}>
                 {slots.map((v, i) => (

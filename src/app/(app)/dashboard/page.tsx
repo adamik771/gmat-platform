@@ -22,7 +22,8 @@ import InviteFriend from "@/components/dashboard/InviteFriend"
 import StudyHoursChart from "./StudyHoursChart"
 import FirstRunGuide from "./FirstRunGuide"
 import ConsultOffer from "./ConsultOffer"
-import { getAllChapters, getAllQuestions } from "@/lib/content"
+import { chapterStudyMinutes, getAllChapters, getAllQuestions } from "@/lib/content"
+import { guidedPathFor } from "@/lib/guided-path"
 import { createSupabaseServer, getRequestUser } from "@/lib/supabase/server"
 import { getReviewQueue, type ReviewCandidate } from "@/lib/review-queue"
 import { gatherFlaggedQuestionIds } from "@/lib/mock"
@@ -125,6 +126,15 @@ export default async function DashboardPage() {
   // table via getUserState and shared across both query blocks below. Stays
   // null until we have a `user`, mirroring how `user` itself is guarded.
   let state: UserState = {}
+  let path: ReturnType<typeof guidedPathFor> | undefined
+  function readingTime(slug: string) {
+    const chapter = getAllChapters().find(c => c.slug === slug)
+    if (!chapter) return null
+    const progress = (state.chapter_progress as
+      Record<string, Parameters<typeof chapterStudyMinutes>[1]> | undefined)?.[slug]
+    if (isChapterRead(chapter.sections, progress?.sectionsRead)) return null
+    return chapterStudyMinutes(chapter.sections, progress) || null
+  }
 
   // "Resume" card target — the chapter the student most recently touched
   // (highest lastSeenAt across all chapter_progress entries) plus the
@@ -166,6 +176,7 @@ export default async function DashboardPage() {
 
       if (user) {
         state = await getUserState(supabase, user)
+        path = guidedPathFor(getAllChapters(), state.chapter_progress)
         try {
           const flaggedQuestionIds = gatherFlaggedQuestionIds(state)
           const examDate =
@@ -203,6 +214,7 @@ export default async function DashboardPage() {
             // The hero's topFocus is derived once the result lands. Non-fatal:
             // on failure the promise resolves null and the hero stays hidden.
             studyPlanPromise = computeStudyPlan(supabase, user.id, {
+              path,
               targetScore,
               examDate,
               flaggedQuestionIds,
@@ -235,7 +247,7 @@ export default async function DashboardPage() {
             let bestTs = 0
             for (const [slug, entry] of Object.entries(rawProgress)) {
               const ts = typeof entry?.lastSeenAt === "number" ? entry.lastSeenAt : 0
-              if (ts > bestTs) {
+              if (ts > bestTs && path.eligible.has(slug)) {
                 bestTs = ts
                 bestSlug = slug
               }
@@ -265,13 +277,7 @@ export default async function DashboardPage() {
                 const isComplete = total > 0 && read === total
                 let nextChapter: { slug: string; title: string; section: "Quant" | "Verbal" | "DI" } | null = null
                 if (isComplete) {
-                  // "Next chapter" follows the guided-path sequence —
-                  // getAllChapters() is already in CHAPTER_PATH_ORDER. The
-                  // welcome chapter (General) stays in the index so finishing
-                  // it suggests the next real stop; the guard below only
-                  // surfaces Q/V/DI successors.
-                  const idx = allChapters.findIndex((c) => c.slug === chapter.slug)
-                  const nc = idx !== -1 ? (allChapters[idx + 1] ?? null) : null
+                  const nc = path.nextUp
                   if (nc && (nc.section === "Quant" || nc.section === "Verbal" || nc.section === "DI")) {
                     nextChapter = { slug: nc.slug, title: nc.title, section: nc.section }
                   }
@@ -500,10 +506,7 @@ export default async function DashboardPage() {
         ) {
           const slug =
             topFocus.href.split("/chapters/")[1]?.split(/[#?]/)[0] ?? ""
-          const chapter = getAllChapters().find((c) => c.slug === slug)
-          if (chapter?.estimatedMinutes) {
-            topFocusMinutes = chapter.estimatedMinutes
-          }
+          topFocusMinutes = readingTime(slug)
         } else if (topFocus.type === "practice") {
           topFocusMinutes = 15
         } else if (topFocus.type === "review") {
@@ -1367,6 +1370,7 @@ export default async function DashboardPage() {
   // chapter has been touched, to starting the guided course at chapter one.
   if (!topFocus) {
     if (resumeTarget && !resumeTarget.isComplete) {
+      topFocusMinutes = readingTime(resumeTarget.slug)
       topFocus = {
         type: "weak-topic-chapter",
         title: `Continue: ${resumeTarget.title}`,
@@ -1378,15 +1382,14 @@ export default async function DashboardPage() {
         priority: 0,
       }
     } else {
-      const firstChapter = getAllChapters()[0]
+      const firstChapter = path?.nextUp
       if (firstChapter) {
         topFocus = {
           type: "weak-topic-chapter",
-          title: "Start the course",
-          subtitle:
-            "The chapters run in a guided order — begin at the beginning and the platform sequences everything else (practice, review, mocks) as you go.",
+          title: `Next in your course: ${firstChapter.title}`,
+          subtitle: "Continue with the next unfinished chapter on your guided path.",
           href: `/chapters/${firstChapter.slug}`,
-          cta: "Open the first chapter",
+          cta: "Open chapter",
           priority: 0,
         }
         topFocusMinutes = firstChapter.estimatedMinutes ?? null

@@ -1,6 +1,7 @@
 import { localDayIso } from "./utils"
 import { builderEligibility } from "./advanced-review"
 import { createHash } from "node:crypto"
+import { flashcardContext } from "../content/flashcard-context"
 import {
   getAllChapters,
   getPracticeChapterGroups,
@@ -31,12 +32,20 @@ export function cardsFor(chapter: ParsedChapter): RecallCard[] {
   if (cached) return cached
   const cards: RecallCard[] = []
   function add(sectionId: string, source: string, front: string, back: string) {
-    const id = createHash("sha256")
+    const digest = createHash("sha256")
       .update(front + "\n" + back)
       .digest("hex")
       .slice(0, 16)
-    if (!cards.some((c) => c.id === id))
-      cards.push({ id, front, back, source, sectionId })
+    // Same timing and method-selection recall, with the old syllabus aside
+    // removed. Only this precise edit should retain the original interval.
+    const id = chapter.slug === "quant-section-intro" && digest === "f8a3f487ed186695"
+      ? "7c1f8a122a947625"
+      : digest
+    if (!cards.some((c) => c.id === id)) {
+      // Ratings belong to the original chapter check, not its standalone wording.
+      const copy = flashcardContext[recallKey(chapter.slug, id)]
+      cards.push({ front, back, source, ...copy, id, sectionId })
+    }
   }
   for (const section of chapter.sections) {
     const lines = transformRecallChecks(section.body).split("\n")

@@ -982,3 +982,11 @@
 @media(max-width:360px){
   .views {gap:6px}
 }
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.sources a { min-height: 36px; }
+.sources svg { width: 14px; height: 14px; }

@@ -78,7 +78,7 @@ problem_sets:
       - two-part-analysis-q40
       - two-part-analysis-q28
       - two-part-analysis-q29
-      - two-part-analysis-q30
+      - two-part-analysis-q96
   medium:
     target_accuracy_by_score:
       "605": 50

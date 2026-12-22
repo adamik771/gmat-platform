@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { getReviewQueue, type ReviewCandidate } from "./review-queue"
 import type { Section } from "@/types"
+import type { guidedPathFor } from "./guided-path"
 
 /**
  * Adaptive Study Plan engine.
@@ -168,6 +169,7 @@ export async function computeStudyPlan(
     targetScore: number | null
     examDate: string | null
     flaggedQuestionIds?: Set<string>
+    path: ReturnType<typeof guidedPathFor>
     /** Entries in user_metadata.official_exam_scores — the official mba.com
      *  practice-exam scores the student has entered. 0 means no baseline yet. */
     officialExamCount?: number
@@ -332,17 +334,25 @@ export async function computeStudyPlan(
     })
   }
 
-  // 3. Weak-topic chapter — send the student to the chapter most likely
-  // to move their score, if we have one.
-  const topWeak = weakAreas[0]
+  // 3. Keep all weak areas in the report, but only assign reached topics.
+  const topWeak = weakAreas.find(w => w.chapterSlug && opts.path.eligible.has(w.chapterSlug))
   if (topWeak && topWeak.chapterSlug) {
     todaysFocus.push({
       type: "weak-topic-chapter",
-      title: `Read the ${topWeak.topic} chapter`,
+      title: `${opts.path.read.has(topWeak.chapterSlug) ? "Review" : "Read"} the ${topWeak.topic} chapter`,
       subtitle: `You're at ${Math.round(topWeak.accuracy * 100)}% on ${topWeak.attempts} ${topWeak.topic} questions — the chapter drills the exact patterns you're missing.`,
       href: `/chapters/${topWeak.chapterSlug}`,
       cta: "Open chapter",
       priority: 75,
+    })
+  } else if (weakAreas.some(w => w.chapterSlug) && opts.path.nextUp) {
+    todaysFocus.push({
+      type: "weak-topic-chapter",
+      title: `Next in your course: ${opts.path.nextUp.title}`,
+      subtitle: "This is your next unfinished chapter. Later topics are listed separately for optional review.",
+      href: `/chapters/${opts.path.nextUp.slug}`,
+      cta: "Open chapter",
+      priority: 50,
     })
   }
 
@@ -482,46 +492,4 @@ export function buildWeeklyCadence(
   }
 
   return days
-}
-
-/**
- * Pick the guided-path chapters to recommend, **respecting where the student
- * actually is** rather than the first gap in fixed order.
- *
- * The old logic was `incompleteChapters[0]`, which pinned the FIRST incomplete
- * chapter as "Up next" forever — so a single section left unread in chapter 1
- * kept "Welcome to the GMAT" as the recommendation even after the student had
- * finished a dozen later chapters (it felt like the plan wasn't tracking them).
- *
- * Instead: find the furthest chapter the student has engaged with (any section
- * read), and recommend forward from there — continue that chapter if it's
- * incomplete, else the next incomplete chapter after it. Chapters they skipped
- * *before* their furthest point aren't lost — they fall to the end of the
- * reading queue and only become "Up next" once everything forward is done.
- *
- * Pure and generic over the chapter type so it's unit-testable; preserves the
- * original objects so the page keeps full chapter fields (section, summary…).
- */
-export function pickNextChapters<T>(
-  chapters: T[],
-  isRead: (c: T) => boolean,
-  isEngaged: (c: T) => boolean
-): { nextUp: T | null; upcoming: T[]; readingQueue: T[]; skippedEarlier: T[] } {
-  // Highest index the student has touched. -1 (untouched) -> start at 0, so a
-  // brand-new student still gets chapter 1 as "Up next".
-  let furthest = -1
-  chapters.forEach((c, i) => {
-    if (isEngaged(c)) furthest = i
-  })
-  const start = Math.max(0, furthest)
-  const forward = chapters.slice(start).filter((c) => !isRead(c))
-  const skippedEarlier = chapters.slice(0, start).filter((c) => !isRead(c))
-  return {
-    nextUp: forward[0] ?? skippedEarlier[0] ?? null,
-    upcoming: forward.slice(0, 3),
-    // Forward work first; skipped-earlier chapters appended so they're covered
-    // by the weekly cadence eventually but never hijack the headline.
-    readingQueue: [...forward, ...skippedEarlier],
-    skippedEarlier,
-  }
 }

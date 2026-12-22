@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServer: mocks.client }))
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, useRouter: () => ({ refresh: vi.fn() }) }))
 vi.mock("@/lib/user-state", () => ({ getUserState: vi.fn().mockResolvedValue({}) }))
-vi.mock("@/lib/content", () => ({ getAllQuestions: () => [] }))
+vi.mock("@/lib/content", () => ({ getQuestionsForHistory: () => [] }))
 
 import SessionHistoryPage from "@/app/(app)/practice/history/[id]/page"
 

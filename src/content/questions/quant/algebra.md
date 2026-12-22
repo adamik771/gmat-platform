@@ -3176,21 +3176,22 @@ For all x ≠ 1, the function f is defined by f(x) = (x + 1)/(x - 1). What is th
 
 ---
 
-## Q128
+## Q138
 **difficulty:** Medium
 **type:** Problem Solving
 **topic:** Quadratics
 
-The length of a rectangle is 3 meters greater than its width, and its area is 70 square meters. What is the perimeter of the rectangle, in meters?
+A club split a $360 fee equally among its members. If 3 more members had shared the same fee equally, each member would have paid $6 less. How many members originally shared the fee?
 
-- A) 17
-- B) 24
-- C) 34
-- D) 40
-- E) 70
+- A) 9
+- B) 10
+- C) 12
+- D) 15
+- E) 18
 
 **answer:** C
-**explanation:** Let w be the width in meters; then the length is w + 3. The area is the product of length and width, so w(w + 3) = 70, which expands to w² + 3w - 70 = 0. We factor by finding two numbers whose product is -70 and whose sum is 3; these are 10 and -7, giving (w + 10)(w - 7) = 0. The solutions are w = -10 and w = 7, but a width must be positive, so w = 7. The length is then 7 + 3 = 10, and the perimeter is 2(length + width) = 2(10 + 7) = 2(17) = 34. As a check, the area is 10 × 7 = 70, as required. The correct answer is C.
+**explanation:** Let n be the original count. Each member saved $6, so 360/n - 360/(n + 3) = 6. Multiplying by n(n + 3) gives 1,080 = 6n(n + 3). Thus n(n + 3) = 180. The positive factors 12 and 15 differ by 3. Originally 12 people paid $30 each; 15 would pay $24 each.
+**common_trap:** The two group sizes differ by 3. The question asks for the smaller one.
 **related_reading:** reading-quant-04-algebra-and-equations
 
 ---

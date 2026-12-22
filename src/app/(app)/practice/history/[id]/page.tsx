@@ -2,7 +2,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react"
 import { createSupabaseServer } from "@/lib/supabase/server"
-import { getAllQuestions, type ParsedQuestion } from "@/lib/content"
+import { getQuestionsForHistory, type ParsedQuestion } from "@/lib/content"
 import { readSavedForReview } from "@/lib/spaced-review"
 import { getUserState } from "@/lib/user-state"
 import SaveForReviewButton from "@/components/review/SaveForReviewButton"
@@ -68,7 +68,7 @@ export default async function SessionHistoryPage({
 
   const savedForReview = readSavedForReview(state)
   const byId = new Map<string, ParsedQuestion>()
-  for (const q of getAllQuestions()) byId.set(q.id, q)
+  for (const q of getQuestionsForHistory()) byId.set(q.id, q)
 
   const rows = (attempts ?? []).map((a) => ({
     id: a.id as string,

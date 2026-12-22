@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { isRetiredQuestion } from "./question-revisions"
 import {
   getReviewQueue,
   type ReviewCandidate,
@@ -365,6 +366,7 @@ async function buildConceptItems(
     is_correct: boolean
     practice_sessions: { created_at: string } | null
   }>) {
+    if (isRetiredQuestion(row.question_id)) continue
     const section = row.section as Section
     if (section !== "Quant" && section !== "Verbal" && section !== "DI") continue
     const topic = row.topic ?? "General"
@@ -765,7 +767,7 @@ export async function buildSpacedReviewQueue(
   const orphanSavedIds = [...savedSet].filter((id) => !liftedIds.has(id))
   if (orphanSavedIds.length > 0) {
     const { getQuestionsByIds } = await import("./content")
-    const orphanQuestions = getQuestionsByIds(orphanSavedIds)
+    const orphanQuestions = getQuestionsByIds(orphanSavedIds.filter(id => !isRetiredQuestion(id)))
     for (const q of orphanQuestions) {
       questions.push({
         kind: "question",

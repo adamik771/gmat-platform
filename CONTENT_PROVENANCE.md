@@ -25,6 +25,20 @@ Adam Zakarian is the final editorial owner. Content development has been AI-assi
 
 ## Historical evidence
 
+### 2026-12-22: retire geometry drills
+
+- **Proposed commit:** `fix(content): retire geometry exercises and preserve earlier attempts`. AI-assisted drafting and checks by Codex. On 2026-12-22 Adam Zakarian confirmed that he read the final text, independently checked the answers and examples for all 26 replacements, and approved the final wording and answers.
+- **Scope:** see `src/lib/question-revisions.ts` for the complete 26-pair mapping. New items: data-sufficiency Q101-114, estimation Q36-37, two-part-analysis Q96-99, table-analysis Q94, algebra Q138, arithmetic Q133, backsolving Q54-55 and the v2 Quant estimation challenge. Original items are in `src/content/retired-questions/` for explicit history and resume only. Related edits cover the linked chapter pins, Quant introduction, Data Sufficiency, chart interpretation, guides, older Quant lesson and public study, practice and formula pages.
+- **Sources:** repository-owned content for existing identifiers, skill coverage, formatting and compatibility. GMAC [exam content](https://www.mba.com/exams/gmat-exam/about/exam-content) and [Data Insights strategy](https://www.mba.com/exams/gmat-exam/prep-for-the-exam/prep-strategies/data-insights) consulted for scope only. Excluding standalone shape and coordinate exercises is a curriculum choice, not a statement that no chart or figure can appear. No official or third-party exercises, solutions or screenshots used as drafting references.
+- **Checks:** compared the previous 2,063 parsed records against historical lookup, all 108 numbered tests and 62 chapter layouts against the expected swaps, and all 286 flashcard identifiers. Regression coverage includes recovery of interrupted decks, key math and retirement from fresh selection. No production student data was used.
+
+### 2026-12-22: standalone flashcard context
+
+- **Proposed commit:** `fix(flashcards): supply missing context without changing review keys`. Codex, AI-assisted. On 2026-12-22 Adam Zakarian confirmed that he read the 62 revised prompts, independently checked the answers and examples, and approved the final wording and answers. No human edits claimed.
+- **Scope:** The 62 keys in `src/content/flashcard-context.ts` cover 38 chapters. `src/lib/chapter-recall.ts` uses that copy only for cards. The intent is to test the original skill without access to the surrounding chapter or giving away the answer. No chapter text, practice keys or grading rules changed.
+- **Sources:** Existing Zakarian chapters and their worked examples. The user identified the welcome card in their own platform. No external material consulted; no official, leaked or paid competitor exercises, images or answers used.
+- **Checks:** Reviewed the 286 prompts for missing referents, examples and visible answers. Checked the revised copy against the lesson context, rendered all 62 pairs as Markdown (62 distinct fronts), and compared all 286 identifiers, section links and simulated rating dates before and after. No production records used. No external similarity audit.
+
 ### 2026-12-18: optional chapter challenges
 
 - **Commit:** `content(practice): add optional chapter challenges and curate Hard custom sets`. AI-assisted drafting and checking by Codex. Adam Zakarian is the final editor.

@@ -42,7 +42,7 @@ problem_sets:
       "685": 95
       "725": 100
     question_ids:
-      - arithmetic-q40
+      - arithmetic-q133
       - arithmetic-q74
   medium:
     target_accuracy_by_score:

@@ -13,7 +13,7 @@ import {
   type AdminTutorUsageRow,
   type AdminUserStateRow,
 } from "@/lib/admin-student-metrics"
-import { getAllChapters, getAllQuestions } from "@/lib/content"
+import { getAllChapters, getQuestionsForHistory } from "@/lib/content"
 import { reportDataFailure } from "@/lib/server-data-observability"
 import { getSupabaseService } from "@/lib/supabase/service"
 
@@ -172,7 +172,7 @@ export async function loadAdminStudentMetrics(
         type: section.type,
       })),
     })),
-    questions: getAllQuestions().map((question) => ({
+    questions: getQuestionsForHistory().map((question) => ({
       id: question.id,
       section: question.section,
       correctAnswer: question.correctAnswer,

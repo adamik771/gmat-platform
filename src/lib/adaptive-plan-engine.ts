@@ -26,6 +26,7 @@ import {
 import { getAllChapters, getQuestionsByIds, type ParsedQuestion } from "./content"
 import { totalPercentile } from "./score-percentiles"
 import { TOPIC_TO_CHAPTER, TOPIC_TO_SET } from "./topic-chapter-map"
+import { guidedPathFor } from "./guided-path"
 import type { Difficulty, QuestionType, Section } from "@/types"
 
 /**
@@ -187,7 +188,7 @@ export interface MockActivity {
 
 export type Weekday = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun"
 
-/** Real per-chapter reading estimate (slug → estimated_minutes). Guides
+/** Chapter study estimate including inline checks. Guides
  *  and unknown slugs fall back to 25. Lazy so the pure planner stays
  *  testable without touching the content loader until needed. */
 let chapterMinutesMap: Map<string, number> | null = null
@@ -283,6 +284,48 @@ export interface CollectSignalsOptions {
   /** Self-reported weak areas from the onboarding intake — used only as
    *  a cold-start seed when no attempt-derived signal exists yet. */
   intakeWeakAreas?: string[]
+}
+
+/** Keep next-in-order reading first. Diagnostics and intake may add
+ * targeted review, not move a student past unread lessons. */
+export function adaptiveReadings(
+  progress: unknown,
+  recommendations: ChapterRecommendation[],
+  intake: string[] = [],
+): ChapterRecommendation[] {
+  const chapters = getAllChapters()
+  const { readingQueue, eligible } = guidedPathFor(chapters, progress)
+  const topics = recommendations
+    .filter(r => eligible.has(r.chapterSlug) || r.chapterSlug.startsWith("reading-"))
+    .sort((a, b) => b.priority - a.priority)
+  const readings: ChapterRecommendation[] = []
+  const add = (r: ChapterRecommendation) => {
+    if (!readings.some(item => item.chapterSlug === r.chapterSlug)) readings.push(r)
+  }
+  const lessons = readingQueue.filter(ch => ch.section !== "General")
+  const addLesson = (ch: typeof chapters[number], reason: string, priority: number) => {
+    if (ch.section === "General") return
+    add({ chapterSlug: ch.slug, title: ch.title, section: ch.section,
+      reason, priority, drivingQuestionIds: [] })
+  }
+  const next = lessons[0]
+  if (next) {
+    const match = topics.find(r => r.chapterSlug === next.slug)
+    if (match) add(match)
+    else addLesson(next, "Next unfinished lesson on your guided path", 40)
+  }
+  topics.forEach(add)
+  if (!topics.length) {
+    for (const area of intake) {
+      const ch = chapters.find(c => c.slug === TOPIC_TO_CHAPTER[area])
+      if (ch && eligible.has(ch.slug)) addLesson(ch, "You flagged this area in onboarding", 60)
+    }
+  }
+  for (const ch of lessons) {
+    if (readings.length >= 6) break
+    addLesson(ch, "Continue along your guided path", 40)
+  }
+  return readings.slice(0, 8)
 }
 
 /**
@@ -590,49 +633,8 @@ export async function collectAdaptiveSignals(
       drivingQuestionIds: c.drivingMisses,
     })
   }
-  let recommendedChapters = [...recMap.values()]
-    .sort((a, b) => b.priority - a.priority)
-    .slice(0, 8)
-
-  // Cold-start seed: a baseline-only student (official score entered, no
-  // practice attempts yet) has zero weakness signals, and every activity
-  // in the day planner is gated on them — the first two plan weeks
-  // rendered as 14 consecutive rest days. Seed from the intake's
-  // self-reported weak areas first (the wizard promises they shape week
-  // one), then the front of the guided path.
-  if (recommendedChapters.length === 0) {
-    const chapters = getAllChapters()
-    const bySlug = new Map(chapters.map((c) => [c.slug, c]))
-    const seeds: ChapterRecommendation[] = []
-    for (const area of options?.intakeWeakAreas ?? []) {
-      const slug = TOPIC_TO_CHAPTER[area]
-      const ch = slug ? bySlug.get(slug) : undefined
-      if (ch && ch.section !== "General" && !seeds.some((s) => s.chapterSlug === ch.slug)) {
-        seeds.push({
-          chapterSlug: ch.slug,
-          title: ch.title,
-          section: ch.section,
-          reason: "You flagged this area in onboarding",
-          priority: 60,
-          drivingQuestionIds: [],
-        })
-      }
-    }
-    for (const ch of chapters) {
-      if (seeds.length >= 6) break
-      if (ch.section === "General") continue
-      if (seeds.some((s) => s.chapterSlug === ch.slug)) continue
-      seeds.push({
-        chapterSlug: ch.slug,
-        title: ch.title,
-        section: ch.section,
-        reason: "Start of the guided path — practice data will refine this",
-        priority: 40,
-        drivingQuestionIds: [],
-      })
-    }
-    recommendedChapters = seeds
-  }
+  const progress = (userMetadata as { chapter_progress?: unknown } | null)?.chapter_progress
+  const recommendedChapters = adaptiveReadings(progress, [...recMap.values()], options.intakeWeakAreas)
 
   // ---- Score baselines ----
   // Baseline total: the latest official mba.com practice-exam score the
@@ -1260,7 +1262,7 @@ function activitiesForDay(ctx: DayCtx): AdaptiveActivity[] {
       title: ch.title,
       section: ch.section,
       rationale: ch.reason,
-      // Real per-chapter estimate — chapters run 8-90 min and the flat
+      // Chapter length and embedded exercises vary, so the flat
       // 25 both under- and over-budgeted days. Guides (not in the
       // chapter index) keep the old default.
       estimatedMinutes: chapterMinutes(ch.chapterSlug),

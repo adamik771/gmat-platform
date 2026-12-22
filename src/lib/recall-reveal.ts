@@ -24,6 +24,50 @@
 
 export const REVEAL_SENTINEL = "⦙REVEAL⦙"
 
+// Match response cues at sentence boundaries, not the first question mark.
+// Prompts can contain several questions, quoted questions and (a)/(b) labels.
+const responseCues = [
+  /^\((?:Because |Answers?: |Hint: |Fewer topics |The recommendation |Each spaced return |\d\S*: )/,
+  /^If you can (?:say |explain |articulate |trace |picture |classify )/,
+  /^If (?:you (?:wrote|said)|your (?:sentence mentions|answer is)) /,
+  /^(?:Say the mechanism out loud|One sentence|Work it|Articulate the mechanism|Say it out loud): /,
+  /^(?:Articulating the boundary|The items have no identity|Rephrasing helps only|Saying it aloud forces|Putting the reason in your own words|Can you name two independent reasons) /,
+]
+
+function splitReflection(body: string, prefix: string): string {
+  const gap = "\n" + prefix.trimEnd() + "\n" + prefix
+  for (const stop of body.matchAll(/[.!?][")]? +/g)) {
+    const cut = stop.index + stop[0].length
+    let answer = body.slice(cut)
+    if (!responseCues.some(cue => cue.test(answer))) continue
+    const prompt = body.slice(0, cut).trimEnd()
+    // A follow-up exercise gets its own reveal, not a spoiler in the first.
+    const pair = answer.match(/^\((Answers?: .+?)\) (Now apply them: .+)$/)
+    if (pair) {
+      return prompt + gap + REVEAL_SENTINEL + pair[1] + gap + splitReflection(pair[2], prefix)
+    }
+    if (answer.startsWith("(")) {
+      const span = lastTopLevelParen(answer)
+      if (!span) continue
+      if (span.open === 0) answer = answer.slice(1, span.close) + answer.slice(span.close + 1)
+    }
+    // Emphasise the model response inside the surrounding coaching.
+    answer = answer.replace(/^(If you can (?:say|explain(?: it as)?|articulate) )("[^"]+")/, "$1**$2**")
+    if (answer.startsWith("Can you name two independent reasons ")) answer = "Hint: " + answer
+    return prompt + gap + REVEAL_SENTINEL + answer
+  }
+  return body
+}
+
+// Only reading surfaces use this pass. Flashcards use transformRecallChecks
+// directly: their IDs depend on the exact front and back of each recall check.
+export function transformChapterPrompts(md: string): string {
+  return transformRecallChecks(md).replace(
+    /^((?:> *)?)(\*\*Self-explanation prompt\.\*\* +)(.+)$/gm,
+    (_, prefix: string, label: string, body: string) => prefix + label + splitReflection(body, prefix)
+  )
+}
+
 /** Locate the last top-level balanced parenthetical group in `s`, matching
  *  depth so nested parens in the answer (e.g. `(2+1)(1+1)`) stay together. */
 function lastTopLevelParen(s: string): { open: number; close: number } | null {

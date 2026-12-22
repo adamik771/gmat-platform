@@ -8,7 +8,6 @@
   color: #f0f0f0;
 }
 
-.session[data-wide="false"] { max-width: 854px; }
 .session :is(a, button):focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
 .session :is(a, button):not(:disabled) { cursor: pointer; }
 
@@ -198,6 +197,15 @@
 }
 
 /* Use available space after the sidebar, not the window width. */
+@container exam (min-width: 921px) {
+  /* Keep prose readable without narrowing tables or the clickable answer rows. */
+  .session[data-wide="false"] :is(.stem, .choice) :is(p, li) { max-width: 84ch; }
+
+  @media (min-height: 900px) {
+    .session[data-wide="false"] .choice { padding-block: 17px; }
+  }
+}
+
 @container exam (max-width: 920px) {
   .task, .source { padding: 20px; }
   .controls { padding: 12px 20px; gap: 10px; }

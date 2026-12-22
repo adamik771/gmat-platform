@@ -29,32 +29,22 @@ The correct answer is C.
 **takeaway:** When the stem asks for a single value and the choices are sorted numbers, test C first — one substitution either confirms the answer or tells you which half to discard.
 **related_reading:** quant-01-backsolving
 
-## Q2
+## Q54
 **difficulty:** Medium
 **type:** Problem Solving
 **topic:** Backsolving
 
-A rectangular garden is 4 meters longer than it is wide, and its area is 96 square meters. What is the width of the garden, in meters?
+A store sold 30 tickets at either $8 or $13 each. It collected $315 in total. How many $13 tickets did the store sell?
 
-- A) 6
-- B) 7
-- C) 8
-- D) 9
-- E) 10
+- A) 9
+- B) 12
+- C) 15
+- D) 18
+- E) 21
 
 **answer:** C
-**fastest_path:** Plug each width into "width times (width + 4)" and look for the product 96 — no quadratic required.
-**explanation:** The algebraic route is w(w + 4) = 96, which expands to a quadratic. Backsolving skips all of it: each choice is a candidate width, and the length is just width + 4, so you only multiply.
-
-Test the median choice (C), width = 8: length = 8 + 4 = 12, and 8 times 12 = 96. Exact match on the first test.
-
-Had C come out too small, you would move up to D or E; too big, down to A or B.
-
-The correct answer is C.
-**common_trap:** Setting up w^2 + 4w - 96 = 0 and mis-factoring under time pressure. The choices hand you the answer to verify directly.
-**takeaway:** A quadratic word problem with numeric choices is prime backsolving territory — never factor when you can multiply a given number.
-**hint_nudge:** You do not need to solve the quadratic. The choices are candidate widths.
-**hint_strategy:** For each width w, the length is w + 4. Multiply and compare to 96.
+**explanation:** Try the middle choice, 15. That leaves 15 tickets at $8. Each pair brings in $21, so 15 pairs bring in 15 × $21 = $315. That matches exactly. Each extra $13 ticket in place of an $8 ticket would increase revenue by $5, so only 15 can work.
+**common_trap:** A trial value fixes both counts. Subtract it from the total before calculating revenue.
 **related_reading:** quant-01-backsolving
 
 ---
@@ -1229,21 +1219,22 @@ After a 20 percent discount, a backpack sells for 60 dollars. What was the origi
 
 ---
 
-## Q45
+## Q55
 **difficulty:** Medium
 **type:** Problem Solving
 **topic:** Backsolving
 
-A rectangular field is 5 meters longer than it is wide, and its area is 126 square meters. What is the width of the field, in meters?
+A team planned to review 240 files at a constant daily rate. By reviewing 4 more files per day than planned, it finished 5 days early. How many days did the review actually take?
 
-- A) 9
-- B) 10
-- C) 11
-- D) 12
-- E) 13
+- A) 15
+- B) 16
+- C) 20
+- D) 24
+- E) 30
 
 **answer:** A
-**explanation:** The algebraic route is w(w + 5) = 126, a quadratic, but backsolving skips it: each choice is a candidate width and the length is just width + 5, so you only multiply. Testing choice A, width = 9: the length is 9 + 5 = 14, and 9 times 14 = 126, an exact match. Had A come out too small you would move up the list, but the median is not always the answer, and here the smallest choice lands it directly because the product grows quickly with width.
+**explanation:** Start with 20 actual days. The plan would have been 25 days, giving rates of 12 and 9.6. The gap is only 2.4 files per day. A fixed five-day difference creates a bigger rate gap when the durations are shorter. At 16 days the gap is 15 - 240/21, still less than 4. At 15 days, the rates are 240/15 = 16 and 240/20 = 12. The gap is exactly 4.
+**common_trap:** The planned duration is five days longer than the answer choice, not shorter.
 **related_reading:** quant-01-backsolving
 
 ---

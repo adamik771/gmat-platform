@@ -9,6 +9,7 @@ import {
   Target,
 } from "lucide-react"
 import { getAllChapters, getAllGuides } from "@/lib/content"
+import { pickNextChapters } from "@/lib/guided-path"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import { getUserState } from "@/lib/user-state"
 import { daysUntil } from "@/lib/utils"
@@ -1039,7 +1040,7 @@ export default async function ChaptersPage() {
       summary: c.summary ?? "",
       section: c.section,
       href: `/chapters/${c.slug}`,
-      estimatedMinutes: c.estimatedMinutes,
+      estimatedMinutes: c.editorialMinutes,
       estimatedPages: c.estimatedPages,
       // Anchor only once the user actually started the chapter — a fresh
       // chapter opens at the top (hero, summary, then the pretest in order).
@@ -1102,18 +1103,7 @@ export default async function ChaptersPage() {
   const completedCore = interactiveAll.filter((i) => i.isComplete).length
   const startedCore = interactiveAll.filter((i) => i.isStarted).length
 
-  // Resume target — most-recently-touched in-progress chapter, falling
-  // back to the earliest non-complete chapter so first-time users still
-  // see a "Start algebra" CTA on the hero.
-  let resumeItem: ListItem | null = null
-  const inProgressCore = interactiveAll
-    .filter((i) => i.isStarted && !i.isComplete)
-    .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
-  if (inProgressCore.length > 0) {
-    resumeItem = inProgressCore[0]
-  } else {
-    resumeItem = interactiveAll.find((i) => !i.isComplete) ?? null
-  }
+  const resumeItem = pickNextChapters(interactiveAll, item => item.isComplete).nextUp
 
   const sectionStats = (sec: SectionKey) => {
     const items = interactiveAll.filter((i) => i.section === sec)
@@ -1121,9 +1111,7 @@ export default async function ChaptersPage() {
     return { total: items.length, completed }
   }
 
-  // The "current" stop on the guided path — first chapter not yet complete.
-  const currentPathSlug =
-    interactiveAll.find((i) => !i.isComplete)?.slug ?? null
+  const currentPathSlug = resumeItem?.slug ?? null
 
   return (
     <div className="max-w-6xl mx-auto space-y-12">

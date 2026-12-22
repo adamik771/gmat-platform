@@ -20,7 +20,7 @@ import {
   type CalibrationReport,
   type ChapterProgressMap,
 } from "@/lib/calibration"
-import { getAllQuestions } from "@/lib/content"
+import { getQuestionsForHistory } from "@/lib/content"
 import type { Section } from "@/types"
 import {
   PAYWALL_ENABLED,
@@ -268,7 +268,7 @@ export default async function AnalyticsPage() {
       if (chapterProgress || Object.keys(practiceTierTotals).length > 0) {
         calibration = computeCalibration(
           chapterProgress,
-          getAllQuestions(),
+          getQuestionsForHistory(),
           undefined,
           practiceTierTotals,
         )

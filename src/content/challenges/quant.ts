@@ -23,13 +23,14 @@ export const quantChallenges: ChapterChallenge[] = [
   },
   {
     challengeFor: "quant-03-estimation",
+    version: 2,
     section: "Quant",
     topic: "Problem-Solving Strategy",
     type: "Problem Solving",
-    prompt: "Two square plots have areas of 10,201 and 9,997 square metres. A fence goes along one side of each plot. To the nearest centimetre, how much longer is the longer fence? (1 metre = 100 centimetres.)",
-    options: ["101 cm","102 cm","103 cm","104 cm","204 cm"],
-    correctAnswer: 1,
-    explanation: "The longer side is 101 m. The shorter is just below 100 m. How far below? The missing area is 3, so the missing length is 3 divided by the sum of 100 and the shorter side.\n\nThat sum is just under 200. The missing length is therefore just OVER 0.015 m, or 1.5 cm. It is below 3/199 m, so the gap between the fences is just over 101.5 cm. Round up to 102. Treating the shorter side as exactly 100 loses the deciding centimetres.",
+    prompt: "A firm had revenue of $4.98 million and expenses of $4.52 million last year. This year revenue was $5.02 million and expenses were $4.55 million. Profit margin is profit divided by revenue, where profit is revenue minus expenses. Approximately what was the percent increase in profit margin relative to last year?",
+    options: ["0.13%", "0.8%", "1.4%", "2.2%", "3.0%"],
+    correctAnswer: 2,
+    explanation: "Use units of $10,000 to drop the decimals. Last year's margin was 46/498 and this year's was 47/502. To compare them, divide the new margin by the old one. The ratio is (47 × 498) / (46 × 502).\n\nHow far above 1 is that? Write 498 and 502 as 500 minus 2 and 500 plus 2. The numerator exceeds the denominator by 500 - 2 × (47 + 46) = 314. The denominator is about 23,000, so the increase is about 314 / 23,000, or 1.4%.\n\nRounding both revenues to 5 million too early gives 1/46, or 2.2%. That is the increase in profit, not in profit margin.",
   },
   {
     challengeFor: "quant-05-order-and-signed-numbers",
