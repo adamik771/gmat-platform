@@ -12,9 +12,9 @@ import s from "./cards.module.css"
 export default async function FlashcardsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ chapter?: string; today?: string }>
+  searchParams: Promise<{ chapter?: string; today?: string; view?: string }>
 }) {
-  const { chapter: slug, today } = await searchParams
+  const { chapter: slug, today, view } = await searchParams
   const supabase = await createSupabaseServer()
   const {
     data: { user },
@@ -33,7 +33,21 @@ export default async function FlashcardsPage({
   const round = today === "1" && !chapter
   const browse = !chapter && !round
   const { decks, count } = deckPlan(state, now, await getUserTz())
-  const cards = (chapter ? [chapter] : round ? getAllChapters() : [])
+  // Keep the full question text out of the deck directory and review sessions.
+  if (browse) {
+    const library = view === "cards" ? getAllChapters().flatMap(ch =>
+      dueCards(ch, state, now).map(({ id, front, back, sectionId, ready }) => ({
+        id, front, back, sectionId, ready, slug: ch.slug, title: ch.title, section: ch.section,
+      }))
+    ) : undefined
+    return (
+      <div className={s.root}>
+        <h1>Flashcards</h1>
+        <DeckList decks={decks} due={count} library={library} />
+      </div>
+    )
+  }
+  const cards = (chapter ? [chapter] : getAllChapters())
     .flatMap((ch) =>
       dueCards(ch, state, now)
         .filter((c) => !round || c.ready)
@@ -44,24 +58,20 @@ export default async function FlashcardsPage({
   return (
     <div className={s.root}>
       <nav>
-        <Link href={browse ? "/study-plan" : "/study-plan/flashcards"}>
+        <Link href="/study-plan/flashcards">
           <ArrowLeft size={16} />
-          {browse ? "Study plan" : "All decks"}
+          Flashcards
         </Link>
         {chapter && (
           <Link href={"/chapters/" + chapter.slug}>Open chapter</Link>
         )}
       </nav>
-      <h1>{chapter?.title ?? (round ? "Today’s flashcards" : "Flashcards")}</h1>
-      {browse ? (
-        <DeckList decks={decks} due={count} />
-      ) : (
-        <ReviewDeck
-          key={user.id + ":" + (slug ?? "today")}
-          initial={batch}
-          owner={user.id}
-        />
-      )}
+      <h1>{chapter?.title ?? "Today’s flashcards"}</h1>
+      <ReviewDeck
+        key={user.id + ":" + (slug ?? "today")}
+        initial={batch}
+        owner={user.id}
+      />
     </div>
   )
 }

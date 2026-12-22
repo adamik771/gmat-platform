@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronRight,
   RotateCcw,
   Search,
@@ -17,14 +18,26 @@ import rehypeCaretSup from "@/lib/rehype-caret-sup"
 import type { Deck, RecallCard } from "@/lib/study-review"
 import s from "./cards.module.css"
 
-export function DeckList({ decks, due }: { decks: Deck[]; due: number }) {
+type LibraryCard = Omit<RecallCard, "source"> & Pick<Deck, "slug" | "title" | "section"> & { ready: boolean }
+
+function CardText({ text }: { text: string }) {
+  return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]}>{text}</ReactMarkdown>
+}
+
+const pageSize = 20
+export function DeckList({ decks, due, library }: { decks: Deck[]; due: number; library?: LibraryCard[] }) {
   const [filter, choose] = useState("All")
   const [search, find] = useState("")
-  const visible = decks.filter(
-    (d) =>
-      (filter === "All" || d.section === filter) &&
-      d.title.toLowerCase().includes(search.trim().toLowerCase())
-  )
+  const [dueOnly, setDueOnly] = useState(false)
+  const [limit, setLimit] = useState(pageSize)
+  const total = decks.reduce((sum, d) => sum + d.count, 0)
+  const query = search.trim().toLowerCase()
+  const matches = (section: string, text: string, ready: boolean) =>
+    (filter === "All" || section === filter) && (!dueOnly || ready) &&
+    text.toLowerCase().includes(query)
+  const visible = decks.filter(d => matches(d.section, d.title, d.due > 0))
+  const results = library?.filter(c => matches(c.section, c.title + " " + c.front, c.ready))
+  const placeholder = library ? "Search cards or chapters" : "Find a chapter"
   return (
     <>
       {due > 0 && (
@@ -41,30 +54,62 @@ export function DeckList({ decks, due }: { decks: Deck[]; due: number }) {
           <ArrowRight />
         </Link>
       )}
+      <nav className={s.views} aria-label="Flashcard library">
+        <Link href="/study-plan/flashcards" prefetch={false} aria-current={!library ? "page" : undefined}>
+          By chapter <span>{decks.length}</span>
+        </Link>
+        <Link href="/study-plan/flashcards?view=cards" prefetch={false} aria-current={library ? "page" : undefined}>
+          All cards <span>{total}</span>
+        </Link>
+      </nav>
       <div className={s.filters}>
         <div>
           {["All", "Quant", "Verbal", "DI", "General"].map((section) => (
             <button
               key={section}
-              onClick={() => choose(section)}
+              onClick={() => { choose(section); setLimit(pageSize) }}
               aria-pressed={filter === section}
             >
               {section}
             </button>
           ))}
+          <label className={s.due}>
+            <input type="checkbox" checked={dueOnly} onChange={e => {
+              setDueOnly(e.target.checked)
+              setLimit(pageSize)
+            }} />
+            Due now
+          </label>
         </div>
-        <label>
+        <label className={s.search}>
           <Search size={16} />
           <input
-            aria-label="Find a chapter"
+            aria-label={placeholder}
             type="search"
-            placeholder="Find a chapter"
+            placeholder={placeholder}
             value={search}
-            onChange={(e) => find(e.target.value)}
+            onChange={(e) => { find(e.target.value); setLimit(pageSize) }}
           />
         </label>
       </div>
-      {visible.map((deck) => (
+      {results ? results.slice(0, limit).map(card => (
+        <details key={card.slug + ":" + card.id} className={s.lookup}>
+          <summary>
+            <small>{card.section} · {card.title}{card.ready && <b>Due</b>}</small>
+            <CardText text={card.front} />
+            <ChevronDown size={18} aria-hidden />
+          </summary>
+          <div className={s.back}><CardText text={card.back} /></div>
+          <div className={s.links}>
+            <Link prefetch={false} href={"/chapters/" + card.slug + "#" + card.sectionId}>
+              <BookOpen size={15} /> Read section
+            </Link>
+            <Link prefetch={false} href={"/study-plan/flashcards?chapter=" + card.slug}>
+              Study deck <ArrowRight size={15} />
+            </Link>
+          </div>
+        </details>
+      )) : visible.map((deck) => (
         <Link
           key={deck.slug}
           className={s.row}
@@ -86,7 +131,17 @@ export function DeckList({ decks, due }: { decks: Deck[]; due: number }) {
           <ChevronRight size={16} />
         </Link>
       ))}
-      {!visible.length && <p>No matching chapters.</p>}
+      {results && results.length > limit && (
+        <button className={s.more} onClick={() => setLimit(limit + pageSize)}>
+          Show more ({limit} of {results.length}) <ChevronDown size={16} />
+        </button>
+      )}
+      {!(results ?? visible).length && (
+        <div className={s.empty} role="status">
+          {dueOnly ? "No cards due for this selection." : library ? "No matching flashcards." : "No matching chapters."}
+          <button onClick={() => { find(""); choose("All"); setDueOnly(false); setLimit(pageSize) }}>Clear filters</button>
+        </div>
+      )}
     </>
   )
 }
@@ -112,9 +167,10 @@ export function ReviewDeck({
         <h2>
           {initial.length ? "Review complete" : "Today’s review is complete"}
         </h2>
-        <Link href="/study-plan">
-          Back to study plan <ArrowRight size={16} />
-        </Link>
+        <div className={s.links}>
+          <Link href="/study-plan/flashcards"><Layers size={16} /> Flashcards</Link>
+          <Link href="/study-plan">Study plan <ArrowRight size={16} /></Link>
+        </div>
       </section>
     )
   async function rate(known: boolean) {
@@ -159,21 +215,11 @@ export function ReviewDeck({
       <progress value={current} max={initial.length} />
       <section key={card.id} className={s.card} aria-live="polite">
         <div className={s.front}>
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            rehypePlugins={[rehypeCaretSup]}
-          >
-            {card.front}
-          </ReactMarkdown>
+          <CardText text={card.front} />
         </div>
         {face && (
           <div className={s.back}>
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeCaretSup]}
-            >
-              {card.back}
-            </ReactMarkdown>
+            <CardText text={card.back} />
           </div>
         )}
       </section>
