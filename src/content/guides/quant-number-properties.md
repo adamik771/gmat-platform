@@ -187,7 +187,7 @@ Problems involving periodic events (every 8th day, every 12th day). The next sim
 
 ### When to use GCD
 
-Problems requiring the largest shared factor. "The largest square tile that can evenly cover a rectangular area" is the GCD of the rectangle's dimensions.
+To split 48 pens and 36 notebooks into as many identical kits as possible, find the greatest common divisor of 48 and 36. It is 12, so each kit gets 4 pens and 3 notebooks.
 
 ## Even and Odd
 

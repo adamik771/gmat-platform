@@ -39,7 +39,7 @@ The GMAT Focus Edition is the only GMAT that exists now — the legacy test was 
 
 | Section | Questions | Minutes | What lives there |
 |---|---|---|---|
-| Quant | 21 | 45 | Problem Solving only — algebra, arithmetic, number properties, statistics, word problems. No geometry. |
+| Quant | 21 | 45 | Problem Solving only — algebra, arithmetic, number properties, statistics, word problems. |
 | Verbal | 23 | 45 | Critical Reasoning and Reading Comprehension only. Sentence Correction is gone. |
 | Data Insights | 20 | 45 | Five types: Data Sufficiency, Table Analysis, Graphics Interpretation, Two-Part Analysis, Multi-Source Reasoning. |
 
@@ -49,7 +49,7 @@ Three details matter more than they look.
 
 **The on-screen calculator exists only in Data Insights.** Quant is calculator-free: its arithmetic is designed to be done by hand or avoided by reasoning. And the DI calculator is a clue, not a gift — that section is not testing arithmetic.
 
-**Old-test instincts mislead.** If your GMAT stories date from before 2024, recalibrate: the old exam ran about 3 hours 7 minutes, had an essay, tested grammar in Verbal and geometry in Quant. All gone. Data Sufficiency moved out of Quant and into Data Insights.
+**Using older practice material?** Look for Problem Solving in Quant and Data Sufficiency in Data Insights. Verbal now consists of Critical Reasoning and Reading Comprehension.
 
 **Mental model.** This is a short exam with zero filler: roughly two minutes per question, and every question counts toward a section that counts. There is nowhere to hide a weakness.
 

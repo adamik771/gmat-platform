@@ -1,0 +1,55 @@
+/* Measure the available space after the app sidebar. Focus mode omits this grid. */
+@media (min-width: 64rem) {
+  .columns {
+    display: grid;
+    grid-template-columns: clamp(152px, 15.5%, 210px) minmax(0, 1fr) clamp(186px, 19%, 270px);
+    column-gap: clamp(10px, 1.4%, 22px);
+    align-items: start;
+    container: chapter-grid / inline-size;
+  }
+
+  .columns > aside {
+    /* Leave room for the app header and sticky offset on short screens. */
+    max-height: calc(100dvh - 92px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .columns > aside:first-child nav li a {
+    padding-inline: 7px;
+    gap: 7px;
+  }
+
+  .columns > aside:last-child > div {
+    --panel-padding: 15px;
+  }
+
+  .columns > aside:last-child > div > :not(:last-child) {
+    padding: var(--panel-padding);
+    margin-bottom: 12px;
+  }
+
+  .columns > aside:last-child > div > div:last-child > :is(p, a) {
+    padding-inline: var(--panel-padding);
+  }
+
+  .columns .part > header { padding: 17px 20px; }
+  .columns .part > div { padding: 18px 20px; }
+
+  .columns .intro {
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+
+  .columns .intro > div > svg + p { margin-top: 0; }
+  .columns .question > div:first-child { padding: 11px 16px; }
+  .columns .question > div:nth-child(2) { padding: 16px; }
+
+  @container chapter-grid (width < 935px) {
+    .columns > aside:last-child > div { --panel-padding: 12px; }
+    .columns > aside:last-child > div > div:last-child > a { gap: 7px; }
+    .columns .part > :is(header, div) { padding-inline: 12px; }
+    .columns .intro { padding-inline: 10px; }
+    .columns .question > div:is(:first-child, :nth-child(2)) { padding-inline: 11px; }
+  }
+}

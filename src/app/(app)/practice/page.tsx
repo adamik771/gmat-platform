@@ -2,10 +2,12 @@ import { getPracticeChapterGroups, getQuestionSets } from "@/lib/content"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import { collectAdaptiveSignals } from "@/lib/adaptive-plan-engine"
 import { gatherFlaggedQuestionIds } from "@/lib/mock"
-import { getUserState } from "@/lib/user-state"
+import { loadSelectionState } from "@/lib/practice-exposure-data"
+import { loadChapterAttempts, type ChapterAttempt } from "@/lib/practice-history"
+import { practiceContinuation, type PracticeContinuation } from "@/lib/practice-resume"
 import {
   PAYWALL_ENABLED,
-  getPlanTierForUser,
+  effectiveTierForUser,
   practiceTestsAllowed,
 } from "@/lib/entitlements"
 import PracticeClient, { type PracticeRecommendation } from "./PracticeClient"
@@ -20,25 +22,28 @@ export default async function PracticePage() {
   // surfaces, mapped to the topic-set the topicSlug points at. These still link
   // to the topic-based session route (resolved alongside chapter-test slugs).
   // Failure here is non-fatal: the page renders without recommendations.
-  const knownSlugs = new Set(getQuestionSets().map((s) => s.slug))
+  const topics = getQuestionSets().map(({ slug, topic }) => ({ slug, topic }))
+  const knownSlugs = new Set(topics.map((s) => s.slug))
+  let userId = ""
+  let active: PracticeContinuation | null = null
+  let historyIncomplete = true
+  let stateUnavailable = true
   let recommendations: PracticeRecommendation[] = []
   let targetScore: number | null = null
   // How many tests per chapter are unlocked. null = no locking (paywall off):
   // the list renders every test as before. A number means lock tests beyond
   // that index (free accounts when the paywall is on).
-  let lockTestsBeyond: number | null = null
+  let lockTestsBeyond: number | null = PAYWALL_ENABLED ? practiceTestsAllowed("free") : null
   // test.id (`ch-<chapterSlug>-t<n>`) -> latest attempt summary, so the test
   // row shows "Review" + last score instead of "Start" (beta feedback).
-  const attemptsBySlug: Record<
-    string,
-    { lastCorrect: number; lastTotal: number; attempts: number }
-  > = {}
+  let attemptsBySlug: Record<string, ChapterAttempt> = {}
   try {
     const supabase = await createSupabaseServer()
     const {
       data: { user },
     } = await supabase.auth.getUser()
     if (user) {
+      userId = user.id
       const rawTarget = user.user_metadata?.target_score as number | null | undefined
       targetScore =
         typeof rawTarget === "number" &&
@@ -47,20 +52,24 @@ export default async function PracticePage() {
         rawTarget <= 805
           ? rawTarget
           : null
-      if (PAYWALL_ENABLED) {
-        const tier = await getPlanTierForUser(supabase, user.id)
+      const selection = loadSelectionState(supabase, user)
+      const [tier, { state, errored }, history, signals] = await Promise.all([
+        PAYWALL_ENABLED ? effectiveTierForUser(supabase, user, new Date()) : null,
+        selection,
+        loadChapterAttempts(supabase, user.id),
+        selection.then(({ state, errored }) => errored ? null : collectAdaptiveSignals(
+          supabase, user.id, state, { flaggedQuestionIds: gatherFlaggedQuestionIds(state) }
+        )).catch(() => null),
+      ])
+      stateUnavailable = errored
+      active = practiceContinuation(state.active_practice, user.id)
+      attemptsBySlug = history.attempts
+      historyIncomplete = history.incomplete
+      if (PAYWALL_ENABLED && tier) {
         const allowed = practiceTestsAllowed(tier)
         lockTestsBeyond = Number.isFinite(allowed) ? allowed : null
       }
-      const state = await getUserState(supabase, user)
-      const flaggedQuestionIds = gatherFlaggedQuestionIds(state)
-      const signals = await collectAdaptiveSignals(
-        supabase,
-        user.id,
-        state,
-        { flaggedQuestionIds }
-      )
-      recommendations = signals.topWeakSubskills
+      recommendations = (signals?.topWeakSubskills ?? [])
         .filter((w) => !!w.setSlug && knownSlugs.has(w.setSlug))
         .slice(0, 3)
         .map((w) => ({
@@ -70,35 +79,18 @@ export default async function PracticePage() {
           section: w.section,
           misses: w.misses,
         }))
-
-      // Attempted chapter tests + latest score. Latest-first so the first row
-      // per slug is the most recent attempt; bounded read.
-      const { data: testSessions } = await supabase
-        .from("practice_sessions")
-        .select("slug, correct_count, total_questions, created_at")
-        .eq("user_id", user.id)
-        .like("slug", "ch-%")
-        .order("created_at", { ascending: false })
-        .limit(2000)
-      for (const s of testSessions ?? []) {
-        const slug = s.slug as string
-        if (attemptsBySlug[slug]) {
-          attemptsBySlug[slug].attempts += 1
-        } else {
-          attemptsBySlug[slug] = {
-            lastCorrect: (s.correct_count as number | null) ?? 0,
-            lastTotal: (s.total_questions as number | null) ?? 0,
-            attempts: 1,
-          }
-        }
-      }
     }
   } catch {
-    // Signals unavailable — render without recommendations.
+    // Leave results marked unavailable if the underlying account read failed.
   }
 
   return (
     <PracticeClient
+      userId={userId}
+      active={active}
+      topics={topics}
+      historyIncomplete={historyIncomplete}
+      stateUnavailable={stateUnavailable}
       chapterGroups={chapterGroups}
       recommendations={recommendations}
       targetScore={targetScore}

@@ -5,7 +5,9 @@ import SectionWrapper from "@/components/shared/SectionWrapper"
 import FAQAccordion from "@/components/marketing/FAQAccordion"
 import JsonLd from "@/components/seo/JsonLd"
 import { faqPageLd } from "@/lib/structured-data"
-import { PAYWALL_ENABLED } from "@/lib/entitlements"
+import { PAYWALL_ENABLED, TRIAL_DAYS } from "@/lib/entitlements"
+import { CHAPTER_COUNT_CLAIM } from "@/lib/site"
+import { paymentMethodsHelp, TRIAL_END_HELP } from "@/lib/payment-options"
 
 export const metadata: Metadata = {
   title: "FAQ",
@@ -31,7 +33,7 @@ const categories: FAQCategory[] = [
       {
         question: "Who is Zakarian GMAT designed for?",
         answer:
-          "This system is built for serious MBA candidates who want a structured, data-driven approach — not a content library to wade through. It's especially effective for working professionals on a 12-16 week timeline, non-native English speakers, and people without a technical background who struggle with Quant.",
+          "This system is built for serious MBA and business master's candidates, including applicants to MiM, Master in Finance, Banking and Finance, Business Analytics, and related graduate business programmes. It is for candidates who want a structured, data-driven approach — not a content library to wade through — and is especially attentive to working professionals, non-native English speakers, and people without a technical background who struggle with Quant.",
       },
       {
         question: "Do I need a math background?",
@@ -66,8 +68,8 @@ const categories: FAQCategory[] = [
       {
         question: "What do I get with a free account?",
         answer: PAYWALL_ENABLED
-          ? "The free tier covers all 50+ chapters, the first practice test in each chapter, the adaptive study plan, and the error log — a genuine working slice of the system. Full-length mock exams, the full analytics, the spaced review queue, the custom test builder, unlimited practice, and the AI tutor are on the paid plans. No credit card required at signup."
-          : "Full access to everything: all 50+ chapters, the full question bank, the error log, the adaptive study plan, the spaced review queue, mock exams, the AI tutor, and the offline PWA. No credit card required at signup.",
+          ? `Every new account starts a free ${TRIAL_DAYS}-day trial with full access to everything — all ${CHAPTER_COUNT_CLAIM} chapters, the full question bank, the error log, the adaptive study plan, the spaced review queue, mock exams, and the AI tutor. No credit card required at signup.`
+          : `A free 7-day trial with full access to everything: all ${CHAPTER_COUNT_CLAIM} chapters, the full question bank, the error log, the adaptive study plan, the spaced review queue, mock exams, the AI tutor, and the offline PWA. No credit card required at signup.`,
       },
       {
         question: "Do I need a credit card to sign up?",
@@ -76,9 +78,7 @@ const categories: FAQCategory[] = [
       },
       {
         question: "Will my free access expire after a set number of days?",
-        answer: PAYWALL_ENABLED
-          ? "No. The free tier is permanent — there's no time-boxed trial, no countdown, and nothing to cancel. Paid plans are a one-time payment that unlocks the rest (full-length mocks, the full analytics, the spaced review queue, the custom test builder, unlimited practice, and the AI tutor), with a 14-day money-back guarantee. What's free stays free."
-          : "No. There's no time-boxed trial — the platform is free to use while it's in beta, with no countdown and nothing to cancel. If paid plans are introduced later, any change to what's free will be made clear in advance.",
+        answer: TRIAL_END_HELP,
       },
       {
         question: "How does the platform know where I'm starting from?",
@@ -108,7 +108,7 @@ const categories: FAQCategory[] = [
       {
         question: "How does the GMAT Focus 205-805 scale compare to my old GMAT score?",
         answer:
-          "The two scales are not directly comparable — GMAC deliberately offset them. Roughly: Focus 705 ≈ Old 730, Focus 695 ≈ Old 720, Focus 645 ≈ Old 680. Use the score converter at /score-converter for any specific score.",
+          "The two scales are not directly comparable, and GMAC's official table often links one score to a range. In the July 2025 table, Focus 705 links to old 750, Focus 695 links to old 740-750, and Focus 645 links to old 690-700. Use the score converter for the complete official lookup.",
       },
     ],
   },
@@ -118,7 +118,7 @@ const categories: FAQCategory[] = [
       {
         question: "How is the curriculum structured?",
         answer:
-          "50+ chapters covering every GMAT Focus topic across Quant, Verbal, and Data Insights. Each chapter has a pre-test (~2 questions), 6-9 reading sections with in-chapter recall checks, and a graded problem set across easy / medium / hard tiers.",
+          `${CHAPTER_COUNT_CLAIM} chapters covering every GMAT Focus topic across Quant, Verbal, and Data Insights. Each chapter has a pre-test (~2 questions), 6-9 reading sections with in-chapter recall checks, and a graded problem set across easy / medium / hard tiers.`,
       },
       {
         question: "Can I skip chapters I already know?",
@@ -153,7 +153,7 @@ const categories: FAQCategory[] = [
       {
         question: "Will my Verbal score realistically improve?",
         answer:
-          "Yes. The biggest myth is that Verbal is 'easier for native speakers.' The actual disadvantage is comprehension speed, not comprehension itself — and speed is fixable with the structural-skim approach. Non-native students who run the loop typically close 60-80% of the Verbal gap in 12 weeks.",
+          "Yes. The biggest myth is that Verbal is 'easier for native speakers.' The actual disadvantage is comprehension speed, not comprehension itself — and speed is trainable with the structural-skim approach. That is the exact gap Adam closed as a non-native speaker on the way from 565 to 735. The platform doesn't quote average improvement figures until they're verified from real students — your own mock-to-mock trend is the number that matters.",
       },
       {
         question: "Was Sentence Correction removed from the GMAT Focus Edition?",
@@ -212,23 +212,22 @@ const categories: FAQCategory[] = [
     items: [
       {
         question: "What payment methods do you accept?",
-        answer:
-          "All major credit and debit cards via Stripe. Bank transfer is available for Coaching and Intensive packages on request.",
+        answer: paymentMethodsHelp(),
       },
       {
         question: "Can I pay in installments?",
         answer:
-          "Installment plans are available for the Coaching and Intensive packages. Email us to set up a 2-payment or 4-payment schedule.",
+          "For Coaching and Intensive, ask Adam whether a 2-payment or 4-payment schedule is currently available. Confirm the total price, dates and terms before making a payment.",
       },
       {
         question: "What is your refund policy?",
         answer:
-          "Every plan includes a 14-day money-back guarantee, no questions asked. Coaching and Intensive packages have additional terms once the program starts. See /refund for the full conditions of each.",
+          "Self-Study and Self-Study + Mentorship include a 14-day money-back guarantee, no questions asked. Coaching and Intensive are refundable in full any time before your first session; after that, package terms apply — see /refund for the exact conditions of each.",
       },
       {
         question: "Are prices in USD?",
         answer:
-          "Yes. All prices are listed in U.S. dollars. Currency conversion happens at your card issuer's exchange rate at the time of charge.",
+          "Yes. Listed prices are in U.S. dollars. Confirm the payment currency and any conversion or transfer fees with your payment provider before paying.",
       },
     ],
   },
@@ -238,7 +237,7 @@ const allItems: FAQItem[] = categories.flatMap((c) => c.items)
 
 export default function FAQPage() {
   return (
-    <div style={{ backgroundColor: "#0A0A0A" }}>
+    <div style={{ backgroundColor: "var(--public-bg,#0A0A0A)" }}>
       <JsonLd data={faqPageLd({ questions: allItems })} />
       {/* Hero */}
       <section className="relative pt-32 pb-20 overflow-hidden">
@@ -246,7 +245,7 @@ export default function FAQPage() {
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              "radial-gradient(ellipse 90% 55% at 50% -5%, rgba(201,168,76,0.16) 0%, transparent 60%)",
+              "radial-gradient(ellipse 90% 55% at 50% -5%, var(--public-tint,rgba(201,168,76,0.16)) 0%, transparent 60%)",
           }}
           aria-hidden
         />
@@ -258,7 +257,7 @@ export default function FAQPage() {
           <div className="inline-flex items-center gap-3 mb-5">
             <p
               className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-              style={{ color: "#C9A84C" }}
+              style={{ color: "var(--public-accent,#C9A84C)" }}
             >
               FAQ
             </p>
@@ -266,18 +265,18 @@ export default function FAQPage() {
               className="h-px w-12"
               style={{
                 background:
-                  "linear-gradient(to right, rgba(201,168,76,0.3), transparent)",
+                  "linear-gradient(to right, var(--public-accent-line,rgba(201,168,76,0.3)), transparent)",
               }}
               aria-hidden
             />
           </div>
-          <h1 className="font-display text-4xl sm:text-6xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.02] mb-6">
+          <h1 className="font-display text-4xl sm:text-6xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-[-0.02em] leading-[1.02] mb-6">
             Questions,{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
+            <span className="font-display-italic" style={{ color: "var(--public-accent,#C9A84C)" }}>
               answered.
             </span>
           </h1>
-          <p className="text-[16px] sm:text-[17px] text-[#C0C0C0] leading-relaxed max-w-xl mx-auto">
+          <p className="text-[16px] sm:text-[17px] text-[color:var(--public-body,#C0C0C0)] leading-relaxed max-w-xl mx-auto">
             {allItems.length} of the questions we hear most often — about the
             curriculum, getting started, your baseline, billing,
             non-native speakers, and the AI tutor. If you don&apos;t find it
@@ -294,14 +293,14 @@ export default function FAQPage() {
               <div className="flex items-center gap-3 mb-5">
                 <span
                   className="font-display text-[11px] font-semibold tabular-nums"
-                  style={{ color: "rgba(201,168,76,0.55)" }}
+                  style={{ color: "var(--public-accent-line,rgba(201,168,76,0.55))" }}
                   aria-hidden
                 >
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <p
                   className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-                  style={{ color: "#C9A84C" }}
+                  style={{ color: "var(--public-accent,#C9A84C)" }}
                 >
                   {category.title}
                 </p>
@@ -309,12 +308,12 @@ export default function FAQPage() {
                   className="h-px flex-1"
                   style={{
                     background:
-                      "linear-gradient(to right, rgba(201,168,76,0.3), transparent)",
+                      "linear-gradient(to right, var(--public-accent-line,rgba(201,168,76,0.3)), transparent)",
                   }}
                   aria-hidden
                 />
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-6">
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-[-0.02em] leading-[1.05] mb-6">
                 {category.title}
               </h2>
               <FAQAccordion items={category.items} />
@@ -326,13 +325,13 @@ export default function FAQPage() {
       {/* Final CTA */}
       <section
         className="relative py-28 overflow-hidden"
-        style={{ backgroundColor: "#050505" }}
+        style={{ backgroundColor: "var(--public-surface,#050505)" }}
       >
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              "radial-gradient(ellipse 70% 70% at 50% 100%, rgba(201,168,76,0.14) 0%, transparent 65%)",
+              "radial-gradient(ellipse 70% 70% at 50% 100%, var(--public-tint,rgba(201,168,76,0.14)) 0%, transparent 65%)",
           }}
           aria-hidden
         />
@@ -341,20 +340,20 @@ export default function FAQPage() {
           aria-hidden
         />
         <div className="relative max-w-3xl mx-auto text-center px-4">
-          <h2 className="font-display text-3xl sm:text-5xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-5">
+          <h2 className="font-display text-3xl sm:text-5xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-[-0.02em] leading-[1.05] mb-5">
             Still have{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
+            <span className="font-display-italic" style={{ color: "var(--public-accent,#C9A84C)" }}>
               questions?
             </span>
           </h2>
-          <p className="text-[15px] sm:text-[17px] text-[#888888] leading-relaxed mb-10">
+          <p className="text-[15px] sm:text-[17px] text-[color:var(--public-muted,#888888)] leading-relaxed mb-10">
             Book a free 20-minute call and we&apos;ll answer anything the FAQ didn&apos;t
             cover.
           </p>
           <Link
             href="/contact"
             className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:opacity-90 hover:scale-[1.02]"
-            style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
+            style={{ backgroundColor: "var(--public-action,#C9A84C)", color: "var(--public-on-accent,#0A0A0A)" }}
           >
             Contact us
             <ArrowRight className="w-4 h-4" />

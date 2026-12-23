@@ -2,14 +2,21 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, Calculator, RotateCcw } from "lucide-react"
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calculator,
+  ExternalLink,
+  RotateCcw,
+} from "lucide-react"
 import {
   bandForPercentile,
-  convertFocusSectionToOldSection,
   convertFocusToOld,
-  convertOldSectionToFocusSection,
   convertOldToFocus,
-  getAnchors,
+  formatPercentileRange,
+  formatScoreRange,
+  GMAC_CONCORDANCE_PUBLISHED,
+  GMAC_CONCORDANCE_SOURCE_URL,
   type ScoreScale,
 } from "@/lib/score-conversion"
 import LeadCapture from "@/components/marketing/LeadCapture"
@@ -20,7 +27,6 @@ const OLD_STEP = 10
 export default function ScoreConverterClient() {
   const [direction, setDirection] = useState<ScoreScale>("focus")
   const [score, setScore] = useState<number>(direction === "focus" ? 705 : 720)
-  const [section, setSection] = useState<number | "">("")
 
   const isFocusInput = direction === "focus"
   const inputMin = isFocusInput ? 205 : 200
@@ -31,37 +37,30 @@ export default function ScoreConverterClient() {
     ? convertFocusToOld(score)
     : convertOldToFocus(score)
 
-  const sectionConversion =
-    section === ""
-      ? null
-      : isFocusInput
-        ? {
-            equivalent: convertFocusSectionToOldSection(Number(section)),
-            label: `Old per-section equivalent (6-51 scale)`,
-          }
-        : {
-            equivalent: convertOldSectionToFocusSection(Number(section)),
-            label: `Focus per-section equivalent (60-90 scale)`,
-          }
-
-  const band = bandForPercentile(totalConversion.percentile)
-  const anchors = getAnchors()
+  const band = bandForPercentile(totalConversion.minPercentile)
+  const equivalentLabel = formatScoreRange(
+    totalConversion.minEquivalent,
+    totalConversion.maxEquivalent
+  )
+  const percentileLabel = formatPercentileRange(
+    totalConversion.minPercentile,
+    totalConversion.maxPercentile
+  )
 
   function flip() {
     const newDirection: ScoreScale = isFocusInput ? "old" : "focus"
-    // When flipping, swap input value to the previous result so the user
-    // sees a continuous bidirectional conversion rather than a reset.
-    setScore(totalConversion.equivalent)
+    // The official mapping can be a range. Use a real linked score near the
+    // middle of that range rather than an interpolated value.
+    setScore(totalConversion.representativeEquivalent)
     setDirection(newDirection)
-    setSection("")
   }
 
   return (
-    <div style={{ backgroundColor: "#0A0A0A" }}>
+    <div style={{ backgroundColor: "var(--public-bg,#0A0A0A)" }}>
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-28 pb-20">
         <Link
           href="/blog/gmat-focus-vs-old-gmat-whats-changed"
-          className="inline-flex items-center gap-1.5 text-[12px] text-[#888888] hover:text-[#F0F0F0] transition-colors mb-8"
+          className="inline-flex items-center gap-1.5 text-[12px] text-[color:var(--public-muted,#888888)] hover:text-[color:var(--public-ink,#F0F0F0)] transition-colors mb-8"
         >
           <ArrowLeft className="w-3 h-3" />
           Read the full Focus vs old GMAT explainer
@@ -69,23 +68,21 @@ export default function ScoreConverterClient() {
 
         <header className="mb-10">
           <div className="inline-flex items-center gap-2 mb-5">
-            <Calculator className="w-4 h-4" style={{ color: "#C9A84C" }} />
-            <p className="text-[10px] uppercase tracking-[0.22em] text-[#C9A84C] font-semibold">
+            <Calculator className="w-4 h-4" style={{ color: "var(--public-accent,#C9A84C)" }} />
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--public-accent,#C9A84C)] font-semibold">
               Free tool
             </p>
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-5">
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-[-0.02em] leading-[1.05] mb-5">
             GMAT score converter:{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
+            <span className="font-display-italic" style={{ color: "var(--public-accent,#C9A84C)" }}>
               Focus ↔ old test.
             </span>
           </h1>
-          <p className="text-[16px] text-[#C0C0C0] leading-relaxed max-w-2xl">
-            Translate a GMAT Focus score (205&ndash;805) into the
-            equivalent legacy-test score (200&ndash;800), or vice versa.
-            Based on the official GMAC concordance anchors with linear
-            interpolation between them. Approximate by design &mdash; the
-            two scales are not arithmetically interchangeable.
+          <p className="text-[16px] text-[color:var(--public-body,#C0C0C0)] leading-relaxed max-w-2xl">
+            Look up the score or score range linked by GMAC&apos;s official
+            concordance. The two exams use different score bins, so one score
+            can legitimately map to several scores on the other scale.
           </p>
         </header>
 
@@ -99,12 +96,12 @@ export default function ScoreConverterClient() {
             className="flex-1 px-4 py-3 rounded-xl text-sm font-semibold transition-all border"
             style={{
               borderColor: isFocusInput
-                ? "rgba(201,168,76,0.4)"
-                : "rgba(255,255,255,0.08)",
+                ? "var(--public-accent-line,rgba(201,168,76,0.4))"
+                : "var(--public-line,rgba(255,255,255,0.08))",
               backgroundColor: isFocusInput
-                ? "rgba(201,168,76,0.08)"
-                : "#0D0D0D",
-              color: isFocusInput ? "#C9A84C" : "#888888",
+                ? "var(--public-tint,rgba(201,168,76,0.08))"
+                : "var(--public-surface,#0D0D0D)",
+              color: isFocusInput ? "var(--public-accent,#C9A84C)" : "var(--public-muted,#888888)",
             }}
           >
             Focus → Old
@@ -117,12 +114,12 @@ export default function ScoreConverterClient() {
             className="flex-1 px-4 py-3 rounded-xl text-sm font-semibold transition-all border"
             style={{
               borderColor: !isFocusInput
-                ? "rgba(201,168,76,0.4)"
-                : "rgba(255,255,255,0.08)",
+                ? "var(--public-accent-line,rgba(201,168,76,0.4))"
+                : "var(--public-line,rgba(255,255,255,0.08))",
               backgroundColor: !isFocusInput
-                ? "rgba(201,168,76,0.08)"
-                : "#0D0D0D",
-              color: !isFocusInput ? "#C9A84C" : "#888888",
+                ? "var(--public-tint,rgba(201,168,76,0.08))"
+                : "var(--public-surface,#0D0D0D)",
+              color: !isFocusInput ? "var(--public-accent,#C9A84C)" : "var(--public-muted,#888888)",
             }}
           >
             Old → Focus
@@ -131,7 +128,7 @@ export default function ScoreConverterClient() {
             type="button"
             onClick={flip}
             aria-label="Swap direction and use the converted result as the new input"
-            className="px-3 py-3 rounded-xl border border-white/[0.08] bg-[#0D0D0D] text-[#888888] hover:text-[#C9A84C] hover:border-white/[0.16] transition-all"
+            className="px-3 py-3 rounded-xl border border-[var(--public-line,rgba(255,255,255,0.08))] bg-[var(--public-surface,#0D0D0D)] text-[color:var(--public-muted,#888888)] hover:text-[color:var(--public-accent,#C9A84C)] hover:border-[var(--public-line,rgba(255,255,255,0.16))] transition-all"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
@@ -141,17 +138,17 @@ export default function ScoreConverterClient() {
         <div
           className="p-6 sm:p-8 rounded-2xl border overflow-hidden relative"
           style={{
-            borderColor: "rgba(201,168,76,0.28)",
-            backgroundColor: "#111111",
+            borderColor: "var(--public-accent-line,rgba(201,168,76,0.28))",
+            backgroundColor: "var(--public-surface,#111111)",
             boxShadow:
-              "0 0 80px rgba(201,168,76,0.1), inset 0 1px 0 rgba(255,255,255,0.04)",
+              "0 0 80px var(--public-tint,rgba(201,168,76,0.1)), inset 0 1px 0 var(--public-line,rgba(255,255,255,0.04))",
           }}
         >
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                "radial-gradient(ellipse 70% 80% at 100% 0%, rgba(201,168,76,0.08) 0%, transparent 60%)",
+                "radial-gradient(ellipse 70% 80% at 100% 0%, var(--public-tint,rgba(201,168,76,0.08)) 0%, transparent 60%)",
             }}
             aria-hidden
           />
@@ -161,7 +158,7 @@ export default function ScoreConverterClient() {
             <div>
               <label
                 htmlFor="score-input"
-                className="block text-[10px] uppercase tracking-[0.22em] font-semibold text-[#888888] mb-3"
+                className="block text-[10px] uppercase tracking-[0.22em] font-semibold text-[color:var(--public-muted,#888888)] mb-3"
               >
                 {isFocusInput
                   ? "Your Focus score (205-805)"
@@ -178,9 +175,9 @@ export default function ScoreConverterClient() {
                   const v = parseInt(e.target.value, 10)
                   if (!isNaN(v)) setScore(v)
                 }}
-                className="w-full px-5 py-4 rounded-xl text-3xl font-display font-semibold tabular-nums text-[#F0F0F0] border border-white/[0.08] bg-[#0A0A0A] outline-none focus:ring-2 focus:ring-[#C9A84C]/30 focus:border-[#C9A84C]/40 transition-all"
+                className="w-full px-5 py-4 rounded-xl text-3xl font-display font-semibold tabular-nums text-[color:var(--public-ink,#F0F0F0)] border border-[var(--public-line,rgba(255,255,255,0.08))] bg-[var(--public-bg,#0A0A0A)] outline-none focus:ring-2 focus:ring-[var(--public-accent,#C9A84C)]/30 focus:border-[color:var(--public-accent-line,#C9A84C)]/40 transition-all"
               />
-              <p className="text-[11px] text-[#555555] mt-2">
+              <p className="text-[11px] text-[color:var(--public-muted,#555555)] mt-2">
                 Range: {inputMin}&ndash;{inputMax}, snap to {tick}-point
                 increments.
               </p>
@@ -188,192 +185,137 @@ export default function ScoreConverterClient() {
 
             {/* Result */}
             <div>
-              <label className="block text-[10px] uppercase tracking-[0.22em] font-semibold text-[#888888] mb-3">
+              <label className="block text-[10px] uppercase tracking-[0.22em] font-semibold text-[color:var(--public-muted,#888888)] mb-3">
                 {isFocusInput
-                  ? "Old GMAT equivalent (200-800)"
-                  : "Focus equivalent (205-805)"}
+                  ? "Linked old GMAT score(s)"
+                  : "Linked current GMAT score(s)"}
               </label>
               <div
                 className="px-5 py-4 rounded-xl border"
                 style={{
-                  borderColor: "rgba(201,168,76,0.32)",
-                  backgroundColor: "rgba(201,168,76,0.06)",
+                  borderColor: "var(--public-accent-line,rgba(201,168,76,0.32))",
+                  backgroundColor: "var(--public-tint,rgba(201,168,76,0.06))",
                 }}
               >
                 <span
                   className="font-display text-3xl font-semibold tabular-nums"
-                  style={{ color: "#C9A84C" }}
+                  style={{ color: "var(--public-accent,#C9A84C)" }}
                 >
-                  ≈ {totalConversion.equivalent}
+                  {equivalentLabel}
                 </span>
               </div>
-              <p className="text-[11px] text-[#888888] mt-2">
-                Approximate &mdash; based on official GMAC concordance.
+              <p className="text-[11px] text-[color:var(--public-muted,#888888)] mt-2">
+                Official linked{" "}
+                {totalConversion.equivalents.length === 1 ? "score" : "range"};
+                no interpolation.
               </p>
             </div>
           </div>
 
           {/* Percentile + band */}
-          <div className="relative mt-7 pt-7 border-t border-white/[0.06] grid sm:grid-cols-3 gap-4">
+          <div className="relative mt-7 pt-7 border-t border-[var(--public-line,rgba(255,255,255,0.06))] grid sm:grid-cols-3 gap-4">
             <div>
-              <p className="text-[10px] uppercase tracking-[0.22em] font-semibold text-[#888888] mb-2">
-                Approx. percentile
+              <p className="text-[10px] uppercase tracking-[0.22em] font-semibold text-[color:var(--public-muted,#888888)] mb-2">
+                Official percentile
               </p>
               <p
                 className="font-display text-2xl font-semibold tabular-nums"
-                style={{ color: "#F0F0F0" }}
+                style={{ color: "var(--public-ink,#F0F0F0)" }}
               >
-                {totalConversion.percentile}
-                <span className="text-[#888888] text-base font-normal">
-                  {" "}
-                  / 100
-                </span>
+                {percentileLabel}
               </p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.22em] font-semibold text-[#888888] mb-2">
+              <p className="text-[10px] uppercase tracking-[0.22em] font-semibold text-[color:var(--public-muted,#888888)] mb-2">
                 Band
               </p>
               <p
                 className="font-display text-2xl font-semibold"
-                style={{ color: "#C9A84C" }}
+                style={{ color: "var(--public-accent,#C9A84C)" }}
               >
                 {band}
               </p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.22em] font-semibold text-[#888888] mb-2">
+              <p className="text-[10px] uppercase tracking-[0.22em] font-semibold text-[color:var(--public-muted,#888888)] mb-2">
                 Use this as
               </p>
-              <p className="text-[13px] text-[#C0C0C0] leading-snug">
-                A rough target translation. Admissions reviews look at
-                the actual score &amp; percentile from your test report.
+              <p className="text-[13px] text-[color:var(--public-body,#C0C0C0)] leading-snug">
+                A concordance reference. Schools still receive the actual
+                score and percentile shown on your report.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Per-section converter */}
-        <div className="mt-10">
-          <h2 className="font-display text-xl font-semibold text-[#F0F0F0] tracking-tight mb-3">
-            Per-section conversion (optional)
-          </h2>
-          <p className="text-[14px] text-[#C0C0C0] leading-relaxed mb-5 max-w-2xl">
-            Focus per-section scores run 60&ndash;90; old-test per-section
-            scores ran 6&ndash;51. The mapping is roughly linear between
-            endpoints, so a single section value below converts directly.
-          </p>
-          <div className="grid sm:grid-cols-2 gap-4 max-w-xl">
-            <div>
-              <label
-                htmlFor="section-input"
-                className="block text-[10px] uppercase tracking-[0.22em] font-semibold text-[#888888] mb-2"
-              >
-                {isFocusInput
-                  ? "Per-section (60-90)"
-                  : "Per-section (6-51)"}
-              </label>
-              <input
-                id="section-input"
-                type="number"
-                min={isFocusInput ? 60 : 6}
-                max={isFocusInput ? 90 : 51}
-                value={section}
-                onChange={(e) => {
-                  const v = e.target.value
-                  if (v === "") {
-                    setSection("")
-                    return
-                  }
-                  const n = parseInt(v, 10)
-                  if (!isNaN(n)) setSection(n)
-                }}
-                placeholder="Enter a section score"
-                className="w-full px-4 py-3 rounded-xl text-lg font-display font-semibold tabular-nums text-[#F0F0F0] placeholder-[#555555] border border-white/[0.08] bg-[#0A0A0A] outline-none focus:ring-2 focus:ring-[#C9A84C]/30 focus:border-[#C9A84C]/40 transition-all"
-              />
-            </div>
-            <div>
-              <p className="block text-[10px] uppercase tracking-[0.22em] font-semibold text-[#888888] mb-2">
-                {sectionConversion?.label ??
-                  (isFocusInput
-                    ? "Old per-section equivalent (6-51)"
-                    : "Focus per-section equivalent (60-90)")}
-              </p>
-              <div
-                className="px-4 py-3 rounded-xl border"
-                style={{
-                  borderColor: "rgba(201,168,76,0.16)",
-                  backgroundColor: "#0D0D0D",
-                  minHeight: "53px",
-                }}
-              >
-                {sectionConversion ? (
-                  <span
-                    className="font-display text-lg font-semibold tabular-nums"
-                    style={{ color: "#C9A84C" }}
-                  >
-                    ≈ {sectionConversion.equivalent}
-                  </span>
-                ) : (
-                  <span className="text-[14px] text-[#555555]">—</span>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Anchor reference table */}
+        {/* Exact rows used for the selected score */}
         <div className="mt-12">
-          <h2 className="font-display text-xl font-semibold text-[#F0F0F0] tracking-tight mb-3">
-            Reference: GMAC concordance anchors
+          <h2 className="font-display text-xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-tight mb-3">
+            Official rows for this score
           </h2>
-          <p className="text-[14px] text-[#C0C0C0] leading-relaxed mb-5 max-w-2xl">
-            The converter interpolates between these anchor points.
-            Direct lookup at any anchor matches the official concordance;
-            scores in between are linear approximations.
+          <p className="text-[14px] text-[color:var(--public-body,#C0C0C0)] leading-relaxed mb-5 max-w-2xl">
+            These are the exact linked rows used above. GMAC explains that
+            ranges occur because the exams have different score-bin sizes and
+            observed frequencies.
           </p>
           <div
-            className="overflow-x-auto rounded-xl border border-white/[0.08]"
-            style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03)" }}
+            className="overflow-x-auto rounded-xl border border-[var(--public-line,rgba(255,255,255,0.08))]"
+            style={{ boxShadow: "inset 0 1px 0 var(--public-line,rgba(255,255,255,0.03))" }}
           >
             <table className="w-full text-sm">
               <thead>
-                <tr style={{ backgroundColor: "#0F0F0F" }}>
-                  <th className="py-3 px-4 text-left text-[10px] uppercase tracking-[0.18em] text-[#888888] font-semibold">
+                <tr style={{ backgroundColor: "var(--public-surface,#0F0F0F)" }}>
+                  <th className="py-3 px-4 text-left text-[10px] uppercase tracking-[0.18em] text-[color:var(--public-muted,#888888)] font-semibold">
                     Focus (205-805)
                   </th>
-                  <th className="py-3 px-4 text-left text-[10px] uppercase tracking-[0.18em] text-[#888888] font-semibold">
+                  <th className="py-3 px-4 text-left text-[10px] uppercase tracking-[0.18em] text-[color:var(--public-muted,#888888)] font-semibold">
                     Old GMAT (200-800)
                   </th>
-                  <th className="py-3 px-4 text-left text-[10px] uppercase tracking-[0.18em] text-[#888888] font-semibold">
-                    Approx. percentile
+                  <th className="py-3 px-4 text-left text-[10px] uppercase tracking-[0.18em] text-[color:var(--public-muted,#888888)] font-semibold">
+                    Official percentile
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {[...anchors].reverse().map((a, i) => (
+                {[...totalConversion.rows].reverse().map((row, i) => (
                   <tr
-                    key={a.focus}
-                    className="border-t border-white/[0.05]"
+                    key={row.focus}
+                    className="border-t border-[var(--public-line,rgba(255,255,255,0.05))]"
                     style={{
-                      backgroundColor: i % 2 === 0 ? "#0A0A0A" : "transparent",
+                      backgroundColor: i % 2 === 0 ? "var(--public-bg,#0A0A0A)" : "transparent",
                     }}
                   >
                     <td
-                      className="py-3 px-4 font-display tabular-nums text-[#F0F0F0]"
+                      className="py-3 px-4 font-display tabular-nums text-[color:var(--public-ink,#F0F0F0)]"
                     >
-                      {a.focus}
+                      {row.focus}
                     </td>
-                    <td className="py-3 px-4 font-display tabular-nums text-[#C0C0C0]">
-                      {a.old}
+                    <td className="py-3 px-4 font-display tabular-nums text-[color:var(--public-body,#C0C0C0)]">
+                      {formatScoreRange(row.old[0], row.old[row.old.length - 1])}
                     </td>
-                    <td className="py-3 px-4 tabular-nums text-[#888888]">
-                      {a.percentile}
+                    <td className="py-3 px-4 tabular-nums text-[color:var(--public-muted,#888888)]">
+                      {row.percentile.toFixed(1)}%
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-[color:var(--public-muted,#888888)]">
+            <ExternalLink className="mt-0.5 h-3.5 w-3.5 flex-none" aria-hidden />
+            <p>
+              Source: GMAC, GMAT Score Concordance Table, published {" "}
+              {GMAC_CONCORDANCE_PUBLISHED}.{" "}
+              <a
+                href={GMAC_CONCORDANCE_SOURCE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[color:var(--public-accent,#C9A84C)] hover:text-[color:var(--public-accent,#E0C36A)] transition-colors"
+              >
+                View the official table
+              </a>
+              . GMAC notes that percentile values are updated annually.
+            </p>
           </div>
         </div>
 
@@ -381,20 +323,20 @@ export default function ScoreConverterClient() {
         <div
           className="mt-12 p-7 sm:p-9 rounded-2xl border"
           style={{
-            borderColor: "rgba(201,168,76,0.28)",
-            backgroundColor: "#111111",
+            borderColor: "var(--public-accent-line,rgba(201,168,76,0.28))",
+            backgroundColor: "var(--public-surface,#111111)",
           }}
         >
-          <p className="text-[10px] uppercase tracking-[0.22em] text-[#C9A84C] font-semibold mb-2">
+          <p className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--public-accent,#C9A84C)] font-semibold mb-2">
             What this means for your prep
           </p>
-          <h2 className="font-display text-2xl font-semibold text-[#F0F0F0] tracking-tight leading-tight mb-4">
+          <h2 className="font-display text-2xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-tight leading-tight mb-4">
             Knowing your target translates into knowing your{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
+            <span className="font-display-italic" style={{ color: "var(--public-accent,#C9A84C)" }}>
               gap.
             </span>
           </h2>
-          <p className="text-[15px] text-[#C0C0C0] leading-relaxed mb-6 max-w-xl">
+          <p className="text-[15px] text-[color:var(--public-body,#C0C0C0)] leading-relaxed mb-6 max-w-xl">
             Once you know what Focus score you&apos;re aiming at, the next
             move is finding out where you actually sit. Take an official
             practice exam on mba.com as your baseline, enter your section
@@ -405,7 +347,7 @@ export default function ScoreConverterClient() {
             <Link
               href="/signup"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-200 hover:opacity-90 hover:scale-[1.02]"
-              style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
+              style={{ backgroundColor: "var(--public-action,#C9A84C)", color: "var(--public-on-accent,#0A0A0A)" }}
             >
               Start Free
               <ArrowRight className="w-4 h-4" />
@@ -414,9 +356,9 @@ export default function ScoreConverterClient() {
               href="/blog/gmat-focus-vs-old-gmat-whats-changed"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold border transition-all duration-200"
               style={{
-                borderColor: "rgba(201,168,76,0.32)",
-                color: "#C9A84C",
-                backgroundColor: "rgba(201,168,76,0.04)",
+                borderColor: "var(--public-accent-line,rgba(201,168,76,0.32))",
+                color: "var(--public-accent,#C9A84C)",
+                backgroundColor: "var(--public-tint,rgba(201,168,76,0.04))",
               }}
             >
               Read the full Focus vs old explainer

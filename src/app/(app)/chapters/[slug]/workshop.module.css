@@ -1,0 +1,292 @@
+.workshop,
+.outcome {
+  container-type: inline-size;
+  color: var(--read-text);
+  letter-spacing: 0;
+}
+.workshop {
+  border-top: 1px solid var(--read-border-strong);
+  padding-top: 22px;
+}
+.workshop svg:global(.lucide),
+.outcome svg:global(.lucide),
+.flag svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  stroke-width: 1.75;
+}
+.top,
+.label,
+.item,
+.primary,
+.text,
+.choices,
+.choices button,
+.flag,
+.solution summary,
+.solution b {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.top {
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.top h2 {
+  font:
+    560 36px/1.16 var(--font-fraunces),
+    Georgia,
+    serif;
+  margin: 10px 0 5px;
+  text-wrap: balance;
+}
+.top p,
+.results p,
+.panel p {
+  font-size: 15px;
+  line-height: 1.68;
+  color: var(--read-text-body);
+  margin: 8px 0;
+}
+.label,
+.text,
+.item b,
+.item > svg:first-child,
+.flag[aria-pressed="true"] {
+  color: var(--read-gold);
+}
+.label {
+  font-size: 14px;
+  font-weight: 590;
+}
+.chart {
+  width: 38%;
+  flex: none;
+  max-width: 305px;
+  color: var(--read-gold);
+}
+.chart svg {
+  width: 100%;
+  height: auto;
+}
+.num {
+  font:
+    500 25px var(--font-fraunces),
+    Georgia,
+    serif;
+  fill: var(--read-text);
+}
+.primary {
+  justify-content: center;
+  width: fit-content;
+  color: var(--read-bg-elevated);
+  background: var(--read-gold);
+  font-size: 14px;
+  font-weight: 580;
+  min-height: 44px;
+  padding: 9px 17px;
+  border-radius: 6px;
+  margin-top: 18px;
+}
+.text,
+.flag {
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 560;
+  min-height: 40px;
+}
+.text:hover,
+.flag:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.flag {
+  margin-right: auto;
+  color: var(--read-text-body);
+}
+.heading {
+  font-size: 18px;
+  font-weight: 620;
+  margin: 24px 0 9px;
+}
+.item {
+  width: 100%;
+  padding: 14px 4px;
+  gap: 14px;
+  border-top: 1px solid var(--read-border-strong);
+  text-align: left;
+  color: var(--read-text);
+}
+.item span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.item strong {
+  font-size: 15px;
+  font-weight: 580;
+}
+.item small,
+.item b {
+  font-size: 13px;
+  font-weight: 520;
+}
+.item small {
+  color: var(--read-text-muted);
+  font-weight: 420;
+}
+.item:hover,
+.item:hover strong {
+  color: var(--read-gold);
+}
+.item > svg:last-child {
+  color: var(--read-text-muted);
+}
+.workshop .item > svg:first-child {
+  width: 20px;
+  height: 20px;
+}
+.item:hover {
+  background: var(--read-gold-soft);
+}
+.inspect {
+  padding: 0 0 14px 38px;
+}
+.inspect > summary,
+.panel strong {
+  color: var(--read-gold);
+  font-size: 14px;
+  font-weight: 550;
+}
+.panel,
+.results {
+  padding: 16px 18px;
+  margin: 3px 0 16px;
+  border-left: 2px solid var(--read-gold);
+  background: var(--read-bg-elevated);
+  overflow-wrap: anywhere;
+}
+.panel > .results,
+.outcome > .results {
+  padding: 0;
+  border: none;
+}
+.panel a[href^="/guides"] {
+  text-transform: capitalize;
+}
+.choices {
+  flex-wrap: wrap;
+}
+.choices button {
+  font-size: 14px;
+  border: 1px solid var(--read-border-strong);
+  border-radius: 5px;
+  padding: 8px 12px;
+}
+.choices button:hover,
+.choices button[aria-pressed="true"] {
+  border-color: var(--read-gold);
+  background: var(--read-gold-soft);
+}
+.outcome {
+  padding: 24px;
+}
+.results h3 {
+  font:
+    550 29px/1.3 var(--font-fraunces),
+    Georgia,
+    serif;
+  margin: 5px 0 12px;
+}
+.inspect summary,
+.solution summary {
+  cursor: pointer;
+}
+.solution > summary {
+  font-size: 14px;
+  min-height: 50px;
+  line-height: 1.5;
+  padding: 10px 0;
+  list-style: none;
+  border-top: 1px solid var(--read-border);
+}
+.solution > summary span {
+  flex: 1;
+}
+.solution b {
+  font-size: 13px;
+  font-weight: 540;
+}
+.solution details {
+  margin-bottom: 15px;
+}
+.solution details summary {
+  color: var(--read-gold);
+  font-size: 14px;
+  min-height: 38px;
+}
+.solution[open] > summary > svg,
+.solution details[open] summary svg {
+  transform: rotate(90deg);
+}
+.solution :is(table, pre) {
+  display: block;
+  overflow: auto;
+}
+.solution td,
+.solution th {
+  padding: 6px 10px;
+  border: 1px solid var(--read-border-strong);
+}
+.workshop :is(button, a, summary):focus-visible,
+.outcome summary:focus-visible {
+  outline: 2px solid var(--read-gold);
+  outline-offset: 3px;
+}
+@container (max-width:540px) {
+  .top h2 {
+    font-size: 30px;
+  }
+  .top {
+    display: block;
+  }
+  .chart {
+    display: none;
+  }
+  .item {
+    gap: 8px;
+  }
+  .item strong {
+    font-size: 14px;
+  }
+  .item b {
+    font-size: 12px;
+  }
+  .inspect {
+    padding-left: 4px;
+  }
+  .primary {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+}
+@container (max-width:360px) {
+  .item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 4px 11px;
+  }
+  .item b {
+    grid-column: 2;
+  }
+  .item > svg:last-child {
+    grid-area: 1/3/3/4;
+  }
+  .results {
+    padding-inline: 10px;
+  }
+}

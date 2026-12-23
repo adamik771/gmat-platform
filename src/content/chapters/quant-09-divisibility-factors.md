@@ -2,7 +2,7 @@
 slug: quant-09-divisibility-factors
 title: "Number Properties: Divisibility, Factors & Multiples"
 section: Quant
-estimated_minutes: 8
+estimated_minutes: 45
 prerequisites:
   - quant-08-even-odd-integer-properties
 summary: |
@@ -28,6 +28,10 @@ sections:
     check_question_ids:
       - number-properties-q76
       - number-properties-q13
+  - id: summary
+    type: summary
+    title: "What to remember"
+    check_question_ids: []
 problem_sets:
   easy:
     target_accuracy_by_score:
@@ -48,6 +52,12 @@ problem_sets:
       - number-properties-q85
       - number-properties-q12
 ---
+
+## @summary
+
+- Use divisibility tests to eliminate quickly, then move to prime exponents when the question asks about factors or multiples.
+- If n has prime exponents a, b, and c, its positive-factor count is (a + 1)(b + 1)(c + 1).
+- Distinguish a factor from a multiple and a prime factor from a prime number before doing any arithmetic.
 
 ## @divisibility-rules
 
@@ -105,28 +115,19 @@ You could add: `5 + 55 + 555 + 5555 = 6170`. Now apply the 9-rule to the result:
 
 The 3-rule gives digit sum `= 5 + K + 1 = 6 + K`. For divisibility by 3, `6 + K` must be a multiple of 3; since 6 is already a multiple of 3, K itself must be a multiple of 3. The single-digit multiples of 3 are `0, 3, 6, 9` — **four** values. Writing the digit sum as "known multiple of 3, plus the unknown" instantly reveals that the unknown digit alone carries the divisibility, which is exactly the kind of shortcut that turns a divisibility question from a guess into a certainty. Had the problem instead required `5K1` to be divisible by 9, the digit sum `6 + K` would need to hit 9 or 18, giving `K = 3` only (`K = 12` is rejected) — a *unique* value, and the count drops to one.
 
-**Worked example (hard — answer-choice elimination, *named tactic: estimation/elimination*).** Which of the following is divisible by both 8 and 9?
+**Worked example.** Which of the following is divisible by both 8 and 9?
 
-- (A) 4,104
+- (A) 4,112
 - (B) 5,256
 - (C) 6,318
 - (D) 7,840
 - (E) 9,612
 
-Do not divide anything fully. Use the cheap rules to **eliminate**, hardest-or-rarest test first. Start with the 9-rule (digit sum), since it kills choices fast:
-- (A) `4+1+0+4 = 9` divisible by 9
-- (B) `5+2+5+6 = 18` divisible by 9
-- (C) `6+3+1+8 = 18` divisible by 9
-- (D) `7+8+4+0 = 19` not divisible — eliminate D
-- (E) `9+6+1+2 = 18` divisible by 9
+For divisibility by 8, only the last three digits matter. The endings 318 and 612 are not multiples of 8, so eliminate C and E. The other endings pass: 112 = 8 × 14, 256 = 8 × 32, and 840 = 8 × 105.
 
-Four survivors. Now apply the 8-rule (last three digits divisible by 8) to A, B, C, E:
-- (A) `104 / 8 = 13` passes
-- (B) `256 / 8 = 32` passes
-- (C) `318 / 8 = 39.75` fails — eliminate C
-- (E) `612 / 8 = 76.5` fails — eliminate E
+Now check divisibility by 9. The digit sums of A, B and D are 8, 18 and 19. Only 18 is a multiple of 9. The answer is **B, 5,256**.
 
-That leaves (A) and (B) both passing — which means the question as posed would have two answers, so a real GMAT item would tighten the choices. The *method* is the lesson: layering two cheap divisibility filters collapsed five candidates to a short list in seconds, without a single long division. When a question asks "divisible by X and Y," always filter on the more selective rule first. (For the record, on the real test you would expect exactly one survivor; here both 4,104 = 8 × 513 = 8 × 9 × 57 and 5,256 = 8 × 657 = 8 × 9 × 73 genuinely satisfy both rules.)
+> **Recall check.** A number is divisible by both 12 and 18. Must it be divisible by 72? What is the smallest positive number that passes both tests? (No. The least common multiple is **36**: 12 requires two factors of 2 and one of 3; 18 requires one of 2 and two of 3. Two of each suffice. The number 36 passes both tests but is not divisible by 72.)
 
 **Procedure to memorize — checking divisibility by any composite D:**
 

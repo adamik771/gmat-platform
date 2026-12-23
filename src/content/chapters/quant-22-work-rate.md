@@ -2,7 +2,7 @@
 slug: quant-22-work-rate
 title: "Work-Rate Problems"
 section: Quant
-estimated_minutes: 10
+estimated_minutes: 50
 prerequisites:
   - quant-21-rate-time-distance
 summary: |
@@ -27,6 +27,10 @@ sections:
     check_question_ids:
       - rates-work-q14
       - rates-work-q16
+  - id: summary
+    type: summary
+    title: "What to remember"
+    check_question_ids: []
 problem_sets:
   easy:
     target_accuracy_by_score:
@@ -47,6 +51,12 @@ problem_sets:
       - rates-work-q11
       - rates-work-q70
 ---
+
+## @summary
+
+- Convert each worker's completion time into a per-unit-time rate before combining anything.
+- Rates add while workers operate together; for staggered starts, calculate each phase separately.
+- Use work = rate x time and verify that the combined time is faster than the fastest individual worker.
 
 ## @combined-work
 
@@ -73,7 +83,7 @@ Check with product-over-sum: (6 × 4)/(6 + 4) = 24/10 = 2.4 hours. Same answer, 
 
 > **Recall check.** Cover everything above. Two workers finish a job in `a` and `b` hours alone. What is the two-worker closed-form for the combined time `T`, and why does it fail for three workers? (T = ab/(a+b); it fails for three because that algebra only collapses the sum of *two* reciprocals — with three reciprocals there is no clean two-term product-over-sum, so you must add 1/a + 1/b + 1/c and invert.)
 
-**Two instant sanity checks.** (1) Combined time must always be *less* than the smaller individual time. If A alone takes 4 hours and B alone takes 6, together they must finish in under 4 hours — a second worker can only help. If your answer is ≥ 4, you made an error. (2) Combined time must be *more* than half the smaller individual time. Two workers both taking 4 hours finish in 2 hours — so combined time below 2 is impossible when either alone takes 4. Together these two checks pin the combined time into a narrow band: strictly between (smaller time)/2 and (smaller time). On a multiple-choice screen, that band alone often kills three of the five answer choices before you compute anything. Burn this band into memory; it is the single most powerful answer-elimination tool in the topic.
+**How fast could two workers finish?** Suppose both work at constant positive rates, starting together. If the faster worker takes 4 hours alone, the pair must finish in less than 4 hours. Could they finish in less than 2? No. Even if both worked at the faster rate, they would need 2 hours. For two workers, the lower bound is **half the faster time**, with equality only when their rates match.
 
 **Equal-rate shortcut.** If n workers all work at the same rate and one alone takes t hours, together they take t/n hours. Two painters each 5 hours alone → together 5/2 = 2.5 hours. Three pumps each 4 hours → together 4/3. Fast pattern-match for the easiest combined-work questions. It is the same formula in disguise: n copies of 1/t add to n/t, and inverting n/t gives t/n.
 
@@ -83,7 +93,7 @@ Check with product-over-sum: (6 × 4)/(6 + 4) = 24/10 = 2.4 hours. Same answer, 
 - Common denominator 24: 4/24 + 3/24 + 2/24 = 9/24 = 3/8 basin per hour
 - Combined time: T = 1 ÷ (3/8) = 8/3 ≈ **2.67 hours**
 
-If you reach for product-over-sum here you are stuck — there is no two-worker shortcut for three sources. Add all three reciprocals and invert. Sanity check: the fastest drain alone takes 6 hours, so the answer must sit between 6/2 = 3 and 6 ... wait — that band is for *two* workers. With three helpers the floor drops further (the band's lower bound was built on "a second worker can at most halve the time"); 8/3 ≈ 2.67 is below 3, which is fine and expected because a *third* helper pushes the time below the two-worker floor. The hard upper bound still holds: the answer must be under the fastest solo time of 6, and 2.67 clearly is.
+Check the result against the fastest drain. Three drains as fast as X would take 6 ÷ 3 = 2 hours. Y and Z are slower than X but still help, so the time must be above 2 hours and below 6. The calculated **2 hours 40 minutes** fits.
 
 **Worked example (medium — answer-choice elimination).** Hose A fills a pool in 3 hours; Hose B fills it in 5 hours. Running together, how long to fill the pool?
 (A) 8 hours (B) 4 hours (C) 2 hours (D) 15/8 hours (E) 4/15 hour
@@ -130,7 +140,7 @@ Three roads, one destination. Pick whichever is fastest for the numbers in front
 3. **Add the rates** — sum reciprocals for fillers, *subtract* the rate of anything that drains or undoes work.
 4. **Invert the combined rate** to get the combined time: T = 1 ÷ (combined rate). Do not skip this inversion.
 5. **Decide what the question wants** — a time, a rate, an unknown individual time, or a count of jobs — and convert your result to *that* quantity.
-6. **Sanity-check against the bounds:** combined time is strictly between (smallest individual time)/2 and (smallest individual time) for two workers, and below the fastest solo time for any number of workers. If it lands outside, you erred.
+6. **Check the bounds.** If n helpers work together from the start and the fastest takes t hours alone, they need at least t/n hours. With two or more helpers contributing positive rates, they finish in less than t hours.
 
 > **Self-explanation prompt.** Before moving on, say this out loud: *why* do you add rates and not times when two workers combine? If you can explain "because each worker independently contributes a fraction of the job per hour — those fractions add, and the time to finish is 1 divided by the combined fraction," you have understood the concept, not just memorized the formula. The deeper version: the average of the *times* (5 hours for a 4-and-6 pair) answers a question nobody asked; what governs finishing is the sum of the *rates*, and summing rates always produces a time below the faster worker's solo time. A student who truly understands this will never again add the times, even under pressure.
 
@@ -147,7 +157,9 @@ Three roads, one destination. Pick whichever is fastest for the numbers in front
 
 > **Recall check.** Cover this section. Pipe A fills a tank in 8 hours; Pipe B fills the same tank in 12 hours. Can you write the combined rate and the combined time from memory, before looking? (If A's rate is 1/8 and B's is 1/12, the combined rate is 1/8 + 1/12 = 5/24, and the combined time is 24/5 = 4.8 hours. Cross-check with product-over-sum: (8 × 12)/(8 + 12) = 96/20 = 4.8 — match. If you got a number larger than 8 or computed 8 + 12 = 20, review the section.) Spaced retrieval converts a rule you have read into a rule you own.
 
-**Recap.** Convert every time to a rate (1/time = fraction of job per hour). Add the rates of helpers, subtract the rates of drains, then invert the total to get the combined time. For exactly two workers, T = ab/(a+b) is the one-step shortcut; for three or more, add all the reciprocals and invert. The answer is always strictly below the fastest solo time (and, for two workers, above half of it) — let that band pre-eliminate wrong choices. When the algebra looks heavy, backsolve from the answers or plug in a smart job size (the LCM of the given times) to clear the fractions. And whatever else you do under time pressure: **add the rates, never the times** — then make sure your final number is the quantity the question actually asked for.
+**Recap.** Add the fractions of the job completed per hour, subtract any work undone per hour, then divide the remaining work by the net rate. The shortcut ab/(a + b) applies to two helpers starting together on a full job. With an opposing flow, even the fastest helper's solo time may no longer be an upper bound.
+
+> **Recall check.** Pumps A and B together fill a tank in 6 hours, B and C in 8 hours, and A and C in 12 hours. At constant rates, how long does A take alone? (In 24 hours of pumping, the pairs could fill 4, 3 and 2 tanks respectively. Add the two pairs containing A and subtract the pair without A: 4 + 2 − 3 = 3 tanks. That counts A twice, so A fills 1.5 tanks in 24 hours, or one in **16 hours**.)
 
 ## @partial-work-staggered-starts
 

@@ -1,15 +1,22 @@
 "use client"
 
 import Link from "next/link"
+import { useMemo, useState, useSyncExternalStore } from "react"
 import {
   ArrowRight,
-  Clock,
+  BookOpen,
   Lock,
   Target,
   Check,
   RotateCcw,
+  AlertTriangle,
+  History,
+  ListFilter,
+  Search,
 } from "lucide-react"
 import type { PracticeChapterGroup, PracticeTest } from "@/lib/content"
+import type { ChapterAttempt } from "@/lib/practice-history"
+import { practiceContinuation, practiceResumeStorageKey, type PracticeContinuation } from "@/lib/practice-resume"
 
 type Section = "Quant" | "Verbal" | "DI"
 
@@ -21,7 +28,7 @@ export interface PracticeRecommendation {
   misses: number
 }
 
-const EYEBROW = "text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C9A84C]"
+const EYEBROW = "text-xs font-semibold text-[#C9A84C]"
 
 const SECTION_ACCENT: Record<Section, string> = {
   Quant: "#5FA8FF",
@@ -29,13 +36,57 @@ const SECTION_ACCENT: Record<Section, string> = {
   DI: "#3ECF8E",
 }
 
+function watchCheckpoint(notify: () => void) {
+  window.addEventListener("storage", notify)
+  window.addEventListener("pageshow", notify)
+  return () => {
+    window.removeEventListener("storage", notify)
+    window.removeEventListener("pageshow", notify)
+  }
+}
+
+function readCheckpoint(userId: string) {
+  try {
+    return userId ? window.localStorage.getItem(practiceResumeStorageKey(userId)) : null
+  } catch {
+    return null
+  }
+}
+
+function continuationTitle(
+  active: PracticeContinuation | null,
+  chapterGroups: PracticeChapterGroup[],
+  topics: { slug: string; topic: string }[],
+  lockTestsBeyond: number | null,
+) {
+  if (!active) return null
+  if (active.slug === "custom") return active.title
+  for (const chapter of chapterGroups) {
+    const index = chapter.tests.findIndex(test => test.id === active.slug)
+    if (index === -1) continue
+    if (lockTestsBeyond !== null && index >= lockTestsBeyond) return null
+    return `${chapter.chapterTitle} · ${chapter.tests[index].label}`
+  }
+  return topics.find(topic => topic.slug === active.slug)?.topic ?? null
+}
+
 export default function PracticeClient({
+  userId = "",
+  active = null,
+  topics = [],
+  historyIncomplete = false,
+  stateUnavailable = false,
   chapterGroups,
   recommendations = [],
   targetScore = null,
   lockTestsBeyond = null,
   attemptsBySlug = {},
 }: {
+  userId?: string
+  active?: PracticeContinuation | null
+  topics?: { slug: string; topic: string }[]
+  historyIncomplete?: boolean
+  stateUnavailable?: boolean
   chapterGroups: PracticeChapterGroup[]
   recommendations?: PracticeRecommendation[]
   targetScore?: number | null
@@ -43,192 +94,138 @@ export default function PracticeClient({
    *  accounts when the paywall is on). null = no locking. */
   lockTestsBeyond?: number | null
   /** test.id -> latest attempt summary; drives the "Review" state + last score. */
-  attemptsBySlug?: Record<
-    string,
-    { lastCorrect: number; lastTotal: number; attempts: number }
-  >
+  attemptsBySlug?: Record<string, ChapterAttempt>
 }) {
-  // Accuracy the score formula (205 + accuracy x 600) implies for the goal,
-  // softened to 0.9x. A raw per-set bar at the literal score-accuracy is too
-  // harsh: practice drills include hard items and the real exam is
-  // adaptive/scaled, so you don't need your target-percentile raw accuracy on
-  // every set. The gentler aim keeps goal sensitivity without demanding
-  // near-perfection (e.g. an 805 goal now asks for ~90%, not 100%). Drives both
-  // the goal "%+" label and the per-test "aim X/Y" chip.
-  const AIM_SOFTENING = 0.9
-  const requiredAccuracy =
-    targetScore !== null
-      ? Math.min(1, Math.max(0, ((targetScore - 205) / 600) * AIM_SOFTENING))
-      : null
-  const requiredPercent =
-    requiredAccuracy !== null ? Math.ceil(requiredAccuracy * 100) : null
+  const raw = useSyncExternalStore(watchCheckpoint, () => readCheckpoint(userId), () => null)
+  const local = useMemo(() => practiceContinuation(raw, userId), [raw, userId])
+  const latest = local && (!active || local.updatedAt >= active.updatedAt) ? local : active
+  const title = continuationTitle(latest, chapterGroups, topics, lockTestsBeyond)
+  const resume = title ? latest : null
   const topRec = recommendations[0] ?? null
-  // Hero CTA dynamically targets the highest-leverage action: top
-  // recommendation when the engine has signal, otherwise the custom
-  // builder (the only existing surface that exposes difficulty +
-  // count + topic filters together).
-  const heroPrimaryHref = topRec
-    ? `/practice/session/${topRec.slug}`
-    : "/test-builder"
-  const heroPrimaryLabel = topRec
-    ? `Drill ${topRec.subskill !== topRec.topic ? topRec.subskill : topRec.topic}`
-    : "Build a custom set"
+  const primaryHref = resume?.href ?? (topRec ? `/practice/session/${topRec.slug}` : "/test-builder")
+  const [section, setSection] = useState<Section | "All">("All")
+  const [query, setQuery] = useState("")
+  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  const groups = chapterGroups.filter(group => {
+    if (section !== "All" && section !== group.section) return false
+    const search = `${group.chapterTitle} ${group.chapterSlug} ${group.section === "DI" ? "Data Insights" : group.section}`.toLowerCase().replaceAll("&", "and")
+    return words.every(word => search.includes(word))
+  })
+  const tests = groups.flatMap(group => group.tests)
+  const totalQuestions = tests.reduce((sum, test) => sum + test.count, 0)
 
   return (
-    <div className="max-w-6xl mx-auto space-y-12">
-      {/* === Hero — action-driven; the page's primary decision lives
-          here, not buried under empty analytics. */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0A0A0A] px-6 py-10 sm:px-10 sm:py-14">
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 55% at 50% -10%, rgba(201,168,76,0.14) 0%, transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div
-          className="absolute inset-0 pointer-events-none bg-grain opacity-[0.03] mix-blend-overlay"
-          aria-hidden
-        />
-        <div className="relative max-w-3xl">
-          <p className={EYEBROW + " mb-4"}>Practice</p>
-          <h1 className="font-display text-4xl sm:text-[44px] font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.04]">
-            Practice with{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              purpose.
-            </span>
-          </h1>
-          <p className="mt-4 text-[15px] text-[#C0C0C0] leading-[1.7] max-w-2xl">
-            {topRec
-              ? "We pick the highest-leverage set; you run it. Every miss feeds your error log and the spaced-review queue."
-              : "Pick a mode, run a set, and every miss feeds your error log and the spaced-review queue. Original GMAT-style questions, expert-calibrated, timing-targeted."}
-          </p>
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link
-              href={heroPrimaryHref}
-              className="group inline-flex items-center gap-2 px-5 py-3 rounded-lg text-[13px] font-semibold transition-transform duration-200 hover:-translate-y-0.5"
-              style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
-            >
-              {heroPrimaryLabel}
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-            <Link
-              href="/review"
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-lg text-[13px] font-semibold border transition-colors"
-              style={{
-                borderColor: "rgba(255,255,255,0.10)",
-                color: "#C0C0C0",
-              }}
-            >
-              Run mixed review
-            </Link>
+    <div className="max-w-6xl mx-auto space-y-8">
+      <section className="space-y-4 border-b border-white/10 pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 basis-80">
+            {(resume || topRec) && (
+              <p className={EYEBROW + " mb-2"}>
+                {resume ? (resume.isReplay ? "Redo missed · In progress" : "Practice · In progress") : "Recommended practice"}
+              </p>
+            )}
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#F0F0F0] leading-tight break-words">
+              {title ?? topRec?.subskill ?? "Practice"}
+            </h1>
+            {resume && (
+              <p className="mt-2 text-sm text-[#C0C0C0] tabular-nums">
+                Question {resume.position} of {resume.total} · {resume.answered} answered
+              </p>
+            )}
           </div>
+          <Link href={primaryHref} prefetch={false}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#C9A84C] px-5 text-sm font-semibold text-[#0A0A0A] hover:bg-[#DFBD60] max-sm:w-full">
+            {resume ? "Resume practice" : topRec ? "Start drill" : "Build a custom set"}
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+        <nav aria-label="Practice tools" className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] font-medium text-[#D5D3CF]">
+          {(resume || topRec) && (
+            <Link href="/test-builder" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
+              <ListFilter className="size-4" aria-hidden /> Build a custom set
+            </Link>
+          )}
+          <Link href="/review" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
+            <BookOpen className="size-4" aria-hidden /> Review queue
+          </Link>
+          <Link href="/practice/history" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
+            <History className="size-4" aria-hidden /> Session history
+          </Link>
+        </nav>
+        <div className="flex items-start gap-2 text-[13px] leading-5 text-[#A6A299]">
+          <Target className="mt-0.5 size-4 shrink-0 text-[#C9A84C]" aria-hidden />
+          <p>
+            {targetScore !== null ? (
+              <><span className="font-semibold text-[#C9A84C]">Goal {targetScore}</span> · Track your score with official practice exams.</>
+            ) : (
+              <><Link href="/dashboard" className="underline underline-offset-2 hover:text-[#C9A84C]">Set a score goal</Link> on your dashboard.</>
+            )}{" "}
+            Chapter test accuracy is not a GMAT score prediction.
+          </p>
         </div>
       </section>
 
-      {/* === Goal accuracy strip — translates the student's score goal into
-          the per-test accuracy bar they should clear. */}
-      {requiredPercent !== null ? (
-        <div
-          className="rounded-xl border px-5 py-4 flex flex-wrap items-center gap-x-3 gap-y-2"
-          style={{
-            borderColor: "rgba(201,168,76,0.25)",
-            backgroundColor: "rgba(201,168,76,0.05)",
-          }}
-        >
-          <Target className="w-4 h-4 flex-shrink-0" style={{ color: "#C9A84C" }} />
-          <p className="text-[14px] text-[#E8E8E8] leading-snug">
-            <span className="font-semibold" style={{ color: "#C9A84C" }}>
-              Goal {targetScore}
-            </span>{" "}
-            means scoring{" "}
-            <span className="font-semibold tabular-nums" style={{ color: "#C9A84C" }}>
-              {requiredPercent}%+
-            </span>{" "}
-            on these tests — each row shows the correct count to beat.
+      {(historyIncomplete || stateUnavailable) && (
+        <div role="status" className="flex items-center flex-wrap gap-3 text-sm text-[#E8C97A]">
+          <AlertTriangle className="size-4" aria-hidden />
+          <p className="flex-1 min-w-40">
+            {historyIncomplete && "Some previous test results could not be loaded. "}
+            {stateUnavailable && "We couldn't check for a saved set on your account."}
           </p>
-        </div>
-      ) : (
-        <div
-          className="rounded-xl border px-5 py-4 flex flex-wrap items-center gap-x-3 gap-y-2"
-          style={{
-            borderColor: "rgba(255,255,255,0.06)",
-            backgroundColor: "rgba(255,255,255,0.012)",
-          }}
-        >
-          <Target className="w-4 h-4 flex-shrink-0" style={{ color: "#888888" }} />
-          <p className="text-[13px] text-[#888888] leading-snug">
-            <Link
-              href="/dashboard"
-              className="underline underline-offset-2 hover:text-[#C9A84C] transition-colors"
-            >
-              Set a score goal
-            </Link>{" "}
-            to see the accuracy each test asks of you.
-          </p>
+          <button type="button" onClick={() => window.location.reload()} className="inline-flex items-center gap-2 py-2 underline underline-offset-4">
+            <RotateCcw className="size-4" aria-hidden /> Retry
+          </button>
         </div>
       )}
 
-      {/* === Chapter bank — ONE interleaved list in the same guided-path order
-          as the reading chapters (/chapters), NOT split into per-section blocks.
-          getPracticeChapterGroups() already returns groups in CHAPTER_PATH_ORDER;
-          each card carries a section tag. Tests are count-up timed, no auto-submit. */}
-      {chapterGroups.length > 0 && (() => {
-        const withTests = chapterGroups.filter((g) => !g.comingSoon)
-        const totalTests = withTests.reduce((s, g) => s + g.tests.length, 0)
-        const totalQs = withTests.reduce(
-          (s, g) => s + g.tests.reduce((t, x) => t + x.count, 0),
-          0
-        )
-        return (
-          <section className="space-y-6">
-            <div
-              className="rounded-xl border p-5 sm:p-6"
-              style={{
-                borderColor: "rgba(255,255,255,0.06)",
-                backgroundColor: "#0D0D0D",
-              }}
-            >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] mb-1 text-[#C9A84C]">
-                Practice by chapter
-              </p>
-              <p className="text-[13px] text-[#C0C0C0] leading-snug max-w-xl">
-                Same order as your reading path — foundations first, then topics in
-                rotation across Quant, Verbal, and Data Insights, hardest last.
-              </p>
-              <p
-                className="text-[11px] mt-2 tabular-nums"
-                style={{ color: "rgba(255,255,255,0.45)" }}
-              >
-                {withTests.length} chapter{withTests.length === 1 ? "" : "s"} ·{" "}
-                {totalTests} test{totalTests === 1 ? "" : "s"} · {totalQs}{" "}
-                question{totalQs === 1 ? "" : "s"}
-              </p>
-            </div>
-
-            <div className="space-y-7">
-              {chapterGroups.map((group) => (
-                <ChapterBlock
-                  key={group.chapterSlug}
-                  group={group}
-                  requiredAccuracy={requiredAccuracy}
-                  lockTestsBeyond={lockTestsBeyond}
-                  attemptsBySlug={attemptsBySlug}
-                />
-              ))}
-            </div>
-          </section>
-        )
-      })()}
-
-      {chapterGroups.length === 0 && (
-        <div className="p-10 rounded-2xl border border-white/[0.06] bg-[#0D0D0D] text-center">
-          <p className="text-[15px] text-[#888888]">
-            No practice tests published yet.
+      <section className="space-y-6" aria-labelledby="tests-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="tests-heading" className="text-lg font-semibold text-[#F0F0F0]">Practice by chapter</h2>
+          <p className="text-xs tabular-nums text-[#A6A299]" role="status">
+            {groups.length} chapter{groups.length === 1 ? "" : "s"} · {tests.length} test{tests.length === 1 ? "" : "s"} · {totalQuestions} questions
           </p>
         </div>
-      )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label="Filter by section" className="flex items-center gap-1 max-sm:w-full">
+            {(["All", "Quant", "Verbal", "DI"] as const).map(value => (
+              <button key={value} type="button" aria-pressed={section === value}
+                onClick={() => setSection(value)}
+                className="min-h-11 flex-1 whitespace-nowrap border-b-2 border-transparent px-2 sm:px-4 text-[13px] font-medium text-[#B5B2AC] hover:text-white aria-pressed:border-[#C9A84C] aria-pressed:text-[#E2C66F]">
+                {value === "DI" ? "Data Insights" : value}
+              </button>
+            ))}
+          </div>
+          <label className="flex min-h-11 w-full sm:w-72 gap-2 items-center rounded-md border border-white/15 bg-[#101010] px-3 focus-within:border-[#C9A84C]">
+            <Search className="size-4 shrink-0 text-[#A6A299]" aria-hidden />
+            <input type="search" aria-label="Search chapters" placeholder="Search chapters" value={query}
+              onChange={event => setQuery(event.target.value)}
+              className="w-full min-w-0 bg-transparent text-base sm:text-sm text-[#F0F0F0] placeholder:text-[#A6A299] outline-none" />
+          </label>
+        </div>
+        {groups.length === 0 && (
+          <p className="py-6 text-sm text-[#C0C0C0]">
+            {chapterGroups.length === 0 ? "No practice tests published yet." : (
+              <>No matching chapters.{" "}
+                <button type="button" className="text-[#E2C66F] underline underline-offset-4"
+                  onClick={() => { setQuery(""); setSection("All") }}>Clear filters</button>
+              </>
+            )}
+          </p>
+        )}
+        {/* Keep the guided reading order, including chapters with in-reader practice only. */}
+        <div className="space-y-7">
+          {groups.map(group => (
+            <ChapterBlock
+              key={group.chapterSlug}
+              group={group}
+              lockTestsBeyond={lockTestsBeyond}
+              attemptsBySlug={attemptsBySlug}
+              historyIncomplete={historyIncomplete}
+              activeSlug={resume?.slug}
+            />
+          ))}
+        </div>
+      </section>
     </div>
   )
 }
@@ -240,17 +237,16 @@ export default function PracticeClient({
  */
 function ChapterBlock({
   group,
-  requiredAccuracy,
   lockTestsBeyond,
   attemptsBySlug,
+  historyIncomplete,
+  activeSlug,
 }: {
   group: PracticeChapterGroup
-  requiredAccuracy: number | null
   lockTestsBeyond: number | null
-  attemptsBySlug: Record<
-    string,
-    { lastCorrect: number; lastTotal: number; attempts: number }
-  >
+  attemptsBySlug: Record<string, ChapterAttempt>
+  historyIncomplete: boolean
+  activeSlug?: string
 }) {
   const totalQ = group.tests.reduce((s, t) => s + t.count, 0)
   return (
@@ -267,19 +263,21 @@ function ChapterBlock({
             {group.chapterTitle}
           </h3>
         </div>
-        <span className="text-[12px] text-[#777777] tabular-nums flex-shrink-0">
+        <span className="text-[12px] text-[#A6A299] tabular-nums flex-shrink-0">
           {group.comingSoon
-            ? "Coming soon"
+            ? "No standalone test"
             : `${group.tests.length} test${group.tests.length === 1 ? "" : "s"} · ${totalQ} Q`}
         </span>
       </div>
       {group.comingSoon ? (
         <div
           className="mt-3 flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed text-[12px]"
-          style={{ borderColor: "rgba(255,255,255,0.06)", color: "#555555" }}
+          style={{ borderColor: "rgba(255,255,255,0.06)", color: "#888888" }}
         >
-          <Clock className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />
-          Tests coming soon — read the chapter for now.
+          <BookOpen className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />
+          <Link href={`/chapters/${group.chapterSlug}`} className="underline underline-offset-4 hover:text-[#F0F0F0]">
+            Continue in the chapter
+          </Link>
         </div>
       ) : (
         <div className="mt-3 space-y-2.5">
@@ -287,10 +285,11 @@ function ChapterBlock({
             <ChapterTestRow
               key={test.id}
               test={test}
-              requiredAccuracy={requiredAccuracy}
               accent={SECTION_ACCENT[group.section]}
               locked={lockTestsBeyond !== null && i + 1 > lockTestsBeyond}
               attempt={attemptsBySlug[test.id] ?? null}
+              historyIncomplete={historyIncomplete}
+              inProgress={activeSlug === test.id}
             />
           ))}
         </div>
@@ -300,26 +299,27 @@ function ChapterBlock({
 }
 
 /**
- * A single test row: numbered badge, label, question count, difficulty mix,
- * the correct-count to beat for the student's goal, and a Start CTA. No time
- * shown — tests are untimed count-up sessions and a clock invites rushing.
+ * The main link opens the saved result when one exists. Keep retakes
+ * separate so looking up an answer never starts an attempt.
  */
 function ChapterTestRow({
   test,
-  requiredAccuracy,
   accent,
   locked = false,
   attempt = null,
+  historyIncomplete,
+  inProgress,
 }: {
   test: PracticeTest
-  requiredAccuracy: number | null
   /** The chapter's section accent colour (Quant blue / Verbal purple / DI green). */
   accent: string
   /** Paid test the free account can't run yet — links to /pricing. */
   locked?: boolean
   /** Latest attempt on this test, or null if never run. Drives the "Review"
    *  CTA + last-score badge (beta feedback). */
-  attempt?: { lastCorrect: number; lastTotal: number; attempts: number } | null
+  attempt?: ChapterAttempt | null
+  historyIncomplete: boolean
+  inProgress: boolean
 }) {
   const { easy, medium, hard } = test.difficultyMix
   const pills: Array<{ label: string; count: number; color: string }> = []
@@ -327,129 +327,127 @@ function ChapterTestRow({
   if (medium > 0) pills.push({ label: "Med", count: medium, color: "#C9A84C" })
   if (hard > 0) pills.push({ label: "Hard", count: hard, color: "#FF8A65" })
   const testNumber = test.label.replace(/\D+/g, "") || "1"
-  const aimCount =
-    requiredAccuracy !== null
-      ? Math.min(test.count, Math.ceil(requiredAccuracy * test.count))
-      : null
   // A locked test never counts as "attempted" (it can't have been run).
   const lastAttempt = locked ? null : attempt
-  const metAim =
-    lastAttempt && aimCount !== null
-      ? lastAttempt.lastCorrect >= aimCount
-      : null
+  // A stored attempt's total can disagree with the CURRENT test size: content
+  // edits recompose the tests under the same positional slugs (the pool is
+  // re-dealt), and early exits record only the answered count. Comparing a
+  // stale fraction against today's composition produced "6 questions, last
+  // 8/8" — so when the totals disagree, show the historical score as a
+  // percentage rather than presenting it as a result on today's deck.
+  const staleTotal =
+    lastAttempt !== null && lastAttempt.lastTotal !== test.count
+  const lastScoreLabel = lastAttempt
+    ? staleTotal
+      ? `${Math.round((100 * lastAttempt.lastCorrect) / Math.max(1, lastAttempt.lastTotal))}%`
+      : `${lastAttempt.lastCorrect}/${lastAttempt.lastTotal}`
+    : null
+  const runHref = `/practice/session/${test.id}`
+  const action = inProgress ? "Resume" : historyIncomplete ? "Open" : "Start"
   return (
-    <Link
-      href={locked ? "/pricing" : `/practice/session/${test.id}`}
-      aria-label={
-        locked
-          ? `${test.label} — locked, see plans to unlock`
-          : lastAttempt
-            ? `Review ${test.label} — last score ${lastAttempt.lastCorrect} of ${lastAttempt.lastTotal}`
-            : `Start ${test.label} — ${test.count} questions`
-      }
-      className={
-        "group flex items-center justify-between gap-4 px-4 sm:px-5 py-4 rounded-xl border border-white/[0.06] bg-[#0D0D0D] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.14] hover:bg-[#111111]" +
-        (locked ? " opacity-70 hover:opacity-100" : "")
-      }
-    >
-      <div className="flex items-center gap-x-3.5 gap-y-1.5 min-w-0 flex-wrap">
-        <span
-          className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-lg font-display text-[16px] font-semibold flex-shrink-0"
-          style={{
-            backgroundColor: locked
-              ? "rgba(255,255,255,0.04)"
-              : lastAttempt
-                ? "rgba(62,207,142,0.12)"
-                : accent + "1A",
-            color: locked ? "#888888" : lastAttempt ? "#3ECF8E" : accent,
-          }}
-          aria-hidden
-        >
-          {locked ? (
-            <Lock className="w-4 h-4" />
-          ) : lastAttempt ? (
-            <Check className="w-5 h-5" />
-          ) : (
-            testNumber
-          )}
-        </span>
-        <span className="text-[15px] font-semibold text-[#F0F0F0]">
-          {test.label}
-        </span>
-        <span className="text-[13px] text-[#888888] tabular-nums">
-          {test.count} questions
-        </span>
-        <span className="hidden md:flex items-center gap-1.5">
-          {pills.map((p) => (
+    <div className="flex flex-wrap items-stretch gap-2">
+      <Link
+        href={locked ? "/pricing" : lastAttempt ? `/practice/history/${lastAttempt.sessionId}` : runHref}
+        aria-label={
+          locked
+            ? `${test.label} — locked, see plans to unlock`
+            : lastAttempt
+              ? `Review ${test.label} — last score ${lastScoreLabel}`
+              : `${action} ${test.label} · ${test.count} questions`
+        }
+        className={
+          "group flex min-w-0 flex-1 basis-80 items-center justify-between gap-4 px-4 sm:px-5 py-4 rounded-lg border border-white/[0.06] bg-[#0D0D0D] transition-colors hover:border-white/[0.14] hover:bg-[#111111]" +
+          (locked ? " opacity-70 hover:opacity-100" : "")
+        }
+      >
+        <div className="flex items-center gap-x-3.5 gap-y-1.5 min-w-0 flex-wrap">
+          <span
+            className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-lg font-display text-[16px] font-semibold flex-shrink-0"
+            style={{
+              backgroundColor: locked
+                ? "rgba(255,255,255,0.04)"
+                : lastAttempt
+                  ? "rgba(62,207,142,0.12)"
+                  : accent + "1A",
+              color: locked ? "#888888" : lastAttempt ? "#3ECF8E" : accent,
+            }}
+            aria-hidden
+          >
+            {locked ? (
+              <Lock className="w-4 h-4" />
+            ) : lastAttempt ? (
+              <Check className="w-5 h-5" />
+            ) : (
+              testNumber
+            )}
+          </span>
+          <span className="text-[15px] font-semibold text-[#F0F0F0]">
+            {test.label}
+          </span>
+          <span className="text-[13px] text-[#888888] tabular-nums">
+            {test.count} questions
+          </span>
+          <span className="hidden md:flex items-center gap-1.5">
+            {pills.map((p) => (
+              <span
+                key={p.label}
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-semibold tabular-nums"
+                style={{
+                  backgroundColor: "rgba(255,255,255,0.04)",
+                  color: "rgba(192,192,192,0.85)",
+                }}
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: p.color }}
+                  aria-hidden
+                />
+                {p.count} {p.label}
+              </span>
+            ))}
+          </span>
+          {lastAttempt ? (
             <span
-              key={p.label}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-semibold tabular-nums"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[12px] font-semibold tabular-nums"
               style={{
-                backgroundColor: "rgba(255,255,255,0.04)",
-                color: "rgba(192,192,192,0.85)",
+                backgroundColor: "rgba(255,255,255,0.05)",
+                color: "rgba(192,192,192,0.9)",
               }}
             >
-              <span
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: p.color }}
-                aria-hidden
-              />
-              {p.count} {p.label}
-            </span>
-          ))}
-        </span>
-        {lastAttempt ? (
-          <span
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[12px] font-semibold tabular-nums"
-            style={{
-              backgroundColor:
-                metAim === true
-                  ? "rgba(62,207,142,0.12)"
-                  : "rgba(255,255,255,0.05)",
-              color: metAim === true ? "#3ECF8E" : "rgba(192,192,192,0.9)",
-            }}
-          >
-            {metAim === true ? (
-              <Check className="w-3 h-3" aria-hidden />
-            ) : (
               <Target className="w-3 h-3" aria-hidden />
-            )}
-            last {lastAttempt.lastCorrect}/{lastAttempt.lastTotal}
-          </span>
-        ) : aimCount !== null && !locked ? (
-          <span
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[12px] font-semibold tabular-nums"
-            style={{
-              backgroundColor: accent + "1A",
-              color: accent,
-            }}
-          >
-            <Target className="w-3 h-3" aria-hidden />
-            aim {aimCount}/{test.count}
-          </span>
-        ) : null}
-      </div>
-      <span
-        className="inline-flex items-center gap-1.5 text-[12px] uppercase tracking-[0.18em] font-semibold flex-shrink-0 transition-colors"
-        style={{ color: locked || lastAttempt ? "#888888" : accent }}
-      >
-        {locked ? (
-          <>
-            Unlock
-            <Lock className="w-3.5 h-3.5" />
-          </>
-        ) : lastAttempt ? (
-          <>
-            Review
-            <RotateCcw className="w-3.5 h-3.5" />
-          </>
-        ) : (
-          <>
-            Start
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-          </>
-        )}
-      </span>
-    </Link>
+              last {lastScoreLabel}
+            </span>
+          ) : null}
+        </div>
+        <span
+          className="inline-flex items-center gap-1.5 text-[12px] uppercase tracking-[0.18em] font-semibold flex-shrink-0 transition-colors"
+          style={{ color: locked ? "#A6A299" : accent }}
+        >
+          {locked ? (
+            <>
+              Unlock
+              <Lock className="w-3.5 h-3.5" />
+            </>
+          ) : lastAttempt ? (
+            <>
+              Review
+              <History className="w-3.5 h-3.5" aria-hidden />
+            </>
+          ) : (
+            <>
+              {action}
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+            </>
+          )}
+        </span>
+      </Link>
+      {lastAttempt && (
+        <Link href={runHref} aria-label={`${inProgress ? "Resume" : "Retake"} ${test.label}`}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/10 px-4 text-[13px] font-semibold text-[#D0CCC0] hover:border-white/25 hover:text-white max-sm:w-full">
+          {inProgress ? <ArrowRight className="size-4" aria-hidden /> : <RotateCcw className="size-4" aria-hidden />}
+          {inProgress ? "Resume" : "Retake"}
+        </Link>
+      )}
+    </div>
   )
 }

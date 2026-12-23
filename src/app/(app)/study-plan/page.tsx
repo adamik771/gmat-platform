@@ -1,5 +1,15 @@
 import Link from "next/link"
 import {
+  dailyStudyBudgetLabel,
+  normalizeWeeklyHoursTarget,
+  weeklyHoursAdvice,
+} from "@/lib/study-hours"
+import { daysUntil, localDayIso } from "@/lib/utils"
+import { deriveExamRoadmap, parseOfficialExamEntries } from "@/lib/official-exams"
+import { getUserTz } from "@/lib/tz"
+import { isChapterRead } from "@/lib/chapter-progress-merge"
+import { guidedPathFor } from "@/lib/guided-path"
+import {
   ArrowRight,
   BookOpen,
   CalendarDays,
@@ -7,22 +17,14 @@ import {
   CheckCircle,
   Clock,
   ExternalLink,
-  FlaskConical,
-  RotateCcw,
   Sparkles,
   Target,
   TrendingDown,
-  TrendingUp,
-  Flame,
-  Wrench,
 } from "lucide-react"
-import { getAllChapters, getAllQuestions } from "@/lib/content"
+import { chapterStudyMinutes, getAllChapters, getAllQuestions, getQuestionSets } from "@/lib/content"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
-  buildWeeklyCadence,
   computeStudyPlan,
-  pickNextChapters,
-  type DailySuggestion,
   type FocusAction,
   type StudyPlanOutput,
   type WeakArea,
@@ -45,39 +47,31 @@ import {
   type PersonaTag,
 } from "@/lib/personas"
 import { gatherFlaggedQuestionIds } from "@/lib/mock"
-import { getUserState } from "@/lib/user-state"
-import type { Section } from "@/types"
+import { getUserStateForWrite } from "@/lib/user-state"
+import { defaultPreferences, readSavedPlan, validDay } from "@/lib/planner-preferences"
+import type { Lesson, PlannerInput } from "@/lib/weekly-planner"
+import {deckPlan} from "@/lib/chapter-recall"
+import WeeklyPlanner from "./WeeklyPlanner"
+import { buildActivitySummary } from "@/lib/activity-summary"
 
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-const SECTION_MIN_SAMPLE = 10
-
-/**
- * Scale 0-100 accuracy to a GMAT Focus total (205..805 in 10-point
- * increments). Mirrors the dashboard + analytics helpers so the three
- * surfaces agree on what "estimated score" means.
- */
-function accuracyToFocusTotal(accuracy: number): number {
-  const clamped = Math.max(0, Math.min(100, accuracy))
-  const raw = 205 + clamped * 6.0
-  return 205 + Math.round((raw - 205) / 10) * 10
-}
-
-/** Same section → 60-90 scaling used by the dashboard Score Goal card. */
-function scaledSectionScore(correct: number, total: number): number {
-  return Math.round(60 + (correct / total) * 30)
-}
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 export default async function StudyPlanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ welcome?: string }>
+  searchParams: Promise<{ welcome?: string; view?: string }>
 }) {
   // One-time "you're all set" confirmation when arriving from onboarding
   // (?welcome=1) — the visible "your plan adapted" signal beta testers wanted.
   // Rendered in BOTH the pre-baseline early-return and the full plan below, so
   // a brand-new user (officialExamCount === 0) still sees it.
-  const justOnboarded = (await searchParams).welcome === "1"
-  const welcomeBanner = justOnboarded ? (
+  const params = await searchParams
+  const justOnboarded = params.welcome === "1"
+  const details = params.view === "details"
+  const tz = await getUserTz()
+  const welcomeBanner = details ? (
+    <Link href="/study-plan" className="text-sm text-[#e3c578]">Back to weekly plan</Link>
+  ) : justOnboarded ? (
     <div
       className="flex items-start gap-3 px-5 py-4 rounded-2xl border"
       style={{
@@ -105,14 +99,16 @@ export default async function StudyPlanPage({
   // Default to zero / null so an unauth or Supabase-down render shows empty.
   let examDate: string | null = null
   let targetScore: number | null = null
+  let weeklyHoursTarget: number | null = null
   const activityDays = new Set<string>() // YYYY-MM-DD for past 7 days with activity
   let studyHoursWeek = 0
   let studyDays30Count = 0
-  let estimatedTotal: number | null = null
   let pendingMistakeCount = 0
   let plan: StudyPlanOutput | null = null
   let baselineExamDate: string | null = null
   let officialExamCount = 0
+  let officialEntries: ReturnType<typeof parseOfficialExamEntries> = []
+  let siteMockCount = 0
   let masteries: TopicMastery[] = []
   let officialBaseline: number | null = null
   let persona: PersonaProfile | null = null
@@ -121,6 +117,8 @@ export default async function StudyPlanPage({
   // Per-chapter reading progress (sectionsRead), for the guided-path
   // "Upcoming chapters" panel + the weekly cadence's reading queue.
   let readProgress: Record<string, { sectionsRead?: Record<string, boolean> }> = {}
+  const pathChapters = getAllChapters()
+  let path: ReturnType<typeof guidedPathFor> | undefined
 
   try {
     const supabase = await createSupabaseServer()
@@ -129,13 +127,20 @@ export default async function StudyPlanPage({
     } = await supabase.auth.getUser()
 
     if (user) {
-      const state = await getUserState(supabase, user)
+      const { state, errored } = await getUserStateForWrite(supabase, user)
+      if (errored) return <PlanUnavailable />
+      officialEntries = parseOfficialExamEntries(state)
       examDate = (user.user_metadata?.exam_date as string | null) ?? null
       const rawTarget = user.user_metadata?.target_score
       targetScore =
         typeof rawTarget === "number" && Number.isInteger(rawTarget)
           ? rawTarget
           : null
+      // Use the onboarding goal until the learner sets a custom weekly schedule.
+      const rawHours = (
+        user.user_metadata?.onboarding as { weeklyHours?: unknown } | undefined
+      )?.weeklyHours
+      weeklyHoursTarget = normalizeWeeklyHoursTarget(rawHours)
 
       const rawReadProgress = state.chapter_progress
       if (rawReadProgress && typeof rawReadProgress === "object") {
@@ -145,114 +150,211 @@ export default async function StudyPlanPage({
         >
       }
 
+      path = guidedPathFor(pathChapters, readProgress)
+
       // Fire the independent reads concurrently rather than in series. Each
       // only depends on user.id (+ a date window), and computeStudyPlan takes
       // the synchronous inputs already in scope — so they have no
       // inter-dependency and resolve in one round-trip's worth of wall-clock
       // instead of five. reviewedTags is the one genuine dependency (it needs
-      // wrongIds) and stays sequential below. officialExamCount is still 0 here,
-      // exactly as before (it's derived from user_metadata further down, after
-      // this point — preserved deliberately, not "fixed").
-      const sevenAgo = new Date(Date.now() - 7 * 86400000).toISOString()
-      const thirtyAgo = new Date(Date.now() - 30 * 86400000).toISOString()
+      // wrongIds) and stays sequential below.
+      //
+      // Official baseline — derived from user_state BEFORE the plan engine
+      // runs. This used to happen ~120 lines below, so computeStudyPlan
+      // always saw officialExamCount=0 and its priority-100 "Set your
+      // baseline" card sat permanently on top of Today's Focus even after
+      // the student had entered their exam (friend-reported bug).
+      const metaOfficial = state.official_exam_scores
+      if (Array.isArray(metaOfficial) && metaOfficial.length > 0 && !officialEntries.length) return <PlanUnavailable />
+      const officialScores: Array<{
+        date?: unknown
+        total?: unknown
+        attemptNumber?: unknown
+      }> = Array.isArray(metaOfficial) ? metaOfficial : []
+      const validOfficial = officialScores
+        .filter(
+          (e) =>
+            typeof e?.date === "string" &&
+            typeof e?.total === "number" &&
+            e.total >= 205 &&
+            e.total <= 805,
+        )
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      officialExamCount = validOfficial.length
+      // Anchor the plan to the latest FIRST ATTEMPT — retake scores draw
+      // from a seen pool and can be inflated, so they never set the
+      // baseline. Legacy entries (no attemptNumber) are first attempts.
+      const firstAttempts = validOfficial.filter(
+        (e) =>
+          !(typeof e.attemptNumber === "number" && e.attemptNumber >= 2),
+      )
+      if (firstAttempts.length > 0) {
+        const latest = firstAttempts[firstAttempts.length - 1]
+        officialBaseline = latest.total as number
+        baselineExamDate = latest.date as string
+      }
+
+      const saved = readSavedPlan(state.weekly_planner)
+      if (saved) {
+        const minutes = saved.slots.reduce((n, m) => n + m, 0)
+        weeklyHoursTarget = minutes ? Math.round(minutes / 6) / 10 : null
+      }
+      if (!details) {
+        if (state.weekly_planner != null && !saved) return <PlanUnavailable />
+        const todayIso = localDayIso(new Date(), tz)
+        const [signals, recent] = await Promise.all([
+          computeStudyPlan(supabase, user.id, {
+            targetScore, examDate, flaggedQuestionIds: gatherFlaggedQuestionIds(state), officialExamCount, path,
+          }),
+          supabase.from("practice_sessions").select("slug, created_at, total_questions")
+            .eq("user_id", user.id).order("created_at", { ascending: false }).limit(500),
+        ])
+        if (recent.error) return <PlanUnavailable />
+        const bank = new Map(getAllQuestions().map(q => [q.id, q]))
+        const { readingQueue, read, eligible } = path
+        const curriculum: Lesson[] = [...readingQueue, ...pathChapters.filter(ch => read.has(ch.slug))].map(ch => {
+          const pretest = ch.sections.flatMap(s => s.pretestQuestionIds)
+            .map(id => bank.get(id)).filter(q => q && !q.twoPartColumns && q.options.length)
+          const progress = readProgress[ch.slug] as {
+            sectionsRead?: Record<string, boolean>
+            questions?: Record<string,{submitted?:boolean;selected?:number;skipped?:boolean}>
+          } | undefined
+          const submitted = pretest.filter(q => q && progress?.questions?.[q.id]?.submitted)
+          const passed = pretest.length >= 2 && pretest.every(q => {
+            if (!q) return false
+            const answer = progress?.questions?.[q.id]
+            return answer?.submitted && !answer.skipped && answer.selected === q.correctAnswer
+          })
+          return {
+            key: "chapter-"+ch.slug, title: ch.title, section: ch.section, read: read.has(ch.slug),
+            ahead: !eligible.has(ch.slug),
+            studyMinutes: ch.estimatedMinutes,
+            remainingMinutes: chapterStudyMinutes(ch.sections, progress),
+            href: "/chapters/"+ch.slug,
+            hasSets: ch.problemSets.some(set => set.questionIds.length > 0),
+            pretest: pretest.length < 2 ? undefined : passed ? "passed" :
+              submitted.length === pretest.length ? "attempted" : "ready",
+          }
+        })
+        const practice = recent.data.map(r => ({
+          day: localDayIso(new Date(r.created_at), tz), count: Number(r.total_questions), slug: String(r.slug),
+        }))
+        const input: PlannerInput = {
+          todayIso, examDate: validDay(examDate) ? examDate : null, target: targetScore, baseline: officialBaseline,
+          mockCount: new Set(practice.filter(r=>r.slug.startsWith("mock-")).map(r=>r.day)).size,
+          official: officialEntries, weak: signals.weakAreas, reviews: signals.reviewDueCount,
+          chapters: curriculum, practice: practice.filter(r => r.day >= new Date(Date.parse(todayIso)-7*86400000).toISOString().slice(0,10)),
+          drills: getQuestionSets().map(set => ({
+            key: "drill-"+set.slug, section: set.section, title: set.topic, href: "/practice/session/"+set.slug,
+          })),
+        }
+        const {count,retention}=deckPlan(state,new Date().getTime(),tz)
+        return <>
+          {welcomeBanner}
+          <WeeklyPlanner recallCount={count} retention={retention} key={user.id+todayIso+(saved?.revision ?? "")} owner={user.id}
+            input={input} initial={saved ?? defaultPreferences(weeklyHoursTarget)} revision={saved?.revision ?? null} />
+        </>
+      }
+
+      const activityNow = new Date()
+      const thirtyDayStart = new Date(
+        Date.UTC(
+          activityNow.getUTCFullYear(),
+          activityNow.getUTCMonth(),
+          activityNow.getUTCDate(),
+        ),
+      )
+      thirtyDayStart.setUTCDate(thirtyDayStart.getUTCDate() - 29)
+      const thirtyAgo = thirtyDayStart.toISOString()
       const [
-        { data: weekSessions },
         { data: monthSessions },
-        { data: wrongAttempts },
-        { data: sectionAttempts },
+        { data: trackedActivity },
+        { count: totalWrongCount },
+        { count: reviewedTagCount },
         planResult,
+        { data: masteryAttempts },
+        { data: masterySessions },
       ] = await Promise.all([
         supabase
           .from("practice_sessions")
-          .select("created_at, total_time_ms")
-          .eq("user_id", user.id)
-          .gte("created_at", sevenAgo),
-        supabase
-          .from("practice_sessions")
-          .select("created_at")
+          .select("created_at, total_time_ms, total_questions")
           .eq("user_id", user.id)
           .gte("created_at", thirtyAgo),
         supabase
+          .from("user_activity_daily")
+          .select("activity_date, active_seconds, last_seen_at")
+          .eq("user_id", user.id)
+          .gte("activity_date", thirtyAgo.slice(0, 10)),
+        // Head-counts, not row transfer: the old full-id fetch fed a
+        // .in() filter whose GET URL blew past the proxy limit at the
+        // 1000-id cap — the query silently failed and the pending count
+        // inflated for exactly the heavy users it mattered to.
+        supabase
           .from("practice_attempts")
-          .select("id")
+          .select("id", { count: "exact", head: true })
           .eq("user_id", user.id)
           .eq("is_correct", false),
         supabase
-          .from("practice_attempts")
-          .select("section, is_correct")
-          .eq("user_id", user.id),
+          .from("error_tags")
+          .select("attempt_id", { count: "exact", head: true })
+          .eq("user_id", user.id)
+          .eq("reviewed", true),
         computeStudyPlan(supabase, user.id, {
+          path,
           targetScore,
           examDate,
           flaggedQuestionIds: gatherFlaggedQuestionIds(state),
           officialExamCount,
         }),
+        supabase
+          .from("practice_attempts")
+          .select("topic, section, is_correct, time_spent_ms, session_id, difficulty")
+          .eq("user_id", user.id)
+          .limit(5000),
+        supabase
+          .from("practice_sessions")
+          .select("id, slug, topic, created_at")
+          .eq("user_id", user.id)
+          .limit(1000),
       ])
 
-      // Past-7-day session activity — calendar dots + study hours
-      for (const s of weekSessions ?? []) {
-        const d = new Date(s.created_at as string)
-        activityDays.add(d.toISOString().slice(0, 10))
-        studyHoursWeek += ((s.total_time_ms as number) ?? 0) / 3600000
-      }
+      // The full-site heartbeat includes quiet chapter reading and practice.
+      // Practice-session time remains the historical fallback; daily max
+      // prevents counting the same practice work twice.
+      const activity = buildActivitySummary(
+        (monthSessions ?? []) as Array<{
+          created_at: string
+          total_time_ms: number | null
+          total_questions: number | null
+        }>,
+        (trackedActivity ?? []) as Array<{
+          activity_date: string
+          active_seconds: number | null
+        }>,
+        activityNow,
+      )
+      studyHoursWeek = activity.activeSeconds7d / 3_600
+      studyDays30Count = activity.activeDays30d
 
-      // Past-30-day activity days for "days practiced" — streak proxy.
-      const monthDays = new Set<string>()
+      // Calendar dots use the user's local day. Daily heartbeat totals are
+      // stored in UTC, so their last-seen timestamp is the best local-day
+      // anchor; the duration total itself remains exact across the window.
       for (const s of monthSessions ?? []) {
-        monthDays.add(
-          new Date(s.created_at as string).toISOString().slice(0, 10)
-        )
+        activityDays.add(localDayIso(new Date(s.created_at as string), tz))
       }
-      studyDays30Count = monthDays.size
+      for (const day of trackedActivity ?? []) {
+        if (typeof day.last_seen_at === "string") {
+          activityDays.add(localDayIso(new Date(day.last_seen_at), tz))
+        }
+      }
 
       // Pending-mistake count drives the error-review suggestion in the
-      // weekly schedule. Counts wrong attempts whose error_tags row either
-      // doesn't exist OR has reviewed=false — anything the user hasn't
-      // cleared through the error log yet.
-      const wrongIds = (wrongAttempts ?? []).map((a) => a.id as string)
-      if (wrongIds.length > 0) {
-        const { data: reviewedTags } = await supabase
-          .from("error_tags")
-          .select("attempt_id")
-          .eq("user_id", user.id)
-          .eq("reviewed", true)
-          .in("attempt_id", wrongIds)
-        const reviewedSet = new Set(
-          (reviewedTags ?? []).map((t) => t.attempt_id as string)
-        )
-        pendingMistakeCount = wrongIds.filter((id) => !reviewedSet.has(id)).length
-      }
-
-      // Estimated GMAT total — only if all 3 sections have ≥10 attempts,
-      // matching the dashboard's gating exactly.
-      const secStats: Record<Section, { total: number; correct: number }> = {
-        Quant: { total: 0, correct: 0 },
-        Verbal: { total: 0, correct: 0 },
-        DI: { total: 0, correct: 0 },
-      }
-      for (const a of sectionAttempts ?? []) {
-        const sec = a.section as Section
-        if (!secStats[sec]) continue
-        secStats[sec].total++
-        if (a.is_correct) secStats[sec].correct++
-      }
-      const allSectionsReady = (["Quant", "Verbal", "DI"] as const).every(
-        (s) => secStats[s].total >= SECTION_MIN_SAMPLE
+      // weekly schedule: wrong attempts minus reviewed ones — the same
+      // definition the dashboard chip uses.
+      pendingMistakeCount = Math.max(
+        0,
+        (totalWrongCount ?? 0) - (reviewedTagCount ?? 0)
       )
-      if (allSectionsReady) {
-        const sectionScore = (s: { total: number; correct: number }) =>
-          scaledSectionScore(s.correct, s.total)
-        const avgAccuracy =
-          (["Quant", "Verbal", "DI"] as const)
-            .map((sec) => secStats[sec].correct / secStats[sec].total)
-            .reduce((a, b) => a + b, 0) / 3
-        // Two viable derivations — accuracy→total or sum-of-sections. Use
-        // accuracy→total here (same as analytics/dashboard).
-        estimatedTotal = accuracyToFocusTotal(avgAccuracy * 100)
-        // Keep the per-section math around as a sanity check (unused but
-        // documents the relationship) — suppress the unused warning.
-        void sectionScore
-      }
 
       // Adaptive plan (Today's focus + weak areas + queue counts) — computed
       // concurrently in the Promise.all above.
@@ -262,21 +364,11 @@ export default async function StudyPlanPage({
       // replace the "completed the lesson = done" heuristic with the
       // research-report criteria. Needs session metadata to classify mixed
       // sessions and attempt timing to compute median pace.
-      const [{ data: masteryAttempts }, { data: masterySessions }] =
-        await Promise.all([
-          supabase
-            .from("practice_attempts")
-            .select("topic, section, is_correct, time_spent_ms, session_id, difficulty")
-            .eq("user_id", user.id)
-            .limit(5000),
-          supabase
-            .from("practice_sessions")
-            .select("id, slug, topic, created_at")
-            .eq("user_id", user.id)
-            .limit(1000),
-        ])
+      const mockDates = new Set<string>()
       const sessionsById = new Map<string, MasterySession>()
       for (const s of masterySessions ?? []) {
+        const mockDay = /^mock-(\d{4}-\d{2}-\d{2})-/.exec(s.slug ?? "")
+        if (mockDay) mockDates.add(mockDay[1])
         sessionsById.set(s.id as string, {
           id: s.id as string,
           slug: (s.slug as string | null) ?? null,
@@ -284,6 +376,7 @@ export default async function StudyPlanPage({
           created_at: s.created_at as string,
         })
       }
+      siteMockCount = mockDates.size
       const questionIndex = new Map(
         getAllQuestions().map((q) => [q.id, q])
       )
@@ -295,28 +388,6 @@ export default async function StudyPlanPage({
           | undefined,
         questionIndex,
       )
-
-      // Official baseline — the latest mba.com practice-exam score the
-      // student has entered (user_metadata.official_exam_scores). It
-      // anchors persona assignment and the plan's attribution line.
-      const metaOfficial = state.official_exam_scores
-      const officialScores: Array<{ date?: unknown; total?: unknown }> =
-        Array.isArray(metaOfficial) ? metaOfficial : []
-      const validOfficial = officialScores
-        .filter(
-          (e) =>
-            typeof e?.date === "string" &&
-            typeof e?.total === "number" &&
-            e.total >= 205 &&
-            e.total <= 805,
-        )
-        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-      officialExamCount = validOfficial.length
-      if (validOfficial.length > 0) {
-        const latest = validOfficial[validOfficial.length - 1]
-        officialBaseline = latest.total as number
-        baselineExamDate = latest.date as string
-      }
 
       persona = computePersona(officialBaseline, targetScore, {
         englishNative:
@@ -384,7 +455,8 @@ export default async function StudyPlanPage({
           s.slug !== "custom" &&
           !s.slug?.startsWith("mock-") &&
           !s.slug?.startsWith("diagnostic-") &&
-          !s.slug?.startsWith("review-")
+          !s.slug?.startsWith("review-") &&
+          !s.slug?.startsWith("redo-")
         ) {
           completedTags.add("drilled-recently")
         }
@@ -428,98 +500,50 @@ export default async function StudyPlanPage({
       }
     }
   } catch {
-    // Supabase unavailable — render with empty defaults.
+    return <PlanUnavailable />
   }
+  if (!details || !path) return <PlanUnavailable />
 
-  // ---------- Derived: next chapters on the guided path ----------
-  // getAllChapters() returns the guided-path order; a chapter is read when
-  // every section is marked read. The first three incomplete chapters feed
-  // the "Up next" panel; the full queue feeds the weekly cadence. (The old
-  // /lessons library is deprecated — chapters are the curriculum.)
-  const pathChapters = getAllChapters()
-  const isChapterRead = (ch: (typeof pathChapters)[number]) => {
-    const entry = readProgress[ch.slug]
-    if (!entry || ch.sections.length === 0) return false
-    return ch.sections.every((s) => entry.sectionsRead?.[s.id])
-  }
-  // A chapter is "engaged" once any section has been read — anchors the
-  // recommendation to where the student actually is.
-  const isChapterEngaged = (ch: (typeof pathChapters)[number]) => {
-    const sr = readProgress[ch.slug]?.sectionsRead
-    return sr ? Object.values(sr).some(Boolean) : false
-  }
-  const incompleteChapters = pathChapters.filter((ch) => !isChapterRead(ch))
-  // Recency-aware "Up next": recommend forward from the furthest chapter the
-  // student has touched, so a single unread section in chapter 1 no longer pins
-  // "Welcome to the GMAT" as next after they've moved on (see pickNextChapters).
-  const {
-    nextUp: nextChapterUp,
-    upcoming: upcomingChapters,
-    readingQueue: nextReadingQueue,
-  } = pickNextChapters(pathChapters, isChapterRead, isChapterEngaged)
-  const chaptersDoneCount = pathChapters.length - incompleteChapters.length
+  const upcomingChapters = path.upcoming
+  const chaptersDoneCount = path.read.size
   const totalChapters = pathChapters.length
 
-  // ---------- Adaptive weekly cadence ----------
-  // Adapts to the student's state: injects review days when the queue is
-  // hot, and weak-topic chapter days when weak areas exist. Falls back
-  // to guided-path chapter reads / practice if nothing else signals.
-  const adaptivePlan =
-    plan ??
-    ({
-      todaysFocus: [],
-      weakAreas: [],
-      reviewDueCount: pendingMistakeCount,
-    } as StudyPlanOutput)
-  const weeklyCadence = buildWeeklyCadence(
-    adaptivePlan,
-    nextReadingQueue.map((ch) => ({ slug: ch.slug, title: ch.title }))
-  )
-  const suggestionByKey = new Map<string, DailySuggestion>()
-
-  // ---------- Derived: calendar for the current week (Sun → Sat) ----------
-  const today = new Date()
-  const sunday = new Date(today)
-  sunday.setHours(0, 0, 0, 0)
-  sunday.setDate(today.getDate() - today.getDay())
-  const todayStart = new Date(today)
-  todayStart.setHours(0, 0, 0, 0)
-  const todayStartMs = todayStart.getTime()
+  // ---------- Derived: calendar for the current week (Mon → Sun) ----------
+  // The USER's current week (tz cookie), not the server's — on UTC
+  // production servers the whole calendar could sit on the wrong day for
+  // evening users. Day arithmetic runs on date-only ISO strings parsed
+  // as UTC midnights, which is exact.
+  const todayIso = localDayIso(new Date(), tz)
+  const todayMs = Date.parse(todayIso)
+  const DAY_MS = 86400000
+  const todayDow = (new Date(todayMs).getUTCDay() + 6) % 7
   const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(sunday)
-    d.setDate(sunday.getDate() + i)
-    const key = d.toISOString().slice(0, 10)
-    const isToday = d.getTime() === todayStartMs
-    const isPast = d.getTime() < todayStartMs
+    const dMs = todayMs + (i - todayDow) * DAY_MS
+    const key = new Date(dMs).toISOString().slice(0, 10)
     return {
       weekdayLabel: WEEKDAY_LABELS[i],
-      date: d,
+      date: new Date(dMs),
       key,
-      isToday,
-      isPast,
+      isToday: dMs === todayMs,
+      isPast: dMs < todayMs,
       hasActivity: activityDays.has(key),
     }
   })
 
-  // Walk future days and assign a pre-computed suggestion from the
-  // adaptive cadence. Today isn't given a calendar suggestion — the
-  // "Today's focus" card above owns that.
-  let cadenceIdx = 0
-  for (const day of weekDays) {
-    if (day.isPast || day.isToday) continue
-    const suggestion = weeklyCadence[cadenceIdx % weeklyCadence.length]
-    cadenceIdx++
-    if (suggestion) suggestionByKey.set(day.key, suggestion)
-  }
-
   // ---------- Derived: exam readiness ----------
-  const daysUntilExam = examDate
-    ? Math.ceil(
-        (new Date(examDate).getTime() -
-          new Date(new Date().toDateString()).getTime()) /
-          86400000
-      )
-    : null
+  // Shared local-midnight parse — the naive new Date("YYYY-MM-DD") (UTC)
+  // version read a day short in positive-offset timezones and disagreed
+  // with the engine's own countdown.
+  const daysUntilExam = daysUntil(examDate, tz)
+  const roundedStudyHours = Math.round(studyHoursWeek * 10) / 10
+  const weeklyHoursRemaining =
+    weeklyHoursTarget !== null
+      ? Math.max(0, Math.round((weeklyHoursTarget - studyHoursWeek) * 10) / 10)
+      : null
+  const weeklyStudyProgress =
+    weeklyHoursTarget !== null && weeklyHoursTarget > 0
+      ? Math.min(100, Math.round((studyHoursWeek / weeklyHoursTarget) * 100))
+      : null
 
   // === Stage gate ===
   // The page promises an "adaptive plan" but the engine has no real
@@ -642,7 +666,7 @@ export default async function StudyPlanPage({
                 {
                   label: "Target score",
                   done: targetScore !== null,
-                  href: "/dashboard#score-goal",
+                  href: "/onboarding",
                 },
                 {
                   label: "Exam date",
@@ -843,7 +867,7 @@ export default async function StudyPlanPage({
               {
                 Icon: CalendarDays,
                 title: "Weekly cadence",
-                body: "Real seven-day schedule built from your exam runway + recommended hours per week.",
+                body: "Real seven-day schedule shaped by your exam runway + the hours per week you chose at onboarding.",
               },
               {
                 Icon: Target,
@@ -898,9 +922,6 @@ export default async function StudyPlanPage({
   // hardcoded "01"/"02" labels left a gap at "04" whenever weak-areas
   // had no data, which read as an unfinished build.
   const renderedNumberedSections: string[] = []
-  if (plan && plan.todaysFocus.length > 0)
-    renderedNumberedSections.push("todays-focus")
-  renderedNumberedSections.push("this-week")
   if (plan && plan.weakAreas.length > 0)
     renderedNumberedSections.push("weak-areas")
   if (masteries.length > 0) renderedNumberedSections.push("mastery")
@@ -908,58 +929,188 @@ export default async function StudyPlanPage({
   const sectionNum = (key: string) =>
     String(renderedNumberedSections.indexOf(key) + 1).padStart(2, "0")
 
+  const roadmap = deriveExamRoadmap({ todayIso, examDate, entries: officialEntries, siteMockCount })
+  const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("en-US", {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  })
+  const finalWeek = daysUntilExam !== null && daysUntilExam >= 0 && daysUntilExam <= 7
+  const upcomingDate = daysUntilExam !== null && daysUntilExam >= 0 ? examDate : null
+  const checkpoint = finalWeek ? "Light review"
+    : roadmap.kind === "classify" ? "Tag your scores"
+    : roadmap.kind === "setup" ? "Update exam date"
+    : roadmap.isRetake ? "Optional retake"
+    : roadmap.officialNumber && roadmap.officialTargetDate ? `Official exam ${roadmap.officialNumber}`
+    : "Mock exam"
+  const milestones = [
+    { label: "Baseline", title: officialBaseline === null ? "First attempt needed" : String(officialBaseline),
+      detail: baselineExamDate ? dateLabel(baselineExamDate) : "View official scores", href: "/mock", done: officialBaseline !== null },
+    { label: "Course", title: `${chaptersDoneCount} of ${totalChapters}`, detail: "Chapters read", href: "/chapters", done: chaptersDoneCount === totalChapters && totalChapters > 0 },
+    { label: finalWeek ? "Final week" : "Checkpoint", title: checkpoint,
+      detail: finalWeek ? "Short timed sets" : roadmap.officialTargetDate
+        ? roadmap.officialTargetDate < todayIso ? "Due for review" : dateLabel(roadmap.officialTargetDate)
+        : "View exam plan",
+      href: finalWeek ? "/review" : roadmap.kind === "setup" ? "/settings" : "/mock" },
+    { label: "Exam day", title: upcomingDate ? dateLabel(upcomingDate) : examDate ? "Update date" : "Set a date",
+      detail: targetScore ? `Target ${targetScore}` : "Set a target", href: "/settings" },
+  ]
+  const focus = plan?.todaysFocus[0]
+  // A full queue can span several ten-question review sessions.
+  const startWithReview = focus?.type === "review" && plan && plan.reviewDueCount > 10
+  function studyBlock(action: FocusAction) {
+    if (action.type === "mock" || action.type === "baseline") return "2 h 15 min"
+    if (action.type === "weak-topic-chapter") {
+      const chapter = pathChapters.find(ch => action.href === "/chapters/" + ch.slug)
+      if (!chapter) return null
+      const minutes = chapterStudyMinutes(chapter.sections, readProgress[chapter.slug])
+      return minutes && !isChapterRead(chapter.sections, readProgress[chapter.slug]?.sectionsRead)
+        ? `About ${minutes} min including checks` : null
+    }
+    if (action.type === "review" && plan?.reviewDueCount) {
+      return `About ${Math.max(5, Math.min(plan.reviewDueCount, 10) * 2)} min`
+    }
+    return "About 15 min"
+  }
+
   return (
-    <div className="max-w-5xl mx-auto space-y-10">
+    <div className="max-w-5xl mx-auto space-y-8">
       {welcomeBanner}
-      <section
-        className="relative overflow-hidden rounded-2xl border border-white/[0.06] px-6 py-10 sm:px-10 sm:py-14"
-        style={{ backgroundColor: "#0D0D0D" }}
-      >
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 60% at 20% -10%, rgba(201,168,76,0.14) 0%, transparent 60%), radial-gradient(ellipse 70% 60% at 110% 110%, rgba(201,168,76,0.08) 0%, transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div
-          className="absolute inset-0 pointer-events-none bg-grain opacity-[0.035] mix-blend-overlay"
-          aria-hidden
-        />
-        <div className="relative">
-          <div className="flex items-center gap-3 mb-4">
-            <p
-              className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-              style={{ color: "#C9A84C" }}
-            >
-              Adaptive plan
+      <header>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-3xl font-semibold text-[#f0f0f0] sm:text-4xl">Your study plan</h1>
+          <Link href="/study-plan/adaptive" className="inline-flex items-center gap-2 py-2 text-[13px] font-medium text-[#e8c97a]">
+            <CalendarDays size={16} aria-hidden /> Multi-week plan <ArrowRight size={14} aria-hidden />
+          </Link>
+        </div>
+        <p className="mt-2 text-sm text-[#b5b3ae]">
+          {upcomingDate && daysUntilExam !== null
+            ? daysUntilExam === 0 ? "Your exam is today." : `${daysUntilExam} ${daysUntilExam === 1 ? "day" : "days"} until your exam`
+            : examDate ? "Update your exam date in Settings." : "Set an exam date to schedule your official practice exams."}
+        </p>
+        <ol aria-label="Study milestones" className="mt-6 grid gap-y-4 grid-cols-2 sm:grid-cols-4">
+          {milestones.map(step => (
+            <li key={step.label} className="relative border-t border-white/15 pt-4">
+              <span aria-hidden className={`absolute -top-2 left-0 inline-flex size-4 items-center justify-center rounded-full border ${step.done ? "border-[#3ecf8e] bg-[#3ecf8e] text-[#0b0b0a]" : "border-[#c9a84c] bg-[#0b0b0a]"}`}>
+                {step.done ? <Check size={12} strokeWidth={3} /> : step.label === "Course" && <span className="size-2 rounded-full bg-[#c9a84c]" />}
+              </span>
+              <Link href={step.href} className="group block pr-3">
+                <p className="text-xs text-[#b5b3ae]">{step.label}</p>
+                <p className="mt-1 font-display text-lg font-semibold leading-tight text-[#f0f0f0] group-hover:text-[#e8c97a]">
+                  {step.title}
+                </p>
+                <p className="mt-1 text-[13px] text-[#b5b3ae]">{step.detail}</p>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </header>
+
+      <div className="grid gap-6 border-y border-white/10 py-6 lg:grid-cols-[1.65fr_1fr] lg:gap-10">
+        {focus && plan && (
+          <section>
+            <div className="flex items-center gap-4 text-[13px]">
+              <p className="font-medium text-[#e8c97a]">Today’s focus</p>
+              {studyBlock(focus) && <span className="inline-flex items-center gap-1.5 text-[#b5b3ae]">
+                <Clock size={14} aria-hidden />{studyBlock(focus)}
+              </span>}
+            </div>
+            <h2 className="mt-2 font-display text-2xl font-semibold leading-tight text-[#f0f0f0] sm:text-[28px]">
+              {startWithReview ? "Start with 10 review questions" : focus.title}
+            </h2>
+            <p className="mt-2 max-w-[64ch] text-sm leading-relaxed text-[#c0c0c0]">
+              {startWithReview
+                ? `${plan.reviewDueCount} questions are due. Pick one section and retry the first ten before checking the solutions.`
+                : focus.subtitle}
             </p>
-            <div
-              className="h-px w-12"
-              style={{
-                background:
-                  "linear-gradient(to right, rgba(201,168,76,0.4), transparent)",
-              }}
-              aria-hidden
-            />
+            <Link href={focus.href} className="mt-5 inline-flex min-h-11 items-center gap-3 rounded-md bg-[#c9a84c] px-4 text-sm font-semibold text-[#0b0b0a] hover:bg-[#e8c97a]">
+              {focus.cta} <ArrowRight size={16} aria-hidden />
+            </Link>
+            {plan.todaysFocus.length > 1 && (
+              <div className="mt-5">
+                <p className="text-xs text-[#b5b3ae]">Optional follow-up</p>
+                {plan.todaysFocus.slice(1).map(action => (
+                  <Link key={action.type + action.href} href={action.href} className="flex items-center gap-2 py-2 text-[13px] text-[#f0f0f0] hover:text-[#e8c97a]">
+                    <span className="flex-1">{action.title}</span>
+                    <span className="text-[#b5b3ae]">{studyBlock(action)}</span>
+                    <ArrowRight size={14} color="#c9a84c" aria-hidden />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+        <section className="border-t border-white/10 pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[13px] font-medium text-[#e8c97a]">Study time · last 7 days</h2>
+            <Link href="/study-plan" className="py-1 text-xs text-[#b5b3ae] underline underline-offset-4">Weekly plan</Link>
           </div>
-          <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05]">
-            Your weekly{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              cadence.
-            </span>
-          </h1>
-          <p className="text-[15px] leading-[1.75] text-[#C0C0C0] mt-4 max-w-2xl">
-            {daysUntilExam !== null && daysUntilExam > 0
-              ? `${daysUntilExam} day${daysUntilExam === 1 ? "" : "s"} until your exam — the plan below ranks today's focus, weak topics, and a seven-day cadence drawn from your real activity.`
-              : daysUntilExam !== null && daysUntilExam <= 0
-                ? "Exam day has passed or is here — update your date in Settings to re-anchor the countdown."
-                : "Set an exam date in Settings to anchor a countdown — the plan adapts to whatever runway you have left."}
+          <p className="mt-2 font-display text-3xl font-semibold text-[#f0f0f0]">
+            {roundedStudyHours.toFixed(1)} h
+            {weeklyHoursTarget !== null && <span className="text-lg font-normal text-[#b5b3ae]"> / {weeklyHoursTarget} h</span>}
           </p>
+          {weeklyStudyProgress !== null && (
+            <div role="progressbar" aria-label="Weekly study target progress" aria-valuenow={weeklyStudyProgress}
+              className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-[#c9a84c]" style={{ width: weeklyStudyProgress + "%" }} />
+            </div>
+          )}
+          <p className="mt-3 text-sm text-[#f0f0f0]">
+            {weeklyHoursRemaining === null ? "Includes reading and practice"
+              : studyHoursWeek >= (weeklyHoursTarget ?? 0) ? "Rolling weekly goal met"
+              : weeklyHoursRemaining < 0.1 ? "Less than 6 minutes to your rolling goal" : `${weeklyHoursRemaining.toFixed(1)} h to your rolling goal`}
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#b5b3ae]">{studyDays30Count} active {studyDays30Count === 1 ? "day" : "days"} in the last 30 days</p>
+          {weeklyHoursTarget !== null && (
+            <details className="mt-4 text-[13px] leading-relaxed text-[#b5b3ae]">
+              <summary className="cursor-pointer text-[#e8c97a]">Daily budget · {dailyStudyBudgetLabel(weeklyHoursTarget)}</summary>
+              <p className="mt-2">{weeklyHoursAdvice(weeklyHoursTarget)}</p>
+            </details>
+          )}
+        </section>
+      </div>
+
+      <section>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-semibold text-[#f0f0f0]">This week</h2>
+          <p className="text-[13px] text-[#b5b3ae]">
+            {weekDays.filter(day => day.hasActivity).length} of 7 days active
+          </p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-7">
+          {weekDays.map(day => {
+            const { weekdayLabel, date, isToday, isPast, hasActivity } = day
+            return (
+              <div key={day.key} aria-current={isToday ? "date" : undefined}
+                className={`flex min-w-0 items-center gap-3 rounded-md border px-3 py-3 sm:flex-col sm:items-start sm:px-2 lg:px-3 ${isToday ? "border-[#C9A84C]/50 bg-[#C9A84C]/[0.06]" : "border-white/[0.08] bg-[#0d0d0d]"}`}>
+                <span className={`w-16 shrink-0 text-[13px] font-medium sm:w-auto ${isToday ? "text-[#e8c97a]" : "text-[#c0c0c0]"}`}>
+                  {weekdayLabel} {date.getUTCDate()}
+                </span>
+                {hasActivity ? (
+                  <span className="flex flex-wrap items-center gap-1 text-xs text-[#c0c0c0]">
+                    <CheckCircle size={15} color="#3ecf8e" aria-hidden />{isToday ? "Active today" : "Studied"}
+                  </span>
+                ) : isToday ? (
+                  <span className="text-xs text-[#e8c97a]">Today</span>
+                ) : isPast ? (
+                  <span className="text-xs text-[#b5b3ae]">No activity</span>
+                ) : upcomingDate && day.key >= upcomingDate ? (
+                  <span className="text-xs text-[#e8c97a]">{day.key === upcomingDate ? "Exam day" : "Open"}</span>
+                ) : (
+                  <Link href="/study-plan" className="text-xs text-[#e8c97a]">View plan</Link>
+                )}
+              </div>
+            )
+          })}
         </div>
       </section>
 
+      {/* Official-ready status — surfaces when the user has cleared the
+          official-exam readiness bar. */}
+      {officialReady && <OfficialReadyCard summary={officialReady} />}
+
+      {/* Persona, baseline attribution, and the multi-week plan link sit
+          BELOW the actionable blocks: beta feedback said the answer to
+          "what should I do today?" was buried ~1000px down, under four
+          cards of context. Today's Focus and the 7-day calendar now lead. */}
       {/* Persona card — research-report segmentation by (baseline, target).
           Drives copy, emphasis, and downstream mastery thresholds. Shows
           "Not yet assigned" with a baseline CTA when baseline is null. */}
@@ -979,275 +1130,6 @@ export default async function StudyPlanPage({
         />
       )}
 
-      {/* Baseline attribution — only when an official score exists, so the
-          plan is visibly rooted in real data. Tiny line; clicks through to
-          the exam plan. */}
-      {officialExamCount > 0 && baselineExamDate && (
-        <Link
-          href="/mock"
-          className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-white/[0.06] bg-[#0D0D0D] hover:border-white/[0.12] transition-all duration-300 hover:shadow-[0_10px_30px_-15px_rgba(201,168,76,0.18)]"
-        >
-          <p className="text-[13px] text-[#C0C0C0]">
-            <span className="text-[#888888]">
-              Plan anchored to your latest official exam
-              {officialBaseline !== null ? ` (${officialBaseline})` : ""}
-            </span>
-            <span className="mx-2 text-[#333333]">·</span>
-            {new Date(baselineExamDate).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-          <span
-            className="text-[11px] font-semibold uppercase tracking-[0.18em]"
-            style={{ color: "#C9A84C" }}
-          >
-            View report →
-          </span>
-        </Link>
-      )}
-
-      {/* Adaptive multi-week plan link — synthesises every signal source
-          (official exams, mocks, practice, timing, confidence, mistakes,
-          spaced queue) into a 2-4 week schedule. Sits above today's
-          focus so students can choose between zoomed-in (today) and
-          zoomed-out (week) views. */}
-      <Link
-        href="/study-plan/adaptive"
-        className="group flex items-center justify-between gap-4 p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-0.5"
-        style={{
-          borderColor: "rgba(201,168,76,0.18)",
-          backgroundColor: "#0D0D0D",
-          boxShadow:
-            "0 0 40px rgba(201,168,76,0.05), inset 0 1px 0 rgba(255,255,255,0.04)",
-        }}
-      >
-        <div className="flex items-start gap-3">
-          <CalendarDays
-            className="w-4 h-4 mt-0.5 flex-shrink-0"
-            style={{ color: "#C9A84C" }}
-          />
-          <div>
-            <p className="text-[15px] font-semibold tracking-tight text-[#F0F0F0]">
-              Open your adaptive multi-week plan
-            </p>
-            <p className="text-[13px] text-[#C0C0C0] leading-[1.65] mt-1">
-              Synthesised from your official exams, mocks, practice attempts,
-              timing patterns, confidence log, and mistake-log patterns.
-              Re-runs every visit so the schedule stays current.
-            </p>
-          </div>
-        </div>
-        <ArrowRight
-          className="w-4 h-4 flex-shrink-0 text-[#C9A84C] group-hover:translate-x-0.5 transition-transform"
-          aria-hidden
-        />
-      </Link>
-
-      {/* Today's focus — adaptive action queue ranked by impact.
-          Highest-priority item first; up to 3 shown. */}
-      {plan && plan.todaysFocus.length > 0 && (
-        <section>
-          <div className="flex items-center gap-3 mb-5">
-            <span
-              className="font-display text-[11px] font-semibold tabular-nums"
-              style={{ color: "rgba(201,168,76,0.55)" }}
-              aria-hidden
-            >
-              {sectionNum("todays-focus")}
-            </span>
-            <p
-              className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-              style={{ color: "#C9A84C" }}
-            >
-              Today&apos;s focus
-            </p>
-            <div
-              className="h-px flex-1"
-              style={{
-                background:
-                  "linear-gradient(to right, rgba(201,168,76,0.3), transparent)",
-              }}
-              aria-hidden
-            />
-          </div>
-          <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.1] mb-5">
-            Today&apos;s{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              focus.
-            </span>
-          </h2>
-          <div className="space-y-3">
-            {plan.todaysFocus.map((action, i) => (
-              <FocusCard key={`${action.type}-${i}`} action={action} primary={i === 0} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Weekly Calendar — real activity dots for the current week */}
-      <section>
-        <div className="flex items-center gap-3 mb-5">
-          <span
-            className="font-display text-[11px] font-semibold tabular-nums"
-            style={{ color: "rgba(201,168,76,0.55)" }}
-            aria-hidden
-          >
-            {sectionNum("this-week")}
-          </span>
-          <p
-            className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-            style={{ color: "#C9A84C" }}
-          >
-            This week
-          </p>
-          <div
-            className="h-px flex-1"
-            style={{
-              background:
-                "linear-gradient(to right, rgba(201,168,76,0.3), transparent)",
-            }}
-            aria-hidden
-          />
-        </div>
-        <div className="overflow-x-auto -mx-1 px-1">
-          <div className="grid grid-cols-7 gap-2 min-w-[560px]">
-          {weekDays.map((day) => {
-            const { weekdayLabel, date, isToday, isPast, hasActivity } = day
-            const borderColor = isToday
-              ? "rgba(201,168,76,0.3)"
-              : hasActivity
-              ? "rgba(62,207,142,0.2)"
-              : "rgba(255,255,255,0.06)"
-            const bg = isToday
-              ? "rgba(201,168,76,0.05)"
-              : hasActivity
-              ? "rgba(62,207,142,0.04)"
-              : "#0D0D0D"
-            return (
-              <div key={day.key} className="flex flex-col gap-2">
-                <p
-                  className={`text-[10px] text-center font-semibold uppercase tracking-[0.18em] ${
-                    isToday ? "text-[#C9A84C]" : "text-[#555555]"
-                  }`}
-                >
-                  {weekdayLabel}{" "}
-                  <span className="font-display text-[11px] normal-case tracking-normal text-[#444444] tabular-nums">
-                    {date.getDate()}
-                  </span>
-                </p>
-                <div
-                  className="rounded-2xl p-3 border min-h-[96px] flex flex-col gap-2 transition-all duration-300 hover:-translate-y-0.5"
-                  style={{ borderColor, backgroundColor: bg }}
-                >
-                  {hasActivity ? (
-                    <>
-                      <CheckCircle
-                        className="w-3.5 h-3.5"
-                        style={{ color: "#3ECF8E" }}
-                      />
-                      <p className="text-xs text-[#C0C0C0] leading-snug">
-                        Practiced
-                      </p>
-                    </>
-                  ) : isToday ? (
-                    <>
-                      <div
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: "#C9A84C" }}
-                      />
-                      <p className="text-xs text-[#C0C0C0] leading-snug">
-                        {nextChapterUp
-                          ? `Next: ${nextChapterUp.title}`
-                          : "Run a practice set"}
-                      </p>
-                    </>
-                  ) : isPast ? (
-                    <p className="text-xs text-[#444444]">No activity</p>
-                  ) : (
-                    <SuggestionCell suggestion={suggestionByKey.get(day.key) ?? null} />
-                  )}
-                </div>
-              </div>
-            )
-          })}
-          </div>
-        </div>
-      </section>
-
-      {/* Progress cards — real counts. Projected total leads when the
-          student has enough section data (>=10 attempts each) to estimate it. */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {estimatedTotal !== null && (
-          <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#0F0F0F] flex items-center gap-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.12] hover:shadow-[0_10px_30px_-15px_rgba(201,168,76,0.18)]">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: "#C9A84C15" }}
-            >
-              <TrendingUp className="w-4 h-4" style={{ color: "#C9A84C" }} />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-2xl font-semibold text-[#F0F0F0] tracking-[-0.02em] tabular-nums leading-none">
-                {estimatedTotal}
-              </p>
-              <p className="text-[11px] text-[#888888] mt-1.5 uppercase tracking-[0.18em]">
-                Projected total
-              </p>
-              {(targetScore !== null || officialBaseline !== null) && (
-                <p className="text-[11px] text-[#555555] mt-1 tabular-nums">
-                  {targetScore !== null && (
-                    <span
-                      style={{
-                        color:
-                          estimatedTotal >= targetScore
-                            ? "#3ECF8E"
-                            : estimatedTotal >= targetScore - 40
-                              ? "#C9A84C"
-                              : "#FF4444",
-                      }}
-                    >
-                      {estimatedTotal >= targetScore ? "+" : ""}
-                      {estimatedTotal - targetScore} vs target
-                    </span>
-                  )}
-                  {targetScore !== null && officialBaseline !== null && (
-                    <span className="mx-1.5 text-[#333333]">·</span>
-                  )}
-                  {officialBaseline !== null && (
-                    <span>baseline {officialBaseline}</span>
-                  )}
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-        <StatCard
-          icon={BookOpen}
-          color="#C9A84C"
-          label="Chapters read"
-          value={`${chaptersDoneCount} / ${totalChapters}`}
-        />
-        <StatCard
-          icon={Clock}
-          color="#C9A84C"
-          label="Practice hours (7d)"
-          value={(() => {
-            const rounded = Math.round(studyHoursWeek * 10) / 10
-            return rounded >= 0.1 ? `${rounded.toFixed(1)} hrs` : "—"
-          })()}
-        />
-        <StatCard
-          icon={Flame}
-          color="#C9A84C"
-          label="Active days (30d)"
-          value={studyDays30Count > 0 ? `${studyDays30Count}` : "—"}
-        />
-      </div>
-
-      {/* Official-ready status — surfaces when the user has cleared the
-          official-exam readiness bar. */}
-      {officialReady && <OfficialReadyCard summary={officialReady} />}
 
       {/* Weak areas — topic-level accuracy deficit driven from real attempts.
           Each row links to the relevant chapter so the student can read
@@ -1266,7 +1148,7 @@ export default async function StudyPlanPage({
               className="text-[10px] font-semibold uppercase tracking-[0.22em]"
               style={{ color: "#C9A84C" }}
             >
-              Weakest topics
+              Optional topic review
             </p>
             <div
               className="h-px flex-1"
@@ -1374,7 +1256,7 @@ export default async function StudyPlanPage({
                       className="flex items-center gap-4 p-4 rounded-2xl border border-white/[0.06] bg-[#0F0F0F] transition-all duration-300 hover:border-white/[0.12] hover:shadow-[0_10px_30px_-15px_rgba(201,168,76,0.18)]"
                     >
                       <p className="text-[13px] text-[#C0C0C0] w-32 sm:w-44 flex-shrink-0 truncate">
-                        <span className="text-[#555555] mr-1.5 text-[11px] uppercase tracking-wider">
+                        <span className="text-[#888888] mr-1.5 text-[11px] uppercase tracking-wider">
                           {m.section}
                         </span>
                         {m.topic}
@@ -1401,7 +1283,7 @@ export default async function StudyPlanPage({
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0 justify-end">
                         {nextGate && (
-                          <span className="text-[11px] text-[#555555] truncate hidden md:inline max-w-[12rem]">
+                          <span className="text-[11px] text-[#888888] truncate hidden md:inline max-w-[12rem]">
                             {nextGate.evidence}
                           </span>
                         )}
@@ -1504,7 +1386,7 @@ export default async function StudyPlanPage({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#555555]">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#888888]">
                         {chapterLabel}
                       </span>
                       <span
@@ -1538,7 +1420,7 @@ export default async function StudyPlanPage({
                       </p>
                     )}
                     <div className="flex items-center gap-1.5 mt-2">
-                      <Clock className="w-3 h-3 text-[#444444]" />
+                      <Clock className="w-3 h-3 text-[#888888]" />
                       <span className="text-[11px] text-[#888888] tabular-nums">
                         {chapter.estimatedPages} pages
                       </span>
@@ -1555,128 +1437,12 @@ export default async function StudyPlanPage({
   )
 }
 
-/**
- * Inline suggestion card for a future day in the weekly calendar. Each
- * DailySuggestion from the adaptive engine maps to a one-icon + one-label
- * cell that links directly to the suggested surface.
- */
-function SuggestionCell({
-  suggestion,
-}: {
-  suggestion: DailySuggestion | null
-}) {
-  if (!suggestion) {
-    return <p className="text-xs text-[#444444]">Open</p>
-  }
-
-  const iconMap: Record<DailySuggestion["type"], typeof BookOpen> = {
-    practice: Wrench,
-    review: RotateCcw,
-    chapter: Sparkles,
-    mock: Target,
-  }
-  const colorMap: Record<DailySuggestion["type"], string> = {
-    practice: "#888888",
-    review: "#C9A84C",
-    chapter: "#C9A84C",
-    mock: "#C9A84C",
-  }
-  const typeLabel: Record<DailySuggestion["type"], string> = {
-    practice: "Practice",
-    review: "Review",
-    chapter: "Chapter",
-    mock: "Mock",
-  }
-  const Icon = iconMap[suggestion.type]
-  const color = colorMap[suggestion.type]
-
-  return (
-    <Link
-      href={suggestion.href}
-      className="flex flex-col gap-1 text-left hover:opacity-90 transition-opacity"
-    >
-      <Icon className="w-3 h-3" style={{ color }} />
-      <p className="text-[9px] uppercase tracking-[0.22em] text-[#555555] font-semibold">
-        {typeLabel[suggestion.type]}
-      </p>
-      <p className="text-[11px] text-[#C0C0C0] leading-snug line-clamp-2">
-        {suggestion.label}
-      </p>
-    </Link>
-  )
-}
-
-/**
- * Large card for a Today's Focus action. The first (primary) card is
- * highlighted with the gold accent so the student can see at a glance
- * what the single most-important next action is.
- */
-function FocusCard({
-  action,
-  primary,
-}: {
-  action: FocusAction
-  primary: boolean
-}) {
-  const Icon = (() => {
-    switch (action.type) {
-      case "baseline":
-        return FlaskConical
-      case "review":
-        return RotateCcw
-      case "weak-topic-chapter":
-        return Sparkles
-      case "mock":
-        return Target
-      case "practice":
-      default:
-        return Wrench
-    }
-  })()
-
-  return (
-    <Link
-      href={action.href}
-      className="group p-5 rounded-2xl border flex items-start gap-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-18px_rgba(201,168,76,0.22)]"
-      style={{
-        borderColor: primary
-          ? "rgba(201,168,76,0.3)"
-          : "rgba(255,255,255,0.08)",
-        backgroundColor: primary ? "rgba(201,168,76,0.04)" : "#0F0F0F",
-      }}
-    >
-      <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
-        style={{
-          backgroundColor: primary
-            ? "rgba(201,168,76,0.12)"
-            : "rgba(255,255,255,0.04)",
-        }}
-      >
-        <Icon
-          className="w-5 h-5"
-          style={{ color: primary ? "#C9A84C" : "#888888" }}
-        />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-semibold tracking-tight text-[#F0F0F0] mb-1">
-          {action.title}
-        </p>
-        <p className="text-[13px] text-[#C0C0C0] leading-relaxed">
-          {action.subtitle}
-        </p>
-      </div>
-      <span
-        className="flex-shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold tracking-tight transition-all duration-200 group-hover:scale-[1.02]"
-        style={{
-          backgroundColor: primary ? "#C9A84C" : "rgba(201,168,76,0.12)",
-          color: primary ? "#0A0A0A" : "#C9A84C",
-        }}
-      >
-        {action.cta}
-      </span>
-    </Link>
-  )
+function PlanUnavailable() {
+  return <div className="py-10 text-center">
+    <h1 className="text-xl font-semibold">Couldn’t load your study plan</h1>
+    <p className="my-4 text-[#b5b3ae]">Your saved work hasn’t been changed.</p>
+    <a href="/study-plan" className="text-[#e3c578] underline">Try again</a>
+  </div>
 }
 
 /**
@@ -1774,7 +1540,7 @@ function WeakAreaCard({ weak }: { weak: WeakArea }) {
             <ArrowRight className="w-3 h-3" />
           </Link>
         ) : (
-          <span className="text-[11px] text-[#555555] italic">Keep practicing</span>
+          <span className="text-[11px] text-[#888888] italic">Keep practicing</span>
         )}
       </div>
     </div>
@@ -2150,7 +1916,7 @@ function PersonaPathCard({
                     {step.why}
                   </p>
                 </div>
-                <ArrowRight className="w-4 h-4 text-[#555555] flex-shrink-0 mt-1.5 group-hover:text-[#C9A84C] transition-colors" />
+                <ArrowRight className="w-4 h-4 text-[#888888] flex-shrink-0 mt-1.5 group-hover:text-[#C9A84C] transition-colors" />
               </Link>
             </li>
           )
@@ -2217,7 +1983,7 @@ function OfficialReadyCard({ summary }: { summary: OfficialReadySummary }) {
       </p>
       <div className="grid grid-cols-2 gap-3">
         <div className="p-4 rounded-xl bg-[#0D0D0D] border border-white/[0.06]">
-          <p className="text-[10px] uppercase tracking-[0.22em] text-[#555555] font-semibold">
+          <p className="text-[10px] uppercase tracking-[0.22em] text-[#888888] font-semibold">
             Last week
           </p>
           <p className="font-display text-2xl font-semibold text-[#F0F0F0] mt-1.5 tabular-nums tracking-[-0.02em]">
@@ -2228,7 +1994,7 @@ function OfficialReadyCard({ summary }: { summary: OfficialReadySummary }) {
           </p>
         </div>
         <div className="p-4 rounded-xl bg-[#0D0D0D] border border-white/[0.06]">
-          <p className="text-[10px] uppercase tracking-[0.22em] text-[#555555] font-semibold">
+          <p className="text-[10px] uppercase tracking-[0.22em] text-[#888888] font-semibold">
             This week
           </p>
           <p className="font-display text-2xl font-semibold text-[#F0F0F0] mt-1.5 tabular-nums tracking-[-0.02em]">
@@ -2326,37 +2092,6 @@ function PersonaCard({ persona }: { persona: PersonaProfile }) {
           <ArrowRight className="w-3 h-3" />
         </Link>
       )}
-    </div>
-  )
-}
-
-function StatCard({
-  icon: Icon,
-  color,
-  label,
-  value,
-}: {
-  icon: typeof BookOpen
-  color: string
-  label: string
-  value: string
-}) {
-  return (
-    <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#0F0F0F] flex items-center gap-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.12] hover:shadow-[0_10px_30px_-15px_rgba(201,168,76,0.18)]">
-      <div
-        className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-        style={{ backgroundColor: `${color}15` }}
-      >
-        <Icon className="w-4 h-4" style={{ color }} />
-      </div>
-      <div className="min-w-0">
-        <p className="font-display text-2xl font-semibold text-[#F0F0F0] tracking-[-0.02em] tabular-nums leading-none">
-          {value}
-        </p>
-        <p className="text-[11px] text-[#888888] mt-1.5 uppercase tracking-[0.18em]">
-          {label}
-        </p>
-      </div>
     </div>
   )
 }

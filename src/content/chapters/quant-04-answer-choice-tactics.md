@@ -12,7 +12,10 @@ sections:
     type: pretest
     title: "Try before you learn"
     intro: |
-      Two quick questions before the lesson. Miss them freely; attempting first sharpens the read.
+      Two quick questions before the lesson. Use the answer choices however you like; the review will show where they can replace full algebra.
+    pretest_question_ids:
+      - arithmetic-q128
+      - arithmetic-q129
   - id: answer-choice-tactics
     type: reading
     title: "Method: Answer-Choice Tactics"
@@ -21,8 +24,18 @@ sections:
     type: reading
     title: "Let the answer choices do the work"
     check_question_ids: []
+  - id: summary
+    type: summary
+    title: "What to remember"
+    check_question_ids: []
 problem_sets:
 ---
+
+## @summary
+
+- Read the structure before calculating: ordered choices, shared factors, and answer spacing often reveal the cheapest path.
+- Estimate or eliminate first; backsolve from the middle only when the answer choices can replace the algebra cleanly.
+- Use the choices as evidence, not as permission to guess. Confirm the surviving option against every condition.
 
 ## @answer-choice-tactics
 
@@ -35,7 +48,7 @@ Start with the cheapest filters, in this order:
 - **Sign.** Is the answer forced positive or negative? A difference, a net change, a slope — these carry a sign you can often predict.
 - **Ballpark magnitude.** Is it "around 10" or "around 1000"? One rough multiplication usually settles it.
 - **Parity / divisibility.** Counting and "how many integers" questions often must be even, divisible by 5, or a multiple of the group size.
-- **Units / form.** Does the choice have the right dimensions — a rate vs. a total, an area vs. a length?
+- **Units / form.** Does the choice have the right dimensions — a rate vs. a total, a percent change vs. a percentage-point change?
 
 **Worked example.** A car travels 240 miles out at 40 mph and returns the same 240 miles at 60 mph. What is the average speed for the whole trip? Choices: (A) 45 (B) 48 (C) 50 (D) 52 (E) 55. Before any harmonic-mean work, **read the spread.** The naive average is (40+60)/2 = 50, which is choice (C) — the **engineered trap**, built from skipping the "more time is spent at the slower speed" step. The true answer must be **pulled below 50** toward the slower leg, which instantly kills (C), (D), (E). Now you're choosing between (A) and (B), and you barely need to compute: total distance 480, time = 240/40 + 240/60 = 6 + 4 = 10 hours, so 480/10 = **48**. Answer (B). The choices flagged the trap and cut your real work in half.
 

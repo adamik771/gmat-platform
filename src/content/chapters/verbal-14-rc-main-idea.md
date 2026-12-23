@@ -25,6 +25,10 @@ sections:
     type: reading
     title: "Main idea falls out of your map"
     check_question_ids: []
+  - id: summary
+    type: summary
+    title: "What to remember"
+    check_question_ids: []
 problem_sets:
   easy:
     target_accuracy_by_score:
@@ -33,8 +37,8 @@ problem_sets:
       "685": 95
       "725": 100
     question_ids:
-      - reading-comprehension-q124
-      - reading-comprehension-q4
+      - reading-comprehension-q179
+      - reading-comprehension-q29
       - reading-comprehension-q126
   medium:
     target_accuracy_by_score:
@@ -43,22 +47,28 @@ problem_sets:
       "685": 80
       "725": 95
     question_ids:
-      - reading-comprehension-q112
-      - reading-comprehension-q7
-      - reading-comprehension-q8
+      - reading-comprehension-q21
+      - reading-comprehension-q37
+      - reading-comprehension-q45
 ---
+
+## @summary
+
+- State the passage's topic, purpose, and scope in one sentence before reading the choices.
+- The correct answer must cover the whole passage without becoming broader or narrower than the author's project.
+- Reject choices that elevate one vivid detail or one paragraph into the main point.
 
 ## @rc-main-idea
 
-Main idea questions ask: "What is the primary purpose of the passage?" or "Which of the following best summarizes the passage's central argument?" or "The author's main point is that…" The wording varies; the demand never does. You are being asked for the **single claim that unifies every paragraph** — not the topic, not the most interesting detail, not the strongest-sounding sentence. This is the most common Reading Comprehension question type, and it rewards a disciplined process more than fast reading. Get the process automatic and you bank these points; wing it and you'll fall for the same three or four engineered traps every time.
+A **main idea** question asks what the passage says about its subject. A **primary purpose** question asks what the author is doing: defending a claim, explaining a result, comparing accounts, or something else. Some passages present competing views without taking a side.
 
-**The test.** The correct answer captures the author's central thesis — the one claim that ties the whole passage together. It is *not* a summary of the topic; it is the specific *claim* the author is making about the topic. "The passage is about subscription businesses" is a topic. "Subscription businesses survive by building real switching costs rather than tricks" is a claim. Main-idea questions reward the claim and punish the topic, every time. A useful mental model: the topic answers *what is this about?* while the main idea answers *so what is the author telling me about it?* Only the second question's answer can be correct.
+"The passage is about subscriptions" names a topic. "Customers stay because switching would cost them time" states a claim. "The author compares two explanations for why customers stay" describes a purpose. Check which one the question asks for.
 
-**Where the main idea lives.** Main ideas are most often in the **first paragraph** (as a thesis statement) or the **last paragraph** (as a conclusion). Sometimes both — the author states a thesis up front and restates it, sharpened, at the end. The middle paragraphs almost always carry evidence, examples, and counter-views, not the thesis itself. So if you can't find the main idea in paragraph 1, jump to the **last paragraph** before re-reading the middle. The author's final move (a "thus," "ultimately," "the better explanation is…") is frequently the thesis in plain sight. Signpost words are your fastest locator: words like *therefore*, *consequently*, *the key point is*, and *what this suggests* tend to sit right beside the thesis.
+**Where to look.** The opening may introduce another person's view. The ending may give a single example. Ask what each paragraph contributes and which claim or purpose explains why the author included all of them.
 
-> **Recall check.** Where in a passage is the main idea most likely to appear, and which paragraphs usually do *not* contain it? (First or last paragraph; the middle paragraphs usually carry evidence and counter-views, not the thesis.) Pulling this from memory now wires the search habit in far better than re-reading it does — you want this to fire automatically under timed pressure.
+> **Recall check.** A passage opens with a popular theory, describes evidence the theory cannot explain, then ends with a second example of that problem. Has the author proposed a replacement theory? (No. The author has **challenged the existing theory**. A choice claiming the passage offers a better explanation goes further than the evidence.)
 
-**The three filters for eliminating wrong main-idea answers.** Almost every wrong answer fails exactly one of these. Learn to name which one.
+**Three ways an answer can miss the main idea.** A choice may have more than one of these problems.
 
 1. **Too narrow.** Describes only one paragraph or one aspect of the passage. True about a slice, but it doesn't cover the whole arc. Wrong.
 2. **Too broad.** Describes the general topic area without the author's specific claim. It could headline a different passage entirely. Wrong.
@@ -129,14 +139,14 @@ Choice A is the classic both-halves miss: it's *true*, it's well-written, and it
 
 **The procedure to memorize.** Run this every main-idea question, in order:
 
-1. **Recall the arc, not the words.** In one sentence, what does the author *claim*? Build this from the first and last paragraphs before looking at choices.
+1. **Recall the arc.** In one sentence, describe how the paragraphs fit together. What is the author's point or purpose?
 2. **Fix the stance.** Is the author neutral, positive, critical, exploratory, or committed? Pick the verb family now.
 3. **Predict.** Phrase your own answer in ~8 words: "[verb] that [claim across all paragraphs]." Do this *before* reading the options.
 4. **Run each choice through the three filters.** Too narrow? Too broad? Off-stance? Eliminate on the first failure; don't keep reading a dead choice.
 5. **Check both halves.** If the passage pivoted, confirm the survivor covers X *and* Y and their relationship.
 6. **Verb-match the survivor.** Confirm its opening verb matches the stance you fixed in step 2. If it doesn't, you mis-eliminated — restart at step 4.
 
-> **Recall check.** Before reading the five choices, what two things should you have already done? (Recalled the author's one-sentence claim from the first and last paragraphs, and phrased your own ~8-word prediction.) Predicting first is what makes the wrong answers look wrong instead of plausible — retrieve the habit now so it survives the clock.
+> **Recall check.** How could a choice describe the entire subject correctly and still miss the point? (It may report a position the author questions. Identify whose view it is and what the author does with it.)
 
 **Worked example (hard — the prediction payoff).** Passage: argues that a city's celebrated drop in crime is widely credited to aggressive policing, then marshals data showing the decline began before the policing changes and tracked a national trend, concluding the policing "received credit that the broader trend deserved."
 
@@ -159,7 +169,7 @@ Because you predicted, B leapt out and A's bait lost its pull. That is the entir
 **Recap.**
 
 - The main idea is the author's **claim about the topic**, not the topic itself.
-- It lives in the **first or last paragraph**; the middle carries evidence.
+- Check the opening and ending against the rest of the passage. A key qualification can appear in the middle.
 - Kill wrong answers with three filters: **too narrow, too broad, off-stance.**
 - **Verb-match** the answer's opening verb to the author's stance before committing.
 - On two-part passages, the correct answer covers **both halves** and their relationship — never just the louder one.
@@ -167,16 +177,28 @@ Because you predicted, B leapt out and A's bait lost its pull. That is the entir
 
 ## @main-idea-from-the-map
 
-Everything above describes *what* a correct main-idea answer looks like. This section is about *where it comes from* — and the answer is the same place every other RC question gets answered: the **skeleton** you built on the first read. Reading for **function** and keeping a **one-line-per-paragraph** map isn't a separate skill you switch on for structure questions. The main idea is what you get when you read the whole skeleton back to yourself in one breath, weighted by the author's overall stance. You do not hunt for it in a single sentence — you assemble it from the map you already have.
+Give each paragraph a short label, such as "old explanation," "conflicting evidence" or "alternative." Read the labels in order. What does the author want you to understand by putting these paragraphs together?
 
-**Mental model.** Stack your paragraph tags in a column and read straight down. P1 introduces, P2 pivots, P3 supports, P4 resolves — that vertical read *is* the main idea in rough form. A correct answer paraphrases the **arc**, not any one line in it. This is also why **efficiency beats speed**: a clean map costs you a few extra seconds on the read and hands you the main idea for free, while a rushed skim leaves you re-reading paragraphs hunting for a thesis sentence that may not even exist on the page.
-
-The trick that makes this reliable is the same point-of-view discipline from the reading process: **track whose voice each line belongs to.** A line in your skeleton that reads "critics contend X" or "the old consensus held Y" is *not* a candidate for the main idea, no matter how much space it occupies. The main idea is the **author's** through-line — what the author is doing with all those reported voices. If your stance read is "author surveys three explanations and backs none," then the main idea is *about the survey*, not about any one explanation the author merely hosted.
+**Track whose view you are reading.** An author may endorse, question or simply describe a view attributed to someone else. Look for the author's response before treating that view as the passage's main point.
 
 **Worked example.** Here is a four-line skeleton, already built: P1 — long-standing view holds that the city's harbor drove its wealth. P2 — "However," the author notes the harbor silted up decades before the boom. P3 — the author credits a new rail link instead, citing freight growth. P4 — concludes the harbor's reputation "outlived its usefulness." Read the column down and the main idea writes itself: *the author corrects a popular harbor-based explanation, arguing rail, not the harbor, drove the later boom.* You never reread a sentence — you read your map. An answer that says "explains how the harbor made the city wealthy" is P1's reported view, not the author's point.
 
 **Trap to watch.** Mistaking one strong line of the skeleton for the whole column. The three named traps are just three ways of misreading the map: **too narrow** is grabbing a single paragraph's tag and calling it the thesis; **too broad** is restating the scope label from P1 without the claim the rest of the map earns; and the most seductive, a **reported view mistaken for the author's**, is lifting an attributed line ("proponents argue…") that your point-of-view tags already flagged as *not the author's voice*. Don't obsess over which paragraph sounds most quotable — obsess over which sentence the *entire column* exists to support.
 
-> **Recall check.** Without looking up: where does the main idea come from, and which kind of skeleton line can never be it? (It's read off the whole one-line-per-paragraph map plus the author's overall stance — assembled, never hunted in one sentence; and a line tagged as a *reported* view, "critics/proponents/the consensus," can't be the author's main idea.) Retrieve this now so the map-first reflex fires before you start reading answer choices.
+**Try a passage.** Before looking at the choices, decide what the second paragraph changes about the first.
 
-Then close it the way you close every RC question: by **elimination.** With the arc fixed in one sentence, run each choice against the map and kill the four that don't fit the whole column — the narrow ones covering a single tag, the broad ones naming only the scope, the off-voice ones lifted from a reported speaker. Find the four wrong; don't fall in love with the one that merely echoes the passage's words. The survivor is the line your whole skeleton was built to support.
+A regional archive holds twice as many letters from merchants as from craftsmen. Historians have cited the difference as evidence that merchants relied more heavily on written correspondence.
+
+Yet the archive acquired the merchants' letters in complete business collections and the craftsmen's letters mainly through donations by their recipients. In the few towns where both groups' letters came from recipients, the difference was much smaller.
+
+Even there, recipients may have been more inclined to keep a merchant's payment instructions than a craftsman's notice that a repair was complete.
+
+Which statement best expresses the main point?
+
+- **A.** The collections from the same towns provide a reliable measure of the difference in writing habits.
+- **B.** How letters reached the archive limits what their numbers tell us about writing habits.
+- **C.** Recipients' preferences explain more of the imbalance than the archive's collection methods do.
+- **D.** A comparison across towns confirms that merchants generally wrote more often than craftsmen.
+- **E.** Complete business collections reveal the kinds of letters recipients were most likely to discard.
+
+> **Recall check.** Which choice accounts for both the comparison across towns and the final qualification? (The answer is **B**. The author questions the inference from surviving letters to letters written. A is tempting because using the same source improves the comparison, but the final paragraph explains why that still may not be enough. C ranks two possible causes without evidence. D treats the inference under dispute as confirmed. E would require comparing the contents of complete collections with what recipients kept.)

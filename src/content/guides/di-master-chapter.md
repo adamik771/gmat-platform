@@ -222,7 +222,7 @@ For complex DS questions, you often have two paths: algebraic manipulation or co
 
 *Algebraic path.* Set up equations from each statement. Solve or try to solve. Conclude based on whether the system is solvable.
 
-*Conceptual path.* Use number properties, geometric intuition, or structural observation. "Is xy > 0?" is really "do x and y have the same sign?" — a much simpler reformulation.
+*Conceptual path.* Use number properties, signs, or structural observation. "Is xy > 0?" is really "do x and y have the same sign?" — a much simpler reformulation.
 
 Elite DS solvers use the conceptual path whenever possible. The algebraic path is backup. Practice recognizing when conceptual reformulation applies.
 
@@ -1012,7 +1012,7 @@ Part 1 gave you four DS worked examples — a foundation. The DS problems that d
 
 *Trap.* Thinking that "three distinct factors + under 50 + odd" is a unique pin, when it's not. The lesson: for DS integer questions, construct the full set of candidates before concluding sufficiency.
 
-### DS Walkthrough 5 — the geometry-like reasoning
+### DS Walkthrough 5 — equal percentage changes on different bases
 
 *Stem.* The population of a city increased by k% in year 1 and decreased by k% in year 2. Is the population at the end of year 2 higher than at the start of year 1?
 
@@ -1677,9 +1677,9 @@ When a problem restricts x to integers (or positive integers, or primes), the nu
 
 Many DS questions reduce to linear algebra. "2x + y = 10" is one equation in two unknowns — insufficient for either x or y alone. Combining with "x − y = 2" gives a system solvable for both. Practice setting up and solving these small systems.
 
-### The geometric/geometric-like intuitions
+### Find a product without solving for each variable
 
-Some DS questions have geometric structure even when presented algebraically. "x² + y² = 25" is a circle. Combined with "x + y = 7" is a line. The intersection of line and circle gives 0, 1, or 2 points. This geometric view often reveals sufficiency instantly.
+Suppose x² + y² = 25 and x + y = 7. Is xy determined? Squaring the sum gives 49 = 25 + 2xy. That fixes xy at 12. You still cannot tell whether x is 3 and y is 4 or the other way around. That matters only if the question asks for one of them.
 
 ### The symmetric-function shortcut
 
@@ -1687,7 +1687,7 @@ If the question asks for "x + y" or "xy" (not the individual values), you often 
 
 ### The "answer depends on structure" class
 
-Some DS questions have answers that follow from the structure, regardless of specific values. "Is the perimeter of the triangle positive?" always yes for any valid triangle, so any information confirming it's a valid triangle is sufficient. These "structural always-true" questions are rare but real — watch for them.
+If two prices are both above $15, any purchase containing one or more items at those prices has an average item price above $15. You can answer that yes-or-no question without knowing how many of each item were bought.
 
 ## Part 24: DI Content-Specific Tactics
 
@@ -1740,7 +1740,7 @@ Four habits underlie success across all formats:
 
 ## Part 26: The DI Problem-Shape Glossary
 
-Like Quant, DI recycles a finite library of problem shapes. Here are the most frequent at the 700+ level, with the format, the shape name, the recognition cue, and the right method.
+Like Quant, DI recycles a finite library of problem shapes. Here are the most frequent on the hardest items, with the format, the shape name, the recognition cue, and the right method.
 
 ### DS shapes
 
@@ -1756,7 +1756,7 @@ Like Quant, DI recycles a finite library of problem shapes. Here are the most fr
 
 *Mean/median equation.* "What is the mean of the set?" Shape: statements give sum-like info. Method: mean requires sum + count, so check what each statement provides.
 
-*Structural answer.* "Is the perimeter positive?" Shape: question whose answer is forced by valid problem conditions. Method: recognize that both statements "trivially suffice."
+*Structural answer.* If all individual prices exceed a threshold, the average price must also exceed it. Check whether the question asks for that comparison or for the exact average.
 
 ### MSR shapes
 
@@ -2018,7 +2018,7 @@ The reward is a DI score that moves. Over 8–12 weeks of disciplined study usin
 
 This chapter is a manual. Not a book to read once. A reference to consult as you drill each format, as each trap-pattern emerges in your error log, as each pacing issue surfaces in your mocks. Treat it as an extension of the lessons and chapters on the platform — not a replacement for practice but a companion to it.
 
-*I score 735s on this test.* DI is the section where the gap between my score and a 650-level scorer is largest. That gap came from exactly the preparation method described here. It is available to any student willing to do the same work.
+*I score 735s on this test.* DI is the section where the gap between my score and a mid-600s scorer is largest. That gap came from exactly the preparation method described here. It is available to any student willing to do the same work.
 
 ## Part 34: Three Specific DI Anti-Patterns to Unlearn
 

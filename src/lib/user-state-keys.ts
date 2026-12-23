@@ -17,10 +17,12 @@ export const USER_STATE_KEYS = [
   "checkpoint_reviews",
   "topic_skill_levels",
   "official_exam_scores",
+  "active_practice",
+  "weekly_planner",
 ] as const
 
 export type UserStateKey = (typeof USER_STATE_KEYS)[number]
 
 /** Loosely typed by design — call sites cast each value exactly as they did
  *  when reading off user_metadata (e.g. `as ChapterProgressMap`). */
-export type UserState = Partial<Record<UserStateKey, unknown>>
+export type UserState = Partial<Record<UserStateKey | `recall:${string}:${string}` | `workshop:${string}:${string}`, unknown>>

@@ -2,8 +2,11 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import ResultsOverview from "./ResultsOverview"
+import ui from "./SessionClient.module.css"
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -18,16 +21,29 @@ import {
 } from "lucide-react"
 import { DI_METHOD_CARDS, hasMethodCard } from "@/lib/di-method-cards"
 import { summarizeAnsweredAttempts } from "@/lib/practice-save"
-import { TOPIC_TO_CHAPTER } from "@/lib/topic-chapter-map"
+import { trackEvent } from "@/lib/analytics"
+import { isAnswerCorrect, pickMissed } from "@/lib/practice-retry"
+import { activeSessionMs } from "@/lib/practice-timing"
+import { TOPIC_TO_CHAPTER, TOPIC_TO_SET } from "@/lib/topic-chapter-map"
+import { buildMixedReviewUrl } from "@/components/shared/MixedReviewCard"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import rehypeCaretSup from "@/lib/rehype-caret-sup"
 import PacingBadge from "@/components/shared/PacingBadge"
+import DataInsightsCalculator from "@/components/shared/DataInsightsCalculator"
 import QuestionChart from "@/components/shared/QuestionChart"
+import SortableMarkdownTable from "@/components/shared/SortableMarkdownTable"
+import MultiSourceTabs from "@/components/shared/MultiSourceTabs"
 import type { ChartSpec } from "@/lib/chart-spec"
 import SaveForReviewButton from "@/components/review/SaveForReviewButton"
+import QuestionFeedbackBar from "@/components/beta/QuestionFeedbackBar"
 import TutorDrawer from "@/components/tutor/TutorDrawer"
 import { applySessionAttempts, levelLabel, MIN_ATTEMPTS_FOR_ADAPTIVE } from "@/lib/topic-skill"
+import {
+  practiceResumeStorageKey,
+  restorePracticeResumeVersions,
+  type PracticeResumeSnapshot,
+} from "@/lib/practice-resume"
 import {
   digitKeyToOptionIndex,
   shouldIgnoreKeyboardShortcut,
@@ -93,10 +109,14 @@ export interface WeakTopicHint {
 }
 
 interface SessionClientProps {
+  userId: string
   slug: string
   topic: string
   section: "Quant" | "Verbal" | "DI"
   questions: SessionQuestion[]
+  /** Explicit previous membership for this same test; recovery only. */
+  previousQuestions?: SessionQuestion[]
+  retiredQuestions?: SessionQuestion[]
   /** Adaptive-mode signals from the server. `skillLevel` is the
    *  student's current proficiency in [0, 1]; `skillAttempts` is the
    *  cumulative attempt count on this topic. Both come from
@@ -115,7 +135,19 @@ interface SessionClientProps {
    *  saved_for_review). Without this the save button remounted per question
    *  with a hardcoded unsaved state and looked like it "forgot" the save. */
   initialSavedForReview?: string[]
+  /** Surface-imposed feedback mode. Review sessions pass "study" so the
+   *  corrective-feedback surface actually delivers immediate feedback
+   *  (Rowland 2014); when set it wins over the stored preference, but
+   *  the in-session toggle still allows a per-session opt-out. */
+  defaultMode?: "exam" | "study"
+  /** Server copy of the user's one bounded active-practice snapshot. The
+   *  client prefers its newer local write-through copy when both exist. */
+  initialActivePractice?: unknown
 }
+
+/** Per-question time clamp: nobody legitimately spends 30+ minutes on one
+ *  GMAT item — beyond that it's a suspended tab, not solving time. */
+const MAX_QUESTION_MS = 30 * 60_000
 
 function formatDuration(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000)
@@ -152,7 +184,15 @@ function detectDeviceType(): DeviceType {
 // question prompt + 5 options + explanation each render through it. Props are
 // primitives (text/className), so a shallow compare lets the per-second timer
 // tick (and other unrelated state changes) re-render without re-parsing.
-const PromptBlock = memo(function PromptBlock({ text, className = "" }: { text: string; className?: string }) {
+const PromptBlock = memo(function PromptBlock({
+  text,
+  className = "",
+  sortableTables = false,
+}: {
+  text: string
+  className?: string
+  sortableTables?: boolean
+}) {
   return (
     <div className={`text-sm leading-relaxed text-[#F0F0F0] ${className}`}>
       <ReactMarkdown
@@ -184,7 +224,7 @@ const PromptBlock = memo(function PromptBlock({ text, className = "" }: { text: 
             <ol {...props} className="list-decimal pl-5 my-2 space-y-1 first:mt-0 last:mb-0" />
           ),
           li: (props) => (
-            <li {...props} className="leading-relaxed marker:text-[#555555]" />
+            <li {...props} className="leading-relaxed marker:text-[#888888]" />
           ),
           a: (props) => (
             <a
@@ -223,11 +263,10 @@ const PromptBlock = memo(function PromptBlock({ text, className = "" }: { text: 
               className="my-3 p-3 rounded-lg bg-[#0A0A0A] border border-white/[0.06] overflow-x-auto text-xs"
             />
           ),
-          // Real HTML tables — the whole point of this upgrade.
           table: (props) => (
-            <div className="my-3 overflow-x-auto rounded-lg border border-white/[0.08]">
-              <table {...props} className="w-full border-collapse text-xs" />
-            </div>
+            <SortableMarkdownTable sortable={sortableTables} variant="runner">
+              {props.children}
+            </SortableMarkdownTable>
           ),
           thead: (props) => <thead {...props} className="bg-[#0D0D0D]" />,
           th: (props) => (
@@ -251,19 +290,14 @@ const PromptBlock = memo(function PromptBlock({ text, className = "" }: { text: 
 })
 
 function DIMethodCardBanner({ questionType }: { questionType: string }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const card = DI_METHOD_CARDS[questionType]
   if (!card) return null
   return (
-    <div
-      className="mb-4 rounded-xl border"
-      style={{
-        borderColor: "rgba(95,168,255,0.2)",
-        backgroundColor: "rgba(95,168,255,0.04)",
-      }}
-    >
+    <div className={ui.method}>
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left"
       >
@@ -272,17 +306,7 @@ function DIMethodCardBanner({ questionType }: { questionType: string }) {
             className="w-4 h-4 flex-shrink-0"
             style={{ color: "#5FA8FF" }}
           />
-          <div>
-            <p
-              className="text-[10px] uppercase tracking-widest mb-0.5"
-              style={{ color: "#5FA8FF" }}
-            >
-              Method card
-            </p>
-            <p className="text-sm font-semibold text-[#F0F0F0]">
-              {card.title}
-            </p>
-          </div>
+          <span className="text-xs font-medium text-[#B7D6F6]">{card.title}</span>
         </div>
         <ChevronDown
           className={cn(
@@ -335,12 +359,16 @@ function cn(...classes: (string | false | null | undefined)[]): string {
 function ConfidencePanel({
   value,
   submitted,
+  hasAnswer,
   wasCorrect,
   revealOutcome = true,
   onSelect,
 }: {
   value: Confidence | null
   submitted: boolean
+  /** Brighten the prompt once an answer has been chosen so confidence is
+   *  captured at the decision point instead of being missed below the card. */
+  hasAnswer: boolean
   wasCorrect: boolean
   /** Exam mode defers correctness to the end — suppress the calibration
    *  copy (it leaks whether the answer was right) until then. */
@@ -402,25 +430,31 @@ function ConfidencePanel({
     }
   }
 
+  const needsConfidence = !submitted && hasAnswer && value === null
+
   return (
-    <div className="mt-5 p-4 rounded-lg border" style={{ borderColor: "rgba(201,168,76,0.12)", backgroundColor: "rgba(201,168,76,0.02)" }}>
+    <div className={ui.confidence} data-ready={needsConfidence}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-[10px] uppercase tracking-widest text-[#555555]">
+        <p
+          className="text-xs font-semibold"
+          style={{ color: needsConfidence ? "#F2D98F" : value ? "#E8C97A" : "#A0A0A0" }}
+        >
           {submitted ? "Your confidence" : "How confident are you?"}
-          <span className="text-[#444444] normal-case tracking-normal ml-2">
-            (optional — trains metacognition)
-          </span>
+          {(!submitted || !value) && (
+            <span className="font-normal">{submitted ? "Not rated" : "Optional"}</span>
+          )}
         </p>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           {levels.map((l) => {
             const active = value === l.id
             return (
               <button
                 key={l.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelect(l.id)}
                 disabled={submitted}
-                className="px-2.5 py-1 rounded text-[11px] font-medium border transition-colors disabled:cursor-not-allowed disabled:opacity-80"
+                className="min-w-16 px-3.5 py-2 rounded-md text-xs font-semibold border transition-all hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-80 disabled:hover:translate-y-0"
                 style={
                   active
                     ? {
@@ -429,9 +463,13 @@ function ConfidencePanel({
                         borderColor: l.color + "66",
                       }
                     : {
-                        backgroundColor: "transparent",
-                        color: submitted ? "#444444" : "#888888",
-                        borderColor: "rgba(255,255,255,0.08)",
+                        backgroundColor: needsConfidence
+                          ? "rgba(10,10,10,0.38)"
+                          : "transparent",
+                        color: "#B8B6B2",
+                        borderColor: needsConfidence
+                          ? "rgba(255,255,255,0.18)"
+                          : "rgba(255,255,255,0.10)",
                       }
                 }
               >
@@ -533,10 +571,10 @@ function PostSubmitUnderstandingRow({
     >
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <p className="text-[10px] uppercase tracking-widest text-[#555555]">
+          <p className="text-[10px] uppercase tracking-widest text-[#888888]">
             How well do you understand this now?
           </p>
-          <p className="text-[10px] text-[#444444] mt-0.5">
+          <p className="text-[10px] text-[#888888] mt-0.5">
             (feeds your spaced-review schedule)
           </p>
         </div>
@@ -664,10 +702,10 @@ function HintPanel({
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <Lightbulb className="w-3.5 h-3.5" style={{ color: "#C9A84C" }} />
-          <p className="text-[10px] uppercase tracking-widest text-[#555555]">
+          <p className="text-[10px] uppercase tracking-widest text-[#888888]">
             Hints
           </p>
-          <span className="text-[10px] text-[#555555]">
+          <span className="text-[10px] text-[#888888]">
             {revealed} / {total}
           </span>
         </div>
@@ -728,27 +766,48 @@ function HintPanel({
   )
 }
 
-function ContextPanel({ text }: { text: string }) {
+function ContextPanel({
+  text,
+  sortableTables = false,
+  questionType,
+}: {
+  text: string
+  sortableTables?: boolean
+  questionType: string
+}) {
+  if (questionType === "Multi-Source Reasoning") {
+    return <MultiSourceTabs context={text} />
+  }
+
   // Strip leading passage/set/tab markdown headings so we present the text as
   // the student would see it on the real test.
   const cleaned = text
     .replace(/^##\s+(?:Passage|Set)\s+[^\n]+\n+/m, "")
     .replace(/^###\s+Tab\s+\d+:\s*/gm, "")
   return (
-    <div className="p-5 rounded-xl border border-white/[0.08] bg-[#111111] max-h-[70vh] overflow-y-auto">
-      <p className="text-[10px] uppercase tracking-widest text-[#555555] mb-3">Reference</p>
-      <PromptBlock text={cleaned} />
+    <div className={ui.reference}>
+      <p className={ui.label}>{questionType === "Reading Comprehension" ? "Passage" : "Reference"}</p>
+      <PromptBlock text={cleaned} sortableTables={sortableTables} />
     </div>
   )
 }
 
 /** Returns true when a submitted question is answered correctly. */
 function isQuestionCorrect(q: SessionQuestion, state: QuestionState): boolean {
-  if (!state.submitted) return false
-  if (q.twoPartCorrectAnswers && state.twoPartSelections) {
-    return q.twoPartCorrectAnswers.every((ans, i) => state.twoPartSelections![i] === ans)
-  }
-  return state.selected === q.correctAnswer
+  return isAnswerCorrect(q, state)
+}
+
+/** Untouched per-question state for a fresh attempt over `qs`. */
+function freshStates(qs: SessionQuestion[]): QuestionState[] {
+  return qs.map((q) => ({
+    selected: null,
+    twoPartSelections: q.twoPartColumns ? q.twoPartColumns.map(() => null) : undefined,
+    submitted: false,
+    elapsedMs: 0,
+    hintsRevealed: 0,
+    confidence: null,
+    firstInteractionMs: null,
+  }))
 }
 
 interface SessionInsight {
@@ -931,12 +990,26 @@ function TwoPartGrid({
                   }
                 }
 
+                // Accessible name carries both axes ("column: row"), plus
+                // the outcome once revealed — without it these were
+                // nameless stateless buttons and TPA questions were
+                // unanswerable with a screen reader.
+                const rowText = row.replace(/\*\*/g, "").replace(/\s+/g, " ").trim()
+                const outcome = showResult
+                  ? isCorrectCell
+                    ? " — correct answer"
+                    : isSelected
+                    ? " — your selection, incorrect"
+                    : ""
+                  : ""
                 return (
                   <td key={ci} className="py-3 px-4 text-center">
                     <button
                       onClick={() => onSelect(ci, ri)}
                       disabled={state.submitted}
-                      className="w-6 h-6 rounded-full border-2 mx-auto flex items-center justify-center transition-colors disabled:cursor-default"
+                      aria-label={`${cols[ci]}: ${rowText}${outcome}`}
+                      aria-pressed={isSelected}
+                      className="w-6 h-6 rounded-full border-2 mx-auto flex items-center justify-center transition-colors disabled:cursor-default tpa-radio"
                       style={circleStyle}
                     >
                       {isSelected && (
@@ -993,7 +1066,8 @@ function SaveStatusBanner({
         {status === "error" && "We couldn't save this session. Your answers are still on screen — retry to persist them."}
         {status === "unauthorized" && (
           <>
-            Your sign-in has expired. Sign in again to save this session — your answers are still on screen.
+            Your sign-in has expired. Sign in in the new tab, then come back
+            here and retry — your answers are still on screen.
           </>
         )}
       </p>
@@ -1012,17 +1086,37 @@ function SaveStatusBanner({
         </button>
       )}
       {status === "unauthorized" && (
-        <Link
-          href="/login"
-          className="px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
-          style={{
-            backgroundColor: "rgba(201,168,76,0.12)",
-            color: "#C9A84C",
-            border: "1px solid rgba(201,168,76,0.3)",
-          }}
-        >
-          Sign in
-        </Link>
+        <span className="flex items-center gap-2">
+          {/* New tab on purpose: a same-tab navigation unmounts the runner
+              and destroys the very answers this banner promises are safe.
+              Auth is cookie-based, so signing in over there re-arms the
+              retry here. */}
+          <Link
+            href="/login"
+            target="_blank"
+            rel="noopener"
+            className="px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+            style={{
+              backgroundColor: "rgba(201,168,76,0.12)",
+              color: "#C9A84C",
+              border: "1px solid rgba(201,168,76,0.3)",
+            }}
+          >
+            Sign in (new tab)
+          </Link>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+            style={{
+              backgroundColor: "rgba(201,168,76,0.12)",
+              color: "#C9A84C",
+              border: "1px solid rgba(201,168,76,0.3)",
+            }}
+          >
+            Retry save
+          </button>
+        </span>
       )}
     </div>
   )
@@ -1115,17 +1209,39 @@ function FullAnalysis({
 }
 
 export default function SessionClient({
+  userId,
   slug,
   topic,
   section,
-  questions,
+  questions: questionsProp,
+  previousQuestions,
+  retiredQuestions,
   skillLevel,
   skillAttempts,
   weakestTopic,
   setLabel,
   initialSavedForReview,
+  defaultMode,
+  initialActivePractice,
 }: SessionClientProps) {
+  // Freeze the question list this mount was born with. The server page
+  // re-shuffles topic drills on every render (Date.now()-seeded adaptive
+  // order), so any router.refresh() fired mid-session — the save-for-review
+  // button does one after each toggle — would hand the mounted session a
+  // REORDERED questions prop while the per-index answer states stayed put:
+  // answers, results, and revealed explanations all landed on the wrong
+  // questions (unanswered ones could render pre-submitted with the answer
+  // showing). A fresh session (remount) still gets a fresh order. The list
+  // only ever changes through restartSession below (retry flows) — never
+  // from the prop.
+  const [questions, setQuestions] = useState(questionsProp)
+  /** Mirror of `questions` for callbacks declared before `total`. */
+  const questionsRef = useRef(questions)
+  useEffect(() => {
+    questionsRef.current = questions
+  }, [questions])
   const [currentIdx, setCurrentIdx] = useState(0)
+  const resumeStorageKey = practiceResumeStorageKey(userId)
   // Which questions are saved for review — seeded from the server, updated
   // as the student toggles, so the per-question button survives navigation
   // between questions (it remounts per question by key).
@@ -1139,45 +1255,101 @@ export default function SessionClient({
   const isMixedReview = slug === "custom" && topic.toLowerCase().startsWith("mixed review")
 
   const [states, setStates] = useState<QuestionState[]>(() =>
-    questions.map((q) => ({
-      selected: null,
-      twoPartSelections: q.twoPartColumns ? q.twoPartColumns.map(() => null) : undefined,
-      submitted: false,
-      elapsedMs: 0,
-      hintsRevealed: 0,
-      confidence: null,
-      firstInteractionMs: null,
-    }))
+    freshStates(questions)
   )
-  const [sessionStart] = useState(() => Date.now())
+  const [resumeHydrated, setResumeHydrated] = useState(false)
+  const [resumeRestored, setResumeRestored] = useState(false)
+  const [resumePreviousVersion, setResumePreviousVersion] = useState(false)
+  const [restoredAt, setRestoredAt] = useState(0)
+  const restoredRef = useRef(false)
+  // Restore the full attempt — not just deck order — from the newer local
+  // write-through copy, falling back to the server copy for another device.
+  useEffect(() => {
+    try {
+      let local: string | null = null
+      try { local = window.localStorage.getItem(resumeStorageKey) } catch { /* Server recovery still works. */ }
+      const localRestored = restorePracticeResumeVersions(
+        local,
+        questionsProp,
+        previousQuestions,
+        { userId, slug, now: Date.now() },
+        retiredQuestions
+      )
+      const serverRestored = restorePracticeResumeVersions(
+        initialActivePractice,
+        questionsProp,
+        previousQuestions,
+        { userId, slug, now: Date.now() },
+        retiredQuestions
+      )
+      const restored =
+        localRestored && serverRestored
+          ? localRestored.snapshot.updatedAt >= serverRestored.snapshot.updatedAt
+            ? localRestored
+            : serverRestored
+          : localRestored ?? serverRestored
+      if (restored) {
+        restoredRef.current = true
+        setQuestions(restored.questions)
+        setStates(restored.snapshot.states)
+        setCurrentIdx(restored.snapshot.currentIdx)
+        setMode(restored.snapshot.mode)
+        setIsReplay(restored.snapshot.isReplay)
+        const startedAt = Date.now() - restored.snapshot.currentElapsedMs
+        setQuestionStart(startedAt)
+        setNow(Date.now())
+        setResumeRestored(true)
+        setRestoredAt(restored.snapshot.updatedAt)
+        setResumePreviousVersion(restored.previousVersion)
+      }
+    } catch {
+      // Storage unavailable — the session still works without recovery.
+    }
+    setResumeHydrated(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [questionStart, setQuestionStart] = useState(() => Date.now())
   const [now, setNow] = useState(() => Date.now())
   const [showResults, setShowResults] = useState(false)
-  // Exam vs study feedback mode. Exam (the default) defers correctness,
-  // explanations, and hints to the end-of-session review — like test day.
-  // Study reveals the explanation after each submit. The choice persists
-  // across sessions; switching mid-session is allowed.
-  const [mode, setMode] = useState<"exam" | "study">(() => {
-    if (typeof window === "undefined") return "exam"
-    return window.localStorage.getItem("session-feedback-mode") === "study"
-      ? "study"
-      : "exam"
-  })
+  // Exam vs study feedback mode. Exam defers correctness, explanations,
+  // and hints to the end-of-session review; study reveals the explanation
+  // after each submit — the evidence-preferred default for learning
+  // sessions (immediate corrective feedback, Rowland 2014). Precedence:
+  // surface prop > stored preference > study for plain topic drills /
+  // exam for assessment-shaped sets (chapter tests, custom builds).
+  // The initializer must NOT read localStorage — that produced a
+  // server/client hydration mismatch whenever the stored value differed
+  // from the SSR fallback. The stored preference applies in the mount
+  // effect below instead.
+  const [mode, setMode] = useState<"exam" | "study">(defaultMode ?? "exam")
+  useEffect(() => {
+    if (restoredRef.current) return
+    if (defaultMode) return // surface-imposed mode wins; toggle still works
+    try {
+      const stored = window.localStorage.getItem("session-feedback-mode")
+      if (stored === "study" || stored === "exam") {
+        setMode(stored)
+        return
+      }
+    } catch {
+      // Private browsing — fall through to the shape-based default.
+    }
+    const isTopicDrill = !setLabel && slug !== "custom"
+    if (isTopicDrill) setMode("study")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // Once the results screen has been reached, per-question feedback is
   // visible regardless of mode so the review list can jump back into
   // fully-explained questions.
   const [finished, setFinished] = useState(false)
-  // The instant the session ended — captured at the finish click so the
-  // results screen's "Total time" and the persisted total_time_ms are frozen
-  // facts, not clocks that keep counting while the student reads results
-  // (beta: "timer in practice test does not stop at the end"). The ?? prev
-  // guard at the set sites keeps the FIRST finish moment if the student
-  // revisits questions from the review list and finishes again.
-  const [sessionEndedAt, setSessionEndedAt] = useState<number | null>(null)
   const reveal = mode === "study" || finished
 
   function switchMode(next: "exam" | "study") {
     setMode(next)
+    // Don't persist when the surface imposed the mode (review sessions):
+    // flipping one review session to exam mode is a per-session opt-out,
+    // not a decision to change the global default for every drill.
+    if (defaultMode) return
     try {
       window.localStorage.setItem("session-feedback-mode", next)
     } catch {
@@ -1188,10 +1360,176 @@ export default function SessionClient({
     "idle" | "saving" | "saved" | "error" | "unauthorized"
   >("idle")
   const [savedSessionId, setSavedSessionId] = useState<string | null>(null)
+  const saveInFlight = useRef(false)
+  /** True while running a redo-missed replay — the save marks the slug. */
+  const [isReplay, setIsReplay] = useState(false)
+  /** Single polite live region for the runner: question transitions and
+   *  submit outcomes announced nothing, so a screen-reader user had no
+   *  idea the view had changed or whether they were right. */
+  const [announcement, setAnnouncement] = useState("")
+  const [mixedReviewPending, setMixedReviewPending] = useState(false)
+  const [mixedReviewError, setMixedReviewError] = useState<string | null>(null)
   const [showAllReview, setShowAllReview] = useState(false)
 
+  const hasStarted =
+    currentIdx > 0 ||
+    states.some(
+      (state) =>
+        state.submitted ||
+        state.selected !== null ||
+        state.twoPartSelections?.some((selection) => selection !== null) ||
+        state.hintsRevealed > 0 ||
+        state.confidence !== null
+    )
+
+  const makeResumeSnapshot = useCallback((): PracticeResumeSnapshot => {
+    const currentState = states[currentIdx]
+    const runningMs = currentState?.submitted
+      ? currentState.elapsedMs
+      : Math.min(Math.max(Date.now() - questionStart, 0), MAX_QUESTION_MS)
+    return {
+      version: 1,
+      userId,
+      slug,
+      questionIds: questions.map((question) => question.id),
+      states,
+      currentIdx,
+      currentElapsedMs: runningMs,
+      mode,
+      isReplay,
+      ...(slug === "custom" ? { customTopic: topic, customSection: section } : {}),
+      ...(slug === "custom" && isReplay ? { customSourceIds: questionsProp.map(q => q.id) } : {}),
+      // A second device's clock may be slightly ahead. Never demote the
+      // validated checkpoint below an older server copy on the next refresh.
+      updatedAt: Math.max(restoredAt, Date.now()),
+    }
+  }, [currentIdx, isReplay, mode, questionStart, questions, questionsProp, restoredAt, section, slug, states, topic, userId])
+
+  const resumeSnapshotRef = useRef<PracticeResumeSnapshot | null>(null)
+  const lastCheckpoint = useRef<string | null>(null)
+  const pendingCheckpoint = useRef<(() => void) | null>(null)
+  const pendingMirror = useRef<Promise<void>>(Promise.resolve())
+  const [resumeWarning, setResumeWarning] = useState("")
+  resumeSnapshotRef.current =
+    resumeHydrated && hasStarted && !finished ? makeResumeSnapshot() : null
+
+  // Serialize writes from this runner. A slow checkpoint must not arrive
+  // after the final delete and bring a completed drill back on refresh.
+  const mirrorCheckpoint = useCallback((body: string | null, storedLocally = false) => {
+    pendingMirror.current = pendingMirror.current.then(async () => {
+      if (body !== null && body !== lastCheckpoint.current) return
+      if (body !== null && storedLocally) {
+        try {
+          // A newer tab may have replaced or completed this pending attempt.
+          if (window.localStorage.getItem(resumeStorageKey) !== body) return
+        } catch {
+          // Storage can become unavailable after a successful local write.
+        }
+      }
+      let ok = false
+      try {
+        const response = await fetch("/api/practice-resume", {
+          ...(body === null
+            ? { method: "DELETE", keepalive: true }
+            : { method: "POST", headers: { "Content-Type": "application/json" }, body }),
+          signal: AbortSignal.timeout(15_000),
+        })
+        ok = response.ok && !response.redirected
+      } catch {
+        // Keep the local copy and let subsequent checkpoints retry.
+      }
+      if (body && body === lastCheckpoint.current) {
+        setResumeWarning(ok ? "" : storedLocally
+          ? "Progress saved on this device only."
+          : "Progress could not be saved. Keep this tab open.")
+      }
+    })
+  }, [resumeStorageKey])
+
+  const clearActiveResume = useCallback(() => {
+    resumeSnapshotRef.current = null
+    pendingCheckpoint.current = null
+    const previous = lastCheckpoint.current
+    lastCheckpoint.current = null
+    setResumeWarning("")
+    if (!previous) return
+    try {
+      // A different drill may have started in another tab during the save.
+      const stored = window.localStorage.getItem(resumeStorageKey)
+      if (stored && stored !== previous) return
+      window.localStorage.removeItem(resumeStorageKey)
+    } catch {
+      // Storage unavailable — server cleanup still proceeds.
+    }
+    mirrorCheckpoint(null)
+  }, [mirrorCheckpoint, resumeStorageKey])
+
+  // Local write-through is immediate. The server mirror is debounced so an
+  // option click + confidence click + submit burst becomes one request.
+  useEffect(() => {
+    if (!resumeHydrated || !hasStarted || finished) return
+    const snapshot = makeResumeSnapshot()
+    resumeSnapshotRef.current = snapshot
+    const body = JSON.stringify(snapshot)
+    lastCheckpoint.current = body
+    let storedLocally = false
+    try {
+      window.localStorage.setItem(resumeStorageKey, body)
+      storedLocally = true
+    } catch {
+      // Private browsing / quota — server sync remains available.
+    }
+    const send = () => {
+      if (pendingCheckpoint.current !== send) return
+      pendingCheckpoint.current = null
+      mirrorCheckpoint(body, storedLocally)
+    }
+    pendingCheckpoint.current = send
+    const timer = window.setTimeout(send, 700)
+    return () => window.clearTimeout(timer)
+  }, [
+    finished,
+    hasStarted,
+    makeResumeSnapshot,
+    mirrorCheckpoint,
+    resumeHydrated,
+    resumeStorageKey,
+  ])
+
+  // Client-side navigation unmounts the runner without firing pagehide. Flush
+  // only the still-debounced write, not a finished or already-synced session.
+  useEffect(() => () => {
+    if (resumeSnapshotRef.current) pendingCheckpoint.current?.()
+  }, [])
+
+  // Capture the live timer as the page leaves. The local copy is exact to the
+  // latest render; keepalive gives the server copy the same best-effort update.
+  useEffect(() => {
+    function onPageHide() {
+      const snapshot = resumeSnapshotRef.current
+      if (!snapshot) return
+      const body = JSON.stringify({ ...snapshot, updatedAt: Math.max(snapshot.updatedAt, Date.now()) })
+      try {
+        const stored = window.localStorage.getItem(resumeStorageKey)
+        if (stored && stored !== lastCheckpoint.current) return
+        window.localStorage.setItem(resumeStorageKey, body)
+      } catch {
+        // Storage unavailable.
+      }
+      lastCheckpoint.current = body
+      void fetch("/api/practice-resume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        keepalive: true,
+      }).catch(() => undefined)
+    }
+    window.addEventListener("pagehide", onPageHide)
+    return () => window.removeEventListener("pagehide", onPageHide)
+  }, [resumeStorageKey])
+
   // Tick the timer once a second for the header readouts. Stops on the
-  // results screen — every clock there reads the frozen sessionEndedAt, and
+  // results screen — every clock there reads the banked answering time, and
   // without the gate the whole (heavy) results tree re-rendered every second.
   useEffect(() => {
     if (showResults) return
@@ -1200,6 +1538,10 @@ export default function SessionClient({
   }, [showResults])
 
   const saveSession = async () => {
+    // In-flight guard: a double-click on "Retry save" fired two identical
+    // POSTs (duplicate sessions). The server's recent-duplicate check is
+    // the backstop; this kills the common path.
+    if (saveInFlight.current || saveStatus === "saved") return
     // Persist SUBMITTED questions only — see summarizeAnsweredAttempts for the
     // why (blanks used to be recorded as wrong answers and the stored totals
     // were inconsistent).
@@ -1227,38 +1569,52 @@ export default function SessionClient({
     )
     // Nothing answered — there is no session worth recording.
     if (!summary) return
+    saveInFlight.current = true
     setSaveStatus("saving")
     try {
       const res = await fetch("/api/practice-sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          slug,
+          slug: isReplay ? `redo-${slug}` : slug,
           topic,
           section,
           totalQuestions: summary.totalQuestions,
           correctCount: summary.correctCount,
           accuracy: summary.accuracy,
-          // The finish moment, not the save moment — a manual "Retry save"
-          // clicked after idling on the results screen must not inflate the
-          // stored total by the idle minutes.
-          totalTimeMs: (sessionEndedAt ?? Date.now()) - sessionStart,
+          // Active answering time only — reading solutions, idling on the
+          // results screen, or a late "Retry save" never inflate the total.
+          totalTimeMs: activeSessionMs(states, null),
           attempts: summary.attempts,
         }),
       })
       if (res.ok) {
-        setSaveStatus("saved")
-        try {
-          const json = (await res.json()) as { sessionId?: string }
-          if (json.sessionId) setSavedSessionId(json.sessionId)
-        } catch {
-          // Body parse failed — save still succeeded; the session-id-
-          // dependent CTA will simply not render.
+        // A dropped response or a redirect to a login page is not a receipt.
+        // Keep the recoverable attempt until the API confirms a session ID.
+        const { sessionId } = (await res.json()) as { sessionId?: unknown }
+        if (typeof sessionId !== "string" || !sessionId.trim()) {
+          setSaveStatus("error")
+          return
         }
+        setSaveStatus("saved")
+        setSavedSessionId(sessionId)
+        clearActiveResume()
+        // Activation signal: fires once per successful persist (the effect
+        // below only calls saveSession while saveStatus is "idle", so a
+        // rerender or a results-screen refresh cannot re-fire it). This is
+        // the signup-to-first-study measurement the funnel was missing.
+        trackEvent("practice_completed", {
+          section,
+          topic,
+          questions: summary.totalQuestions,
+          session_id: sessionId,
+        })
       } else if (res.status === 401) setSaveStatus("unauthorized")
       else setSaveStatus("error")
     } catch {
       setSaveStatus("error")
+    } finally {
+      saveInFlight.current = false
     }
   }
 
@@ -1269,10 +1625,60 @@ export default function SessionClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showResults])
 
-  const goTo = useCallback((idx: number) => {
-    setCurrentIdx(idx)
+  const goTo = useCallback(
+    (idx: number) => {
+      setCurrentIdx(idx)
+      setQuestionStart(Date.now())
+      // questionsRef avoids a declaration-order dependency on `total`.
+      setAnnouncement(`Question ${idx + 1} of ${questionsRef.current.length}`)
+    },
+    []
+  )
+
+  /**
+   * Start a clean attempt over `qs` — the full set ("Practice again") or
+   * just the missed subset ("Redo missed"). This is a client-side reset,
+   * NOT a link: the old "Practice again" linked to the URL this component
+   * was already mounted on, and same-URL App Router navigation never
+   * remounts — the student stayed parked on the old results screen (and,
+   * before the questions-freeze fix, the server's reshuffled list was
+   * re-scored against stale answers as a fake ~0% result). The finished
+   * attempt is already saved; the fresh one saves as its own session when
+   * it finishes.
+   */
+  function restartSession(qs: SessionQuestion[], opts: { replay?: boolean } = {}) {
+    // The previous save must settle before its response can touch a new run.
+    if (qs.length === 0 || saveInFlight.current) return
+    // The finished attempt is normally already saved — but when the save
+    // failed, this reset would silently destroy the only copy of it while
+    // the error banner is still promising the answers are recoverable.
+    if (
+      (saveStatus === "error" || saveStatus === "unauthorized") &&
+      !window.confirm(
+        "This session hasn't been saved yet. Starting a new attempt discards it — continue?"
+      )
+    ) {
+      return
+    }
+    // Redo-missed runs replay questions the student just saw — real for
+    // reinforcement, but not fresh evidence. Marking the saved slug
+    // (`redo-…`) lets accuracy metrics and adaptivity exclude them.
+    setIsReplay(opts.replay ?? false)
+    setRestoredAt(0)
+    setResumeRestored(false)
+    // A deliberate new attempt must not resurrect the previous checkpoint.
+    clearActiveResume()
+    setQuestions(qs)
+    setStates(freshStates(qs))
+    setCurrentIdx(0)
     setQuestionStart(Date.now())
-  }, [])
+    setNow(Date.now())
+    setShowResults(false)
+    setFinished(false)
+    setSaveStatus("idle")
+    setSavedSessionId(null)
+    setShowAllReview(false)
+  }
 
   const current = questions[currentIdx]
   const currentState = states[currentIdx]
@@ -1295,11 +1701,15 @@ export default function SessionClient({
    *  engagement with the item," not "time to submit." */
   function markFirstInteraction(curr: QuestionState): QuestionState {
     if (curr.firstInteractionMs !== null) return curr
-    return { ...curr, firstInteractionMs: Date.now() - questionStart }
+    // A sleeping tab must not invalidate the entire checkpoint on wake.
+    return {
+      ...curr,
+      firstInteractionMs: Math.min(Math.max(Date.now() - questionStart, 0), MAX_QUESTION_MS),
+    }
   }
 
   function handleSelect(index: number) {
-    if (currentState.submitted) return
+    if (currentState.submitted || finished) return
     setStates((prev) => {
       const next = prev.slice()
       next[currentIdx] = markFirstInteraction({
@@ -1311,7 +1721,7 @@ export default function SessionClient({
   }
 
   function handleTwoPartSelect(colIdx: number, rowIdx: number) {
-    if (currentState.submitted) return
+    if (currentState.submitted || finished) return
     setStates((prev) => {
       const next = prev.slice()
       const selections = [...(next[currentIdx].twoPartSelections ?? [])]
@@ -1325,13 +1735,40 @@ export default function SessionClient({
   }
 
   function handleSubmit() {
+    // Post-finish answering is blocked, not re-saved: the session row is
+    // already persisted and there is no update endpoint, so a submit here
+    // would silently diverge the screen from the DB. Skipped questions
+    // stay skipped once the session is finished.
+    if (finished) return
     if (!canSubmit(current, currentState)) return
-    const elapsed = Date.now() - questionStart
+    // Clamp: a laptop that slept overnight on an open question would
+    // otherwise bank hours into this attempt (and the hours metrics);
+    // a system-clock step backwards would bank a negative value that
+    // makes the save fail permanently.
+    const elapsed = Math.min(
+      Math.max(Date.now() - questionStart, 0),
+      MAX_QUESTION_MS
+    )
     setStates((prev) => {
       const next = prev.slice()
       next[currentIdx] = { ...next[currentIdx], submitted: true, elapsedMs: elapsed }
       return next
     })
+    if (mode === "study") {
+      const right = isAnswerCorrect(current, {
+        ...currentState,
+        submitted: true,
+      })
+      setAnnouncement(
+        right
+          ? "Correct."
+          : `Incorrect. The correct answer is ${current.correctAnswerLetter || "shown below"}.`
+      )
+    } else {
+      setAnnouncement(
+        `Answer recorded. Question ${Math.min(currentIdx + 2, total)} of ${total}`
+      )
+    }
     // Exam mode has no per-question reveal, so move straight on. The last
     // question still requires an explicit "Finish Session" click — finishing
     // is irreversible feedback-wise, so it shouldn't happen by surprise.
@@ -1372,7 +1809,6 @@ export default function SessionClient({
     if (currentIdx < total - 1) {
       goTo(currentIdx + 1)
     } else {
-      setSessionEndedAt((prev) => prev ?? Date.now())
       setFinished(true)
       setShowResults(true)
     }
@@ -1450,9 +1886,14 @@ export default function SessionClient({
         h.handleNext()
         return
       }
-      // Previous: ArrowLeft (only when submitted — avoid accidentally
-      // bailing out of an unanswered question).
-      if (event.key === "ArrowLeft" && h.currentIdx > 0) {
+      // Previous: ArrowLeft, only when the current question is submitted
+      // — the guard the comment always claimed: without it a stray arrow
+      // press mid-question navigated away and reset the question timer.
+      if (
+        event.key === "ArrowLeft" &&
+        h.currentIdx > 0 &&
+        h.currentState.submitted
+      ) {
         event.preventDefault()
         h.handlePrev()
       }
@@ -1461,11 +1902,15 @@ export default function SessionClient({
     return () => window.removeEventListener("keydown", onKey)
   }, [showResults])
 
+  const explanationRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    document.getElementById("main-content")?.scrollTo({ top: 0 })
+  }, [currentIdx, showResults])
+
   if (showResults) {
     const accuracy = answeredCount === 0 ? 0 : Math.round((correctCount / answeredCount) * 100)
-    // Frozen at the finish click — not a running clock (sessionEndedAt is
-    // always set by the time results render; `now` is a type-level fallback).
-    const totalTime = (sessionEndedAt ?? now) - sessionStart
+    // Banked answering time — frozen by construction, not a running clock.
+    const totalTime = activeSessionMs(states, null)
 
     // Shared next-step accuracy bands. Below LOW signals a concept gap
     // (revisit the chapter); at/above SOLID the topic is strong enough to
@@ -1501,26 +1946,15 @@ export default function SessionClient({
         ? Math.round(incorrectPairs.reduce((s, p) => s + p.state.elapsedMs, 0) / incorrectPairs.length)
         : null
 
-    // One-sentence performance read — specific when the data supports it
-    let headline = "Session complete"
-    if (answeredCount > 0) {
-      if (accuracy >= 85) {
-        headline = correctCount === total ? "Clean sweep." : "Strong session."
-      } else if (accuracy >= 70) {
-        const weakDiff = difficultyBreakdown.find((d) => d.total >= 2 && d.correct / d.total < 0.6)
-        headline = weakDiff
-          ? `Solid overall — ${weakDiff.diff.toLowerCase()} questions are the gap.`
-          : "Solid session."
-      } else if (accuracy >= 50) {
-        const strongDiff = difficultyBreakdown.find(
-          (d) => d.total >= 2 && d.correct / d.total >= 0.85
-        )
-        headline = strongDiff
-          ? `${strongDiff.diff} questions are solid — push into the harder ones.`
-          : "Work in progress."
-      } else {
-        headline = "The foundation needs more work."
-      }
+    const resultRows = questions.map((q, i) => ({
+      outcome: !states[i].submitted ? "skipped" as const
+        : isQuestionCorrect(q, states[i]) ? "correct" as const : "incorrect" as const,
+      elapsedMs: states[i].elapsedMs,
+      confident: states[i].confidence === "high",
+    }))
+    const reviewQuestion = (index: number) => {
+      goTo(index)
+      setShowResults(false)
     }
 
     // Pacing note — only surfaces when the ratio is meaningfully off
@@ -1534,73 +1968,48 @@ export default function SessionClient({
       }
     }
 
-    // Next-step recommendation keyed to accuracy band. When the student
-    // performed well and the server identified a weak topic, name it
-    // directly — eliminates the "which area?" follow-up navigation.
-    // In the mid-accuracy band (LOW–SOLID), also surface the cross-topic
-    // weak area when it differs from the current topic: students building on
-    // one topic deserve to know which gap is costing them the most overall.
     const nextStepNote =
-      accuracy < LOW_ACCURACY
-        ? "Accuracy below 60% signals a concept gap. Revisiting the chapter before more practice compounds better."
+      answeredCount < total
+        ? `${total - answeredCount} skipped. Your score only reflects submitted answers. Try the full set before drawing conclusions about this topic.`
+        : accuracy < LOW_ACCURACY
+        ? "Review the method behind your misses before trying another set."
         : accuracy < SOLID_ACCURACY
-        ? weakestTopic && weakestTopic.topic !== topic
-          ? `Accuracy is building — one more focused session here will sharpen this topic. Across your full history, ${weakestTopic.topic} sits at ${Math.round(weakestTopic.accuracy * 100)}% accuracy. That's the highest-leverage target once this topic is solid.`
-          : "Accuracy is building. One more focused session on this topic before moving on."
-        : weakestTopic
-        ? `This topic is solid. Based on your practice history, ${weakestTopic.topic} is your weakest area right now — ${Math.round(weakestTopic.accuracy * 100)}% accuracy. That's where the points are.`
-        : "This topic is solid. Investing time in a weaker area is the highest-leverage move now."
+        ? "Try your missed questions again, then check the same skill on a fresh set."
+        : weakestTopic && weakestTopic.topic !== topic
+        ? `Your practice history shows ${Math.round(weakestTopic.accuracy * 100)}% accuracy on ${weakestTopic.topic}. Include it in your next set.`
+        : "Try a mixed set to see whether you can identify the right approach without a topic cue."
+    const insight = computeInsight(questions, states, section)
+    const hasDetails = difficultyBreakdown.length >= 2 || pacingNote || insight ||
+      (typeof skillLevel === "number" && typeof skillAttempts === "number" && skillAttempts > 0) ||
+      incorrectPairs.some(p => p.q.subtopic?.trim())
 
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <Link
-            href="/practice"
-            className="inline-flex items-center gap-1.5 text-xs text-[#888888] hover:text-[#F0F0F0] transition-colors"
-          >
-            <ArrowLeft className="w-3 h-3" />
-            Back to Practice
-          </Link>
-          <h1 className="text-2xl font-bold text-[#F0F0F0] mt-3">{headline}</h1>
-          <p className="text-sm text-[#555555] mt-1">
-            {topic} · {section}
-          </p>
-        </div>
-
-        <SaveStatusBanner status={saveStatus} onRetry={saveSession} />
-
-        {/* Core metrics + insight breakdown */}
-        <div
-          className="p-6 rounded-xl border"
-          style={{
-            borderColor: "rgba(201,168,76,0.2)",
-            backgroundColor: "rgba(201,168,76,0.04)",
-          }}
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-[#555555]">Accuracy</p>
-              <p className="text-3xl font-bold mt-2" style={{ color: "#C9A84C" }}>
-                {accuracy}%
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-[#555555]">Correct</p>
-              <p className="text-3xl font-bold mt-2 text-[#F0F0F0]">
-                {correctCount}
-                <span className="text-base font-normal text-[#555555]"> / {total}</span>
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-[#555555]">Total time</p>
-              <p className="text-3xl font-bold mt-2 text-[#F0F0F0]">{formatDuration(totalTime)}</p>
-            </div>
+      <div className="max-w-5xl mx-auto space-y-6">
+        <header>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#b5b3ae]">
+            <Link href="/practice" className="inline-flex items-center gap-1.5 hover:text-[#F0F0F0]">
+              <ArrowLeft size={14} aria-hidden /> Back to Practice
+            </Link>
+            {savedSessionId && (
+              <Link href={`/practice/history/${savedSessionId}`} className="inline-flex items-center gap-1.5 hover:text-[#e8c97a]">
+                <Check size={14} color="#3ecf8e" aria-hidden /> Saved in history <ArrowRight size={13} aria-hidden />
+              </Link>
+            )}
           </div>
+          <p className="mt-5 text-sm font-medium text-[#C9A84C]">{section} · Session results</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold text-[#F0F0F0] sm:text-4xl">{topic}</h1>
+        </header>
+        <SaveStatusBanner status={saveStatus} onRetry={saveSession} />
+        <ResultsOverview rows={resultRows} totalTime={totalTime} formatTime={formatDuration} onReview={reviewQuestion} />
 
+        {hasDetails && answeredCount > 0 && (
+          <details className="border-y border-white/10 py-4 text-sm text-[#c0c0c0]">
+            <summary className="cursor-pointer font-medium hover:text-[#e8c97a]">Session breakdown</summary>
+            <div className="space-y-4 pt-2">
           {/* Difficulty breakdown — only when questions span 2+ levels */}
           {difficultyBreakdown.length >= 2 && (
             <div className="mt-6 pt-5 border-t border-white/[0.06]">
-              <p className="text-[10px] uppercase tracking-widest text-[#555555] mb-3">
+              <p className="text-[10px] uppercase tracking-widest text-[#888888] mb-3">
                 By difficulty
               </p>
               <div className="space-y-2.5">
@@ -1692,11 +2101,11 @@ export default function SessionClient({
               return (
                 <div className="mt-6 pt-5 border-t border-white/[0.06]">
                   <div className="flex items-center justify-between mb-3">
-                    <p className="text-[10px] uppercase tracking-widest text-[#555555]">
+                    <p className="text-[10px] uppercase tracking-widest text-[#888888]">
                       {topic} level
                     </p>
                     {!hasEnoughData && (
-                      <p className="text-[10px] text-[#555555]">
+                      <p className="text-[10px] text-[#888888]">
                         calibrating &middot; {skillAttempts} attempt{skillAttempts === 1 ? "" : "s"}
                       </p>
                     )}
@@ -1770,109 +2179,19 @@ export default function SessionClient({
                 </div>
               )
             })()}
-        </div>
 
-        {(() => {
-          const insight = computeInsight(questions, states, section)
-          if (!insight) return null
-          return (
-            <div className="p-5 rounded-xl border border-white/[0.08] bg-[#111111]">
-              <p className="text-[10px] uppercase tracking-widest text-[#555555] mb-3">
+          {insight && (
+            <div className="py-3">
+              <p className="text-xs font-medium text-[#e8c97a] mb-2">
                 {insight.label}
               </p>
               <p className="text-sm text-[#C0C0C0] leading-relaxed">{insight.observation}</p>
               <div className="mt-3 pt-3 border-t border-white/[0.05] flex items-start gap-2">
-                <ArrowRight className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-[#555555]" />
+                <ArrowRight className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-[#888888]" />
                 <p className="text-xs text-[#888888] leading-relaxed">{insight.nextStep}</p>
               </div>
             </div>
-          )
-        })()}
-
-        {/* High-confidence misses — surfaces only when the student rated a question
-            "high" and got it wrong. These are the most important mistakes in the
-            session: the gap between felt certainty and actual error reveals a
-            misconception, not just a knowledge gap. Reviewing them first is the
-            highest-leverage post-session action. */}
-        {(() => {
-          const hcMisses = questions
-            .map((q, i) => ({ q, state: states[i], idx: i }))
-            .filter(
-              ({ q, state }) =>
-                state.submitted &&
-                state.confidence === "high" &&
-                !isQuestionCorrect(q, state)
-            )
-          if (hcMisses.length === 0) return null
-          return (
-            <div
-              className="p-5 rounded-xl border"
-              style={{
-                borderColor: "rgba(255,153,102,0.22)",
-                backgroundColor: "rgba(255,100,50,0.03)",
-              }}
-            >
-              <p
-                className="text-[10px] uppercase tracking-widest mb-1"
-                style={{ color: "#FF9966" }}
-              >
-                High-confidence misses &middot; {hcMisses.length}
-              </p>
-              <p className="text-xs leading-relaxed mb-4" style={{ color: "#888888" }}>
-                {hcMisses.length === 1
-                  ? "You rated this question as high-confidence, then got it wrong."
-                  : `You rated these ${hcMisses.length} questions as high-confidence, then got them wrong.`}{" "}
-                That gap between certainty and error is the highest-signal data in a session — it points to a specific misconception, not a knowledge gap. Review {hcMisses.length === 1 ? "it" : "them"} before anything else.
-              </p>
-              <div className="space-y-2">
-                {hcMisses.map(({ q, state, idx }) => (
-                  <button
-                    key={q.id}
-                    onClick={() => {
-                      goTo(idx)
-                      setShowResults(false)
-                    }}
-                    className="w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-colors hover:bg-white/[0.02] group"
-                    style={{
-                      borderColor: "rgba(255,153,102,0.12)",
-                      backgroundColor: "rgba(255,68,68,0.025)",
-                    }}
-                  >
-                    <div
-                      className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                      style={{ backgroundColor: "rgba(255,68,68,0.1)" }}
-                    >
-                      <X className="w-3.5 h-3.5" style={{ color: "#FF4444" }} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs" style={{ color: "#888888" }}>
-                        Q{idx + 1} &middot; {q.subtopic} &middot; {q.difficulty}
-                      </p>
-                      <p className="text-sm text-[#F0F0F0] truncate mt-0.5">
-                        {q.prompt.replace(/\s+/g, " ").slice(0, 90)}
-                      </p>
-                      {state.selected !== null && (
-                        <p
-                          className="text-xs mt-1 truncate"
-                          style={{ color: "rgba(255,153,102,0.75)" }}
-                        >
-                          You chose {letterFor(state.selected)}
-                          {q.options[state.selected]
-                            ? ` — ${q.options[state.selected].replace(/\s+/g, " ").slice(0, 55)}`
-                            : ""}
-                        </p>
-                      )}
-                    </div>
-                    <ArrowRight
-                      className="w-4 h-4 flex-shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-                      style={{ color: "#FF9966" }}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )
-        })()}
+          )}
 
         {(() => {
           // Subtopic-level breakdown of wrong answers — surfaces the
@@ -1895,7 +2214,7 @@ export default function SessionClient({
           if (top.length === 0) return null
           return (
             <div className="p-5 rounded-xl border border-white/[0.06] bg-[#0D0D0D]">
-              <p className="text-[10px] uppercase tracking-widest text-[#555555] mb-3">
+              <p className="text-[10px] uppercase tracking-widest text-[#888888] mb-3">
                 Where the mistakes fell
               </p>
               <div className="space-y-2.5">
@@ -1915,7 +2234,7 @@ export default function SessionClient({
                           />
                         ))}
                       </div>
-                      <span className="text-xs text-[#555555] w-4 text-right tabular-nums">
+                      <span className="text-xs text-[#888888] w-4 text-right tabular-nums">
                         {n}
                       </span>
                     </div>
@@ -1925,6 +2244,10 @@ export default function SessionClient({
             </div>
           )
         })()}
+
+            </div>
+          </details>
+        )}
 
         {savedSessionId && answeredCount - correctCount > 0 && (
           <Link
@@ -1960,47 +2283,28 @@ export default function SessionClient({
           </Link>
         )}
 
-        {/* Review list — wrong answers only by default, toggle to show all */}
         {(() => {
-          const wrongIndices = questions
-            .map((q, i) => ({ q, i, state: states[i] }))
-            .filter(({ q, state }) => state.submitted && !isQuestionCorrect(q, state))
-          const displayItems = showAllReview
-            ? questions.map((q, i) => ({ q, i, state: states[i] }))
-            : wrongIndices
-          const hasWrong = wrongIndices.length > 0
+          const all = questions.map((q, i) => ({ q, i, state: states[i] }))
+          const pending = all.filter(({ i }) => resultRows[i].outcome !== "correct")
+          const includeAll = showAllReview || pending.length === 0
+          const displayItems = includeAll ? all : pending
 
           return (
             <div>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-sm font-semibold uppercase tracking-widest text-[#888888]">
-                  {showAllReview
-                    ? `All questions · ${questions.length}`
-                    : hasWrong
-                    ? `Incorrect · ${wrongIndices.length}`
-                    : "All correct"}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 className="text-lg font-display font-semibold text-[#f0f0f0]">
+                  {includeAll ? `All questions · ${total}`
+                    : answeredCount === correctCount ? `Skipped · ${pending.length}`
+                    : answeredCount < total ? `Incorrect or skipped · ${pending.length}`
+                    : `Incorrect · ${pending.length}`}
                 </h2>
-                {hasWrong && (
-                  <button
-                    onClick={() => setShowAllReview((v) => !v)}
-                    className="text-[11px] transition-colors"
-                    style={{ color: "#555555" }}
-                  >
-                    {showAllReview ? "Wrong only" : `Show all ${questions.length}`}
+                {pending.length > 0 && pending.length < total && (
+                  <button onClick={() => setShowAllReview(v => !v)} className="py-2 text-sm text-[#e8c97a]">
+                    {includeAll ? "Needs review only" : `Show all ${total}`}
                   </button>
                 )}
               </div>
-
-              {!hasWrong ? (
-                <div
-                  className="p-5 rounded-xl border border-white/[0.06] text-center"
-                  style={{ backgroundColor: "rgba(62,207,142,0.03)" }}
-                >
-                  <p className="text-sm text-[#3ECF8E] font-semibold">All correct</p>
-                  <p className="text-xs text-[#555555] mt-1">Nothing to review here.</p>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-white/[0.08] bg-[#111111] overflow-hidden">
+              <div className="rounded-lg border border-white/[0.08] bg-[#111111] overflow-hidden">
                   {displayItems.map(({ q, i, state }, listIdx) => {
                     const isCorrect = isQuestionCorrect(q, state)
                     const isWrong = state.submitted && !isCorrect
@@ -2008,10 +2312,7 @@ export default function SessionClient({
                     return (
                       <button
                         key={q.id}
-                        onClick={() => {
-                          goTo(i)
-                          setShowResults(false)
-                        }}
+                        onClick={() => reviewQuestion(i)}
                         className={`w-full flex items-center justify-between p-4 hover:bg-white/[0.02] transition-colors text-left ${
                           !isLast ? "border-b border-white/[0.05]" : ""
                         }`}
@@ -2035,22 +2336,22 @@ export default function SessionClient({
                                 <X className="w-3.5 h-3.5" style={{ color: "#FF4444" }} />
                               )
                             ) : (
-                              <span className="text-[10px] text-[#555555]">—</span>
+                              <span className="text-[10px] text-[#888888]">—</span>
                             )}
                           </div>
                           <div className="min-w-0">
                             <p
                               className="text-xs"
-                              style={{ color: isWrong ? "rgba(255,107,107,0.75)" : "#555555" }}
+                              style={{ color: isWrong ? "#FF8888" : "#b5b3ae" }}
                             >
-                              Q{i + 1} · {q.subtopic} · {q.difficulty}
+                              Q{i + 1} · {q.subtopic && `${q.subtopic} · `}{q.difficulty}
                               {isWrong && state.confidence && state.confidence !== "low" && (
                                 <span
                                   className="ml-1.5 inline-flex items-center px-1 py-px rounded text-[9px] font-semibold uppercase tracking-wide"
                                   style={
                                     state.confidence === "high"
                                       ? { backgroundColor: "rgba(255,153,102,0.15)", color: "#FF9966" }
-                                      : { backgroundColor: "rgba(255,255,255,0.05)", color: "#555555" }
+                                      : { backgroundColor: "rgba(255,255,255,0.05)", color: "#888888" }
                                   }
                                 >
                                   {state.confidence === "high" ? "Confident" : "Unsure"}
@@ -2064,15 +2365,14 @@ export default function SessionClient({
                         </div>
                         <span
                           className="text-xs flex-shrink-0 ml-3"
-                          style={{ color: isWrong ? "rgba(255,107,107,0.6)" : "#888888" }}
+                          style={{ color: isWrong ? "#FF8888" : "#b5b3ae" }}
                         >
                           {state.submitted ? formatDuration(state.elapsedMs) : "skipped"}
                         </span>
                       </button>
                     )
                   })}
-                </div>
-              )}
+              </div>
             </div>
           )
         })()}
@@ -2088,10 +2388,73 @@ export default function SessionClient({
             slug !== "custom"
           const chapterSlug = TOPIC_TO_CHAPTER[topic]
 
-          type NextAction = { label: string; href: string; variant: "primary" | "secondary" }
+          type NextAction = {
+            label: string
+            variant: "primary" | "secondary"
+            href?: string
+            onClick?: () => void
+            disabled?: boolean
+          }
           const actions: NextAction[] = []
 
-          if (isMixedReview) {
+          // Redo only the questions answered wrong — a clean client-side
+          // restart over the missed subset (see restartSession). Offered on
+          // every runner flow (topic drills, custom sets, review sessions).
+          const missed = pickMissed(questions, states)
+          // Full-set restart: reuse the freshest server-provided order so a
+          // repeat feels like a new visit, not a replay.
+          const practiceAgain: NextAction = {
+            label: "Practice again",
+            onClick: () => restartSession(questionsProp),
+            variant: "secondary",
+          }
+
+          if (missed.length > 0) {
+            actions.push({
+              label: `Redo ${missed.length} missed`,
+              onClick: () => restartSession(missed, { replay: true }),
+              // Below the concept-gap line the chapter is the better first
+              // move; otherwise redoing the misses is.
+              variant: accuracy < LOW_ACCURACY ? "secondary" : "primary",
+            })
+          }
+
+          const isReviewSession = slug.startsWith("review-")
+
+          if (isReviewSession) {
+            // Close the loop: a finished review session routes back to the
+            // remaining queue, not off to unrelated surfaces. When the
+            // session went well, add ONE near-transfer CTA — fresh
+            // same-topic questions are where the practiced retrieval pays
+            // off on novel items (Pan & Rickard 2018).
+            actions.push({
+              label: "Back to your queue",
+              href: "/review",
+              variant: "primary",
+            })
+            if (accuracy >= SOLID_ACCURACY) {
+              const correctTopicCounts = new Map<string, number>()
+              questions.forEach((q, i) => {
+                if (states[i]?.submitted && isAnswerCorrect(q, states[i])) {
+                  correctTopicCounts.set(
+                    q.topic,
+                    (correctTopicCounts.get(q.topic) ?? 0) + 1
+                  )
+                }
+              })
+              const topCorrect = [...correctTopicCounts.entries()].sort(
+                (a, b) => b[1] - a[1]
+              )[0]?.[0]
+              const transferSet = topCorrect ? TOPIC_TO_SET[topCorrect] : undefined
+              if (topCorrect && transferSet) {
+                actions.push({
+                  label: `Prove it on fresh ${topCorrect}`,
+                  href: `/practice/session/${transferSet}`,
+                  variant: "secondary",
+                })
+              }
+            }
+          } else if (isMixedReview) {
             actions.push({ label: "Go to chapters", href: "/chapters", variant: "primary" })
             actions.push({ label: "Review queue", href: "/review", variant: "secondary" })
           } else if (accuracy < LOW_ACCURACY) {
@@ -2101,11 +2464,14 @@ export default function SessionClient({
               variant: "primary",
             })
             if (isPractice) {
-              actions.push({ label: "Practice again", href: `/practice/session/${slug}`, variant: "secondary" })
+              actions.push(practiceAgain)
             }
           } else if (accuracy < SOLID_ACCURACY) {
             if (isPractice) {
-              actions.push({ label: "Practice again", href: `/practice/session/${slug}`, variant: "primary" })
+              actions.push({
+                ...practiceAgain,
+                variant: missed.length > 0 ? "secondary" : "primary",
+              })
             }
             actions.push({
               label: chapterSlug ? "Review the chapter" : "Browse chapters",
@@ -2122,28 +2488,55 @@ export default function SessionClient({
                 variant: "secondary",
               })
             }
-          } else if (weakestTopic) {
-            // Strong session + known weak topic: point directly to the gap
-            actions.push({
-              label: `Practice ${weakestTopic.topic}`,
-              href: `/practice/session/${weakestTopic.practiceSlug}`,
-              variant: "primary",
-            })
-            const wtChapter = TOPIC_TO_CHAPTER[weakestTopic.topic]
-            actions.push({
-              label: wtChapter ? "Review the chapter" : "Go to chapters",
-              href: wtChapter ? `/chapters/${wtChapter}` : "/chapters",
-              variant: "secondary",
-            })
           } else {
-            // Strong session, no known weak topic: the highest-leverage move
-            // is no longer this topic — point at the macro plan first, then
-            // offer chapters / a repeat as escape hatches.
-            actions.push({ label: "View your study plan", href: "/study-plan", variant: "primary" })
-            actions.push({ label: "Go to chapters", href: "/chapters", variant: "secondary" })
+            // Strong blocked session: the evidence-backed next step is
+            // interleaved practice, not another blocked drill — once a
+            // topic holds up in isolation, mixed sets are where method
+            // selection (the exam skill) gets trained (Rohrer & Taylor
+            // 2007; Brunmair & Richter 2019).
             if (isPractice) {
-              actions.push({ label: "Practice again", href: `/practice/session/${slug}`, variant: "secondary" })
+              actions.push({
+                label: mixedReviewPending
+                  ? "Building your mix…"
+                  : "Start mixed review",
+                disabled: mixedReviewPending,
+                onClick: () => {
+                  if (mixedReviewPending) return
+                  setMixedReviewPending(true)
+                  setMixedReviewError(null)
+                  void buildMixedReviewUrl(chapterSlug ?? null).then(
+                    (url) => {
+                      window.location.href = url
+                    },
+                    (e: unknown) => {
+                      // Say what happened instead of silently landing the
+                      // student somewhere they didn't ask for.
+                      setMixedReviewPending(false)
+                      setMixedReviewError(
+                        e instanceof Error
+                          ? e.message
+                          : "Couldn't build a mixed set right now."
+                      )
+                    }
+                  )
+                },
+                variant: "primary",
+              })
             }
+            if (weakestTopic) {
+              actions.push({
+                label: `Practice ${weakestTopic.topic}`,
+                href: `/practice/session/${weakestTopic.practiceSlug}`,
+                variant: isPractice ? "secondary" : "primary",
+              })
+            } else {
+              actions.push({
+                label: "View your study plan",
+                href: "/study-plan",
+                variant: isPractice ? "secondary" : "primary",
+              })
+            }
+            actions.push({ label: "Go to chapters", href: "/chapters", variant: "secondary" })
           }
 
           return (
@@ -2154,39 +2547,67 @@ export default function SessionClient({
                 backgroundColor: "#0D0D0D",
               }}
             >
-              <p className="text-[10px] uppercase tracking-widest text-[#555555] mb-2">
+              <p className="text-[10px] uppercase tracking-widest text-[#888888] mb-2">
                 What to do next
               </p>
               <p className="text-sm text-[#C0C0C0] leading-relaxed mb-5">
                 {nextStepNote}
               </p>
+              {isMixedReview && accuracy < SOLID_ACCURACY && (
+                <p className="text-[13px] text-[#888888] leading-relaxed -mt-3 mb-5">
+                  Mixed sets score lower than single-topic drills for everyone
+                  — picking the method is the skill, and this is where it gets
+                  trained.
+                </p>
+              )}
               <div className="flex flex-wrap gap-3">
-                {actions.map((action) =>
-                  action.variant === "primary" ? (
-                    <Link
-                      key={action.href}
-                      href={action.href}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all hover:opacity-90"
-                      style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
-                    >
-                      {action.label}
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  ) : (
-                    <Link
-                      key={action.href}
-                      href={action.href}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors hover:border-white/[0.16] hover:text-[#F0F0F0]"
-                      style={{
+                {actions.map((action) => {
+                  const primary = action.variant === "primary"
+                  const className = primary
+                    ? "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all hover:opacity-90"
+                    : "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors hover:border-white/[0.16] hover:text-[#F0F0F0]"
+                  const style = primary
+                    ? { backgroundColor: "#C9A84C", color: "#0A0A0A" }
+                    : {
                         borderColor: "rgba(255,255,255,0.08)",
                         color: "#888888",
-                      }}
+                      }
+                  const key = action.href ?? action.label
+                  if (action.onClick) {
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={action.onClick}
+                        disabled={action.disabled || saveStatus === "saving"}
+                        className={className + " disabled:opacity-60"}
+                        style={style}
+                      >
+                        {action.label}
+                        {primary && !action.disabled && (
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )
+                  }
+                  return (
+                    <Link
+                      key={key}
+                      href={action.href!}
+                      className={className}
+                      style={style}
                     >
                       {action.label}
+                      {primary && <ArrowRight className="w-3.5 h-3.5" />}
                     </Link>
                   )
-                )}
+                })}
               </div>
+              {mixedReviewError && (
+                <p className="text-[12px] mt-3" style={{ color: "#FF8888" }} role="alert">
+                  {mixedReviewError}
+                </p>
+              )}
             </div>
           )
         })()}
@@ -2194,160 +2615,183 @@ export default function SessionClient({
     )
   }
 
-  const sessionElapsed = (sessionEndedAt ?? now) - sessionStart
-  const progressPct = Math.round(((currentIdx + (currentState.submitted ? 1 : 0)) / total) * 100)
-  const hasContext = !!current.context && current.context.length > 0
+  // Answering time only: banked time on submitted questions, plus the
+  // running clock on the current question ONLY while it's unanswered. The
+  // header timer visibly pauses while the student reads a solution and
+  // resumes when they open the next unanswered question.
+  const sessionElapsed = activeSessionMs(states, {
+    submitted: currentState.submitted,
+    startedAt: questionStart,
+    now,
+  })
+  // Keep passages next to the question, or use that space for the prompt
+  // when the question itself is the reference (e.g. an argument or chart).
+  const splitPrompt = !current.context && (
+    current.section === "Verbal" ||
+    current.type === "Critical Reasoning" ||
+    current.type === "Data Sufficiency" ||
+    !!current.chartSpec
+  )
+  const wide = splitPrompt || !!current.context
+  const prompt = (
+    <>
+      <div className={ui.questionLine}>
+        <span>Question {currentIdx + 1} of {total}</span>
+        <span>{current.difficulty}</span>
+        {current.type !== topic && <span>{current.type}</span>}
+        {typeof skillLevel === "number" &&
+          typeof skillAttempts === "number" &&
+          skillAttempts >= MIN_ATTEMPTS_FOR_ADAPTIVE && (
+            <span
+              className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-[0.16em] font-semibold"
+              style={{
+                backgroundColor: "rgba(95,168,255,0.10)",
+                color: "#5FA8FF",
+              }}
+              title={`Adaptive ordering · ${skillAttempts} attempts on this topic`}
+            >
+              {levelLabel(skillLevel)}
+            </span>
+          )}
+      </div>
+      {hasMethodCard(current.type) && <DIMethodCardBanner questionType={current.type} />}
+      {current.chartSpec && <QuestionChart spec={current.chartSpec} />}
+      <PromptBlock
+        text={current.prompt}
+        className={ui.stem}
+        sortableTables={current.type === "Table Analysis"}
+      />
+    </>
+  )
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      {/* Header */}
-      <div>
-        <Link
-          href="/practice"
-          className="inline-flex items-center gap-1.5 text-xs text-[#888888] hover:text-[#F0F0F0] transition-colors"
-        >
-          <ArrowLeft className="w-3 h-3" />
-          Exit Session
+    <div className={ui.session} data-wide={wide}>
+      {/* One persistently-mounted polite live region for the whole runner
+          (question moves, submit outcomes). Mounted always — a region
+          inserted on demand is announced unreliably. */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </div>
+      <div className={ui.crumbs}>
+        <Link href="/practice">
+          <ArrowLeft size={14} aria-hidden /> Exit session
         </Link>
-        <div className="flex items-center justify-between mt-3">
-          <div>
-            {setLabel ? (
-              <p className="text-[10px] uppercase tracking-widest text-[#C9A84C] mb-1">
-                {setLabel}
-              </p>
-            ) : null}
-            <h1 className="text-xl font-bold text-[#F0F0F0]">{topic}</h1>
-            <p className="text-xs text-[#555555] mt-0.5">
-              Question{" "}
-              <span className="font-display tabular-nums text-[#C0C0C0]">
-                {currentIdx + 1}
-              </span>{" "}
-              of{" "}
-              <span className="font-display tabular-nums text-[#C0C0C0]">
-                {total}
-              </span>{" "}
-              · <span style={{ color: "#C9A84C" }}>{current.difficulty}</span> ·{" "}
-              {current.type}
-              {/* Adaptive level pill — visible only when there's enough
-                  signal. Shows the topic tier ("Foundation" / "Building"
-                  / "Proficient" / "Advanced") so the student knows the
-                  session is being ordered for their current level. */}
-              {typeof skillLevel === "number" &&
-                typeof skillAttempts === "number" &&
-                skillAttempts >= MIN_ATTEMPTS_FOR_ADAPTIVE && (
-                  <span
-                    className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-[0.16em] font-semibold"
-                    style={{
-                      backgroundColor: "rgba(95,168,255,0.10)",
-                      color: "#5FA8FF",
-                    }}
-                    title={`Adaptive ordering · ${skillAttempts} attempts on this topic`}
-                  >
-                    {levelLabel(skillLevel)}
-                  </span>
-                )}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-sm text-[#888888]">
-            {/* Exam/Study feedback-mode toggle. Exam is the default and the
-                recommended skill test; study reveals each explanation. */}
-            <div
-              className="inline-flex rounded-lg border overflow-hidden"
-              style={{ borderColor: "rgba(255,255,255,0.10)" }}
-              role="group"
-              aria-label="Feedback mode"
-            >
-              {(["exam", "study"] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => switchMode(m)}
-                  className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors"
-                  style={
-                    mode === m
-                      ? {
-                          backgroundColor: "rgba(201,168,76,0.14)",
-                          color: "#C9A84C",
-                        }
-                      : { color: "#666666" }
-                  }
-                  title={
-                    m === "exam"
-                      ? "Explanations at the end, like test day (recommended)"
-                      : "Explanation after each question"
-                  }
-                  aria-pressed={mode === m}
-                >
-                  {m === "exam" ? "Exam" : "Study"}
-                </button>
-              ))}
-            </div>
-            <PacingBadge
-              section={section}
-              elapsedMs={
-                currentState.submitted
-                  ? currentState.elapsedMs
-                  : now - questionStart
-              }
-            />
-            <div className="inline-flex items-center gap-1.5">
-              <Clock className="w-4 h-4" />
-              <span className="font-mono">{formatDuration(sessionElapsed)}</span>
-            </div>
-            {/* AI tutor — hidden in exam mode until the session is finished
-                (a tutor mid-exam would reveal the answer); always visible in
-                study mode. The drawer slides in from the right and preserves
-                the question's full context server-side. */}
-            {reveal && (
-            <button
-              onClick={() => setTutorOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold uppercase tracking-[0.18em] border transition-colors hover:bg-white/[0.04]"
-              style={{
-                borderColor: "rgba(201,168,76,0.28)",
-                color: "#C9A84C",
-                backgroundColor: "rgba(201,168,76,0.06)",
-              }}
-              aria-label="Open AI tutor"
-              title="Ask the tutor about this question"
-            >
-              <Sparkles className="w-3 h-3" aria-hidden />
-              Tutor
-            </button>
-            )}
-          </div>
-        </div>
-
-        {/* Progress bar */}
-        <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden mt-4">
-          <div
-            className="h-full rounded-full transition-all duration-300"
-            style={{
-              width: `${progressPct}%`,
-              background: "linear-gradient(90deg, #C9A84C, #E8C97A)",
-            }}
-          />
-        </div>
+        {finished && currentState.submitted && (
+          <button type="button" className="py-2 text-[#e8c97a]" onClick={() => setShowResults(true)}>
+            Back to results
+          </button>
+        )}
+        {setLabel && <span>{setLabel}</span>}
         {!finished && (
-          <p className="text-[11px] mt-2" style={{ color: "#666666" }}>
-            {mode === "exam"
-              ? "Exam mode: answers and explanations come at the end, like test day."
-              : "Study mode: explanation after every question. Exam mode is the truer skill test — the chapters are where you learn."}
+          <p data-alert={!!resumeWarning} role="status" className="inline-flex items-center gap-1.5">
+            {resumeWarning ? <AlertTriangle size={14} aria-hidden /> : <Check size={14} aria-hidden />}
+            {resumeWarning || "Autosave on"}
           </p>
         )}
       </div>
-
-      {/* Body: passage (if grouped) + question. Mobile: stack
-          (passage above question); desktop: side-by-side. */}
-      <div className={hasContext ? "grid grid-cols-1 lg:grid-cols-2 gap-6" : ""}>
-        {hasContext && current.context && <ContextPanel text={current.context} />}
-
-        <div className="space-y-6">
-          <div className="p-6 rounded-xl border border-white/[0.08] bg-[#111111]">
-            {hasMethodCard(current.type) && (
-              <DIMethodCardBanner questionType={current.type} />
-            )}
-            {current.chartSpec && <QuestionChart spec={current.chartSpec} />}
-            <PromptBlock text={current.prompt} className="mb-5" />
-
+      <div className={ui.head}>
+        <h1 className="text-xl font-bold text-[#F0F0F0]">{topic}</h1>
+        <div className={ui.tools}>
+          {reveal && (
+            <button
+              onClick={() => setTutorOpen(true)}
+              className={ui.tutor}
+              aria-label="Open AI tutor"
+              title="Ask the tutor about this question"
+            >
+              <Sparkles size={14} aria-hidden />
+              <span>Tutor</span>
+            </button>
+          )}
+          {current.section === "DI" && <DataInsightsCalculator compact />}
+          <div className={ui.mode} role="group" aria-label="Feedback mode">
+            {(["exam", "study"] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => switchMode(m)}
+                title={
+                  m === "exam"
+                    ? "Explanations at the end, answers lock as you go"
+                    : "Explanation after each question"
+                }
+                aria-pressed={mode === m}
+              >
+                {m === "exam" ? "Exam" : "Study"}
+              </button>
+            ))}
+          </div>
+          <div className={ui.watch}>
+            <span>Question</span>
+            <PacingBadge
+              compact
+              section={section}
+              elapsedMs={currentState.submitted ? currentState.elapsedMs : now - questionStart}
+            />
+          </div>
+          <div className={ui.watch}>
+            <span>Session</span>
+            <span>
+              <Clock size={14} aria-hidden />
+              <span className="font-mono">{formatDuration(sessionElapsed)}</span>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div
+        className={ui.track}
+        role="progressbar"
+        aria-label="Questions answered"
+        aria-valuenow={answeredCount}
+        aria-valuemin={0}
+        aria-valuemax={total}
+      >
+        {total > 1 && total <= 25 ? (
+          states.map((item, i) => (
+            <span key={i} data-done={item.submitted} data-current={i === currentIdx} />
+          ))
+        ) : (
+          <span data-done style={{ width: `${100 * answeredCount / total}%` }} />
+        )}
+      </div>
+      {resumeRestored && !finished && (
+        <div
+          className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3"
+          style={{
+            borderColor: "rgba(62,207,142,0.24)",
+            backgroundColor: "rgba(62,207,142,0.06)",
+          }}
+          role="status"
+        >
+          <p className="text-[12px] leading-relaxed" style={{ color: "#BFE8D4" }}>
+            Resumed at question {currentIdx + 1}. Your answers, timing, confidence, and question order are intact.
+            {resumePreviousVersion && " This is the previous version of the test you started."}
+          </p>
+          <button
+            type="button"
+            onClick={() => setResumeRestored(false)}
+            className="p-1 text-[#888888] hover:text-[#F0F0F0] transition-colors"
+            aria-label="Dismiss resume message"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+      <div className={ui.surface}>
+        <div className={ui.body}>
+          {wide && (
+            <div className={ui.source}>
+              {current.context ? (
+                <ContextPanel
+                  key={current.context}
+                  text={current.context}
+                  sortableTables={current.type === "Table Analysis"}
+                  questionType={current.type}
+                />
+              ) : prompt}
+            </div>
+          )}
+          <div className={ui.task}>
+            {splitPrompt ? <p className={ui.label}>Answer choices</p> : prompt}
             {isTwoPart ? (
               <TwoPartGrid
                 question={current}
@@ -2356,7 +2800,7 @@ export default function SessionClient({
                 onSelect={handleTwoPartSelect}
               />
             ) : (
-              <div className="space-y-2">
+              <div className={ui.choices}>
                 {current.options.map((option, i) => {
                   const isSelected = currentState.selected === i
                   const isCorrect = i === current.correctAnswer
@@ -2364,214 +2808,233 @@ export default function SessionClient({
                   const showCorrect = showResult && isCorrect
                   const showIncorrect = showResult && isSelected && !isCorrect
 
-                  let borderColor = "rgba(255,255,255,0.08)"
-                  let bgColor = "transparent"
-                  if (showCorrect) {
-                    borderColor = "rgba(62,207,142,0.4)"
-                    bgColor = "rgba(62,207,142,0.06)"
-                  } else if (showIncorrect) {
-                    borderColor = "rgba(255,68,68,0.4)"
-                    bgColor = "rgba(255,68,68,0.06)"
-                  } else if (isSelected) {
-                    borderColor = "rgba(201,168,76,0.4)"
-                    bgColor = "rgba(201,168,76,0.06)"
-                  }
-
                   return (
                     <button
                       key={i}
                       onClick={() => handleSelect(i)}
                       disabled={currentState.submitted}
-                      className="w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-colors hover:bg-white/[0.02] disabled:cursor-default"
-                      style={{ borderColor, backgroundColor: bgColor }}
+                      aria-pressed={isSelected}
+                      data-kb-space="submit"
+                      className={ui.choice}
+                      data-result={showCorrect ? "correct" : showIncorrect ? "incorrect" : undefined}
                     >
-                      <div
-                        className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 text-xs font-semibold"
-                        style={{
-                          backgroundColor: showCorrect
-                            ? "#3ECF8E"
-                            : showIncorrect
-                            ? "#FF4444"
-                            : isSelected
-                            ? "#C9A84C"
-                            : "rgba(255,255,255,0.06)",
-                          color: showCorrect || showIncorrect || isSelected ? "#0A0A0A" : "#888888",
-                        }}
-                      >
-                        {letterFor(i)}
-                      </div>
-                      <PromptBlock text={option} className="flex-1" />
+                      <span className={ui.letter}>{letterFor(i)}</span>
+                      <PromptBlock text={option} className="flex-1 min-w-0" />
+                      {/* sr-only outcome text: the Check/X icons are
+                          aria-hidden and the colors carry the only signal
+                          — screen readers heard nothing. */}
                       {showCorrect && (
-                        <Check className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: "#3ECF8E" }} />
+                        <>
+                          <span className="sr-only">
+                            {isSelected
+                              ? " — your answer, correct"
+                              : " — correct answer"}
+                          </span>
+                          <Check className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: "#3ECF8E" }} />
+                        </>
                       )}
                       {showIncorrect && (
-                        <X className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: "#FF4444" }} />
+                        <>
+                          <span className="sr-only"> — your answer, incorrect</span>
+                          <X className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: "#FF4444" }} />
+                        </>
                       )}
                     </button>
                   )
                 })}
               </div>
             )}
-
-            <ConfidencePanel
-              value={currentState.confidence}
-              submitted={currentState.submitted}
-              wasCorrect={isQuestionCorrect(current, currentState)}
-              revealOutcome={reveal}
-              onSelect={handleConfidence}
-            />
-
-            {mode === "study" && current.hints && current.hints.length > 0 && (
-              <HintPanel
-                hints={current.hints}
-                revealed={currentState.hintsRevealed}
-                onReveal={handleRevealHint}
-                submitted={currentState.submitted}
-              />
-            )}
-
-            {currentState.submitted && reveal && current.explanation && (
-              <div
-                className="mt-5 p-4 rounded-lg border transition-all duration-150 animate-in fade-in-0 zoom-in-95"
-                style={{
-                  borderColor: "rgba(201,168,76,0.15)",
-                  backgroundColor: "rgba(201,168,76,0.03)",
-                }}
-              >
-                <div className="flex items-center gap-2.5 mb-3">
-                  <p className="text-[10px] uppercase tracking-widest text-[#555555]">
-                    Explanation
-                  </p>
-                  {!isQuestionCorrect(current, currentState) &&
-                    currentState.selected !== null &&
-                    !isTwoPart && (
-                      <>
-                        <span className="text-[10px] text-[#333333]">&middot;</span>
-                        <span
-                          className="text-[10px]"
-                          style={{ color: "rgba(255,107,107,0.75)" }}
-                        >
-                          You chose {letterFor(currentState.selected)}
-                        </span>
-                        <span className="text-[10px] text-[#333333]">&middot;</span>
-                        <span
-                          className="text-[10px]"
-                          style={{ color: "rgba(62,207,142,0.75)" }}
-                        >
-                          Correct: {current.correctAnswerLetter}
-                        </span>
-                      </>
-                    )}
-                </div>
-                <PromptBlock text={current.explanation} />
-                {(() => {
-                  const wrongLetter =
-                    !isQuestionCorrect(current, currentState) &&
-                    currentState.selected !== null &&
-                    !isTwoPart
-                      ? (String.fromCharCode(65 + currentState.selected) as
-                          | "A"
-                          | "B"
-                          | "C"
-                          | "D"
-                          | "E"
-                          | "F")
-                      : null
-                  const wrongMistake = wrongLetter
-                    ? current.mistakeAnalysis?.[wrongLetter] ?? null
-                    : null
-                  if (
-                    !current.fastestPath &&
-                    !current.commonTrap &&
-                    !current.takeaway &&
-                    !wrongMistake
-                  )
-                    return null
-                  return (
-                    <FullAnalysis
-                      fastestPath={current.fastestPath}
-                      commonTrap={current.commonTrap}
-                      wrongLetter={wrongLetter}
-                      wrongMistake={wrongMistake}
-                      takeaway={current.takeaway}
-                    />
-                  )
-                })()}
-              </div>
-            )}
-
-            {currentState.submitted && reveal && (
-              <PostSubmitUnderstandingRow
-                key={`understanding-${current.id}`}
-                questionId={current.id}
-              />
-            )}
-            {currentState.submitted && (
-              <div className="mt-3 flex items-center justify-end">
-                <SaveForReviewButton
-                  key={`save-${current.id}`}
-                  questionId={current.id}
-                  initialSaved={savedIds.has(current.id)}
-                  onToggle={(saved) =>
-                    setSavedIds((prev) => {
-                      const next = new Set(prev)
-                      if (saved) next.add(current.id)
-                      else next.delete(current.id)
-                      return next
-                    })
-                  }
-                  variant="ghost"
-                />
-              </div>
-            )}
           </div>
-
-          {/* Action bar */}
-          <div className="flex items-center justify-between gap-3">
+        </div>
+        {mode === "study" && current.hints && current.hints.length > 0 && (
+          <HintPanel
+            hints={current.hints}
+            revealed={currentState.hintsRevealed}
+            onReveal={handleRevealHint}
+            submitted={currentState.submitted}
+          />
+        )}
+        <div className={ui.controls}>
+          <button
+            onClick={handlePrev}
+            disabled={currentIdx === 0}
+            className={ui.previous}
+          >
+            <ArrowLeft size={16} aria-hidden /> Previous
+          </button>
+          <ConfidencePanel
+            value={currentState.confidence}
+            submitted={currentState.submitted}
+            hasAnswer={canSubmit(current, currentState)}
+            wasCorrect={isQuestionCorrect(current, currentState)}
+            revealOutcome={reveal}
+            onSelect={handleConfidence}
+          />
+          {currentState.submitted ? (
             <button
-              onClick={handlePrev}
-              disabled={currentIdx === 0}
-              className="px-4 py-2 rounded-lg text-sm font-medium border border-white/[0.08] text-[#888888] hover:text-[#F0F0F0] hover:border-white/[0.16] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              onClick={handleNext}
+              className={ui.primary}
             >
-              Previous
+              {currentIdx < total - 1 ? "Next question" : "Finish session"} <ArrowRight size={16} aria-hidden />
             </button>
-
-            {currentState.submitted ? (
-              <button
-                onClick={handleNext}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-90"
-                style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
-              >
-                {currentIdx < total - 1 ? "Next Question" : "Finish Session"}
-              </button>
-            ) : (
-              <button
-                onClick={handleSubmit}
-                disabled={!canSubmit(current, currentState)}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
-              >
-                Submit Answer
-              </button>
-            )}
-
+          ) : finished ? (
+            /* Post-finish, unsubmitted question (reached via the results
+               review list): the session is saved and closed — answering
+               now would never persist, so offer the way back instead of
+               a Submit that silently diverges screen from DB. */
             <button
-              onClick={() => {
-                setSessionEndedAt((prev) => prev ?? Date.now())
-                setFinished(true)
-                setShowResults(true)
-              }}
-              className="px-4 py-2 rounded-lg text-sm font-medium border border-white/[0.08] text-[#888888] hover:text-[#F0F0F0] hover:border-white/[0.16] transition-colors"
+              onClick={() => setShowResults(true)}
+              className={ui.primary}
             >
-              End
+              Back to results
             </button>
-          </div>
-          {!isTwoPart && (
-            <p className="text-[11px] text-[#555555] mt-3 text-center">
-              Shortcuts: <kbd className="px-1 rounded bg-white/[0.06] font-mono">1</kbd>–<kbd className="px-1 rounded bg-white/[0.06] font-mono">{Math.min(current.options.length, 5)}</kbd> select · <kbd className="px-1 rounded bg-white/[0.06] font-mono">space</kbd> {currentState.submitted ? "next" : "submit"} · <kbd className="px-1 rounded bg-white/[0.06] font-mono">←</kbd>/<kbd className="px-1 rounded bg-white/[0.06] font-mono">→</kbd> nav
-            </p>
+          ) : (
+            <button
+              onClick={handleSubmit}
+              disabled={!canSubmit(current, currentState)}
+              className={ui.primary}
+            >
+              Submit answer <ArrowRight size={16} aria-hidden />
+            </button>
           )}
         </div>
+      </div>
+      <div className={ui.foot}>
+        {currentState.submitted && reveal && current.explanation ? (
+          <button
+            className={ui.jump}
+            onClick={() => {
+              explanationRef.current?.focus({ preventScroll: true })
+              explanationRef.current?.scrollIntoView({ block: "start" })
+            }}
+          >
+            <ArrowDown size={15} aria-hidden /> View explanation
+          </button>
+        ) : (
+          <span>
+            {!finished && (mode === "exam"
+              ? "Answers lock on submission. Explanations follow the test."
+              : "Explanations follow each answer.")}
+          </span>
+        )}
+        {!finished && (
+          <button
+            onClick={() => {
+              if (
+                answeredCount < total &&
+                !window.confirm(
+                  `End the session now? ${total - answeredCount} unanswered question${
+                    total - answeredCount === 1 ? "" : "s"
+                  } will not count toward your score.`
+                )
+              ) {
+                return
+              }
+              setFinished(true)
+              setShowResults(true)
+            }}
+            className={ui.end}
+          >
+            End session
+          </button>
+        )}
+      </div>
+      <div className={ui.feedback} ref={explanationRef} tabIndex={-1}>
+        {currentState.submitted && reveal && current.explanation && (
+          <div
+            className="mt-5 p-4 rounded-lg border transition-all duration-150 animate-in fade-in-0 zoom-in-95"
+            style={{
+              borderColor: "rgba(201,168,76,0.15)",
+              backgroundColor: "rgba(201,168,76,0.03)",
+            }}
+          >
+            <div className="flex items-center gap-2.5 mb-3">
+              <p className="text-[10px] uppercase tracking-widest text-[#888888]">
+                Explanation
+              </p>
+              {!isQuestionCorrect(current, currentState) &&
+                currentState.selected !== null &&
+                !isTwoPart && (
+                  <>
+                    <span className="text-[10px] text-[#333333]">&middot;</span>
+                    <span
+                      className="text-[10px]"
+                      style={{ color: "rgba(255,107,107,0.75)" }}
+                    >
+                      You chose {letterFor(currentState.selected)}
+                    </span>
+                    <span className="text-[10px] text-[#333333]">&middot;</span>
+                    <span
+                      className="text-[10px]"
+                      style={{ color: "rgba(62,207,142,0.75)" }}
+                    >
+                      Correct: {current.correctAnswerLetter}
+                    </span>
+                  </>
+                )}
+            </div>
+            <PromptBlock text={current.explanation} />
+            <QuestionFeedbackBar key={current.id} questionId={current.id} variant="explanation" />
+            {(() => {
+              const wrongLetter =
+                !isQuestionCorrect(current, currentState) &&
+                currentState.selected !== null &&
+                !isTwoPart
+                  ? (String.fromCharCode(65 + currentState.selected) as
+                      | "A"
+                      | "B"
+                      | "C"
+                      | "D"
+                      | "E"
+                      | "F")
+                  : null
+              const wrongMistake = wrongLetter
+                ? current.mistakeAnalysis?.[wrongLetter] ?? null
+                : null
+              if (
+                !current.fastestPath &&
+                !current.commonTrap &&
+                !current.takeaway &&
+                !wrongMistake
+              )
+                return null
+              return (
+                <FullAnalysis
+                  fastestPath={current.fastestPath}
+                  commonTrap={current.commonTrap}
+                  wrongLetter={wrongLetter}
+                  wrongMistake={wrongMistake}
+                  takeaway={current.takeaway}
+                />
+              )
+            })()}
+          </div>
+        )}
+
+        {currentState.submitted && reveal && (
+          <PostSubmitUnderstandingRow
+            key={`understanding-${current.id}`}
+            questionId={current.id}
+          />
+        )}
+        {currentState.submitted && (
+          <div className="mt-3 flex items-center justify-end">
+            <SaveForReviewButton
+              key={`save-${current.id}`}
+              questionId={current.id}
+              initialSaved={savedIds.has(current.id)}
+              onToggle={(saved) =>
+                setSavedIds((prev) => {
+                  const next = new Set(prev)
+                  if (saved) next.add(current.id)
+                  else next.delete(current.id)
+                  return next
+                })
+              }
+              variant="ghost"
+            />
+          </div>
+        )}
       </div>
       {/* AI tutor drawer — out-of-flow; rendered last so its overlay
           stacks above the rest of the session UI. */}

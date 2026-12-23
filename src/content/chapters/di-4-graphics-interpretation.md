@@ -121,7 +121,7 @@ problem_sets:
       "725": 80
     question_ids:
       - graphics-interpretation-q9
-      - graphics-interpretation-q14
+      - graphics-interpretation-q94
       - graphics-interpretation-q19
       - graphics-interpretation-q20
       - graphics-interpretation-q23
@@ -175,11 +175,11 @@ Answers: (1) **130/90 ≈ 1.44** — read the actual y-axis values, not the visu
 | Pie chart | Proportions of a whole | Angles are hard to read precisely; % is often labeled |
 | Scatter plot | Correlation between two variables | Outliers; clusters; trend lines vs raw data |
 | Stacked bar | Breakdown of totals over categories | Reading *segment* height vs *total* height |
-| Bubble chart | Three variables simultaneously | Bubble *area* (not diameter) represents the third variable |
+| Bubble chart | Three variables simultaneously | Check which variable the bubble sizes represent |
 
 > **Recall check.** Cover this section. Now list the three things to verify on every chart before you compute. Now list the three chart types where a non-zero y-axis origin is likely to mislead visually. (Answers: axes-units-scale, then time-period-category; all three of line, bar, stacked-bar can do this.) Forced retrieval of the chart-reading checklist is what makes this skill automatic on test day.
 
-**Trap to watch.** Bubble charts represent the third variable by bubble **area**, not bubble *diameter*. A bubble that looks "twice as wide" as another is actually **four times as big** in area. This is almost always the trap on bubble-chart questions.
+**Trap to watch.** Use the bubble-size legend. If it represents sales, the largest bubble has the highest sales, not necessarily the highest value on either axis. Use labels for exact comparisons.
 
 ## @line-graphs-and-trends
 
@@ -439,7 +439,7 @@ Graphics Interpretation is two skills: reading values accurately and doing a tin
 | Pie chart | Use labeled percentages; compute dollar values | Missing "Other" category; comparing two pies with different totals |
 | Stacked bar | Segment height = top - bottom of segment | Reading segment top as its value |
 | Scatter plot | Correlation direction + strength; outliers | Confusing correlation with causation |
-| Bubble chart | Three variables; bubble *area* represents the third | Reading bubble diameter instead of area |
+| Bubble chart | Three variables; bubble size represents the third | Confusing size with the vertical position |
 
 **The five computation shortcuts:**
 

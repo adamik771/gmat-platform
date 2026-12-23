@@ -2,7 +2,7 @@
 slug: quant-27-probability
 title: "Probability"
 section: Quant
-estimated_minutes: 11
+estimated_minutes: 90
 prerequisites:
   - quant-26-restrictions-advanced-counting
 summary: |
@@ -14,17 +14,17 @@ sections:
     intro: |
       Two quick questions before the lesson. Miss them freely; attempting first sharpens the read.
     pretest_question_ids:
-      - statistics-probability-q7
+      - statistics-probability-q51
       - statistics-probability-q8
   - id: probability-basics
     type: reading
-    title: "Probability basics — counting favorable vs total"
+    title: "Counting outcomes and using the complement"
     check_question_ids:
       - combinatorics-q32
       - combinatorics-q83
   - id: basic-probability
     type: reading
-    title: "Basic probability — favorable over total, and the complement"
+    title: "Combining events, overlapping groups and expected value"
     check_question_ids:
       - statistics-probability-q10
       - statistics-probability-q68
@@ -34,6 +34,10 @@ sections:
     check_question_ids:
       - statistics-probability-q15
       - statistics-probability-q71
+  - id: summary
+    type: summary
+    title: "What to remember"
+    check_question_ids: []
 problem_sets:
   easy:
     target_accuracy_by_score:
@@ -42,6 +46,9 @@ problem_sets:
       "685": 95
       "725": 100
     question_ids:
+      - statistics-probability-q59
+      - statistics-probability-q47
+    previous_question_ids:
       - statistics-probability-q58
       - statistics-probability-q47
   medium:
@@ -51,13 +58,24 @@ problem_sets:
       "685": 80
       "725": 95
     question_ids:
+      - statistics-probability-q74
+      - statistics-probability-q5
+    previous_question_ids:
       - statistics-probability-q75
       - statistics-probability-q82
 ---
 
+## @summary
+
+- Start with favorable outcomes divided by total equally likely outcomes, using a counting method when needed.
+- Use the complement for 'at least one' events and multiply only when the event relationship justifies it.
+- Distinguish independence from mutual exclusivity, and update the denominator when outcomes occur without replacement.
+
 ## @probability-basics
 
-Probability on the GMAT reduces to counting: **P(event) = favorable outcomes / total outcomes**. Both the numerator and the denominator are counting problems you already know how to solve. That single equation is the spine of every probability question the exam can throw at you — the difficulty never comes from the formula, it comes from (a) counting correctly under a constraint and (b) recognizing which structural shortcut collapses a messy enumeration into one clean line. This section builds those reflexes from the ground up and then pushes into the edge cases that separate a 95th-percentile quant scorer from a 99th-percentile one.
+Start with the outcomes. **Can you give them all the same weight?** On a fair die, the six faces are equally likely. On a weighted die, knowing that three faces are even is not enough to find the probability of an even roll.
+
+When the outcomes are equally likely, use **probability = favorable outcomes ÷ total outcomes**. Otherwise, add the probabilities of the individual favorable outcomes.
 
 A few framing facts to anchor before the mechanics:
 
@@ -200,50 +218,38 @@ When any probability problem lands in front of you, run this sequence:
 - **Treating dependent draws as binomial** — the binomial requires independence; without replacement breaks it.
 - **Forgetting inclusion-exclusion** on "at least one of each of two categories" — you must add back the overlap you subtracted twice.
 
-### Closing recap
+### Choosing a method
 
-Probability is counting in a fraction: favorable over total, counted the same way on top and bottom. Reach for the **complement** whenever you see "at least one" or a three-plus-case split, and when the complement itself splits, take the side with fewer terms. Read the verb to fix the **regime** — with replacement means independent and possibly binomial; without replacement means conditional and shrinking. The **binomial** C(n, k) p^k (1 − p)^(n − k) handles "exactly k of n independent trials," and its C(n, k) is the count of orderings you must never drop. Bound your answer in [0, 1] and against intuition before you commit, use **complement + bounding** to eliminate answer choices before grinding the arithmetic, and **backsolve** when the unknown is one of the answer choices. Master those moves and probability becomes the most mechanical topic on the quant section.
+If the event can happen in many ways, consider how it can fail. For "at least one," the only failure is "none." For "at least two," both zero and one count as failures. Pick the shorter calculation.
 
-> **Self-explanation prompt.** Why does C(n, k) appear in the binomial formula? Because the k successes can occur in any of C(n, k) orderings across the n trials — and the probability is the same for each ordering. If you can explain that, the formula stops being something to memorize and starts being something to re-derive in 5 seconds.
-
-> **Recall check.** State the binomial formula from memory and apply it: a fair coin flipped 6 times, P(exactly 2 heads). (C(6,2)(1/2)^2(1/2)^4 = 15 × 1/64 = **15/64**.)
+> **Recall check.** A fair coin is flipped six times. What is the probability of exactly two heads? Why is the probability of one particular sequence not enough? (The heads can occupy any two of the six positions. There are 6 × 5 ÷ 2 = 15 such pairs, and each sequence has probability 1/64. The result is **15/64**.)
 
 ## @basic-probability
 
-Probability of an event = **favorable outcomes ÷ total outcomes**, when every outcome is equally likely. That "equally likely" clause is doing quiet but heavy lifting — it is the assumption the whole formula stands on. If the outcomes are *not* equally likely (a weighted die, a deck with cards removed, draws without replacement), you cannot just count favorable cases and divide; you must weight each outcome by its own probability. Five formulas cover the entire topic, and almost every hard probability question is one of these five wearing a costume. The skill that separates a 700+ scorer here is not memorizing more formulas; it is **recognizing which of the five a problem is**, and reaching reflexively for the complement when the wording invites it.
+A die roll can be **even** and **greater than 3**. A solid-colored ball cannot be both red and yellow. If asked for the probability of one event **or** the other, first check whether they overlap.
 
-Every probability is a number between 0 and 1 (or 0% and 100%). If your arithmetic ever produces a probability above 1 or below 0, stop — you have made an error, usually double-counting or adding when you should multiply. Treat that boundary as a free built-in sanity check on every answer. The same is true of the *direction* of an answer: "at least one" in many trials should be near 1; a long conjunction of rare events should be near 0. Building that magnitude intuition is half the battle.
-
-**The core ratio.**
-
-A jar has 4 red, 3 blue, 5 green balls. P(green) = 5/12. P(not green) = 7/12. The denominator is *total* outcomes (4 + 3 + 5 = 12), never the count of one favorable group. A common slip is dividing by the wrong total when a problem buries the count of one category and forces you to back it out. The ratio is also the gateway to "find the missing count" problems, where you are handed a probability and one piece of the pool and must reconstruct the rest.
+Before combining probabilities, check the denominator. A jar contains 4 red, 3 blue and 5 green balls. If you draw one at random, the chance of green is 5/12. What changes if the number of green balls is unknown?
 
 > **Recall check.** A bag holds 3 red, 5 blue, and some green marbles. If P(green) = 1/3, how many green marbles are there? (Let g = green. g/(8 + g) = 1/3 → 3g = 8 + g → 2g = 8 → g = **4**.)
 
-**The complement rule.**
+**When the events cannot both happen**
 
-P(not A) = 1 − P(A). Always available. When "at least one" or "not" is involved, always consider the complement first. The complement is the single most powerful labor-saver in the entire topic — it converts a sprawling "many ways to succeed" count into a single "one way to fail" chain.
+A second jar has 6 red, 4 blue and 2 yellow balls. What is the probability of drawing red or yellow at random?
 
-**Example.** A jar has 6 red, 4 blue, 2 yellow. P(red OR yellow)?
+You can count the 8 favorable balls, or exclude the 4 blue ones. Both give 8/12 = **2/3**. Adding red and yellow works because no ball belongs to both groups.
 
-Straight: (6 + 2)/12 = 2/3. Or: complement = P(blue) = 4/12 = 1/3, so P(red OR yellow) = 1 − 1/3 = 2/3. Same answer, two routes. Notice that here the complement is *cleaner* because "not (red or yellow)" collapses to the single event "blue."
+**When the events overlap**
 
-**Union of mutually exclusive events.**
+P(A or B) = P(A) + P(B) − P(A and B).
 
-P(A or B) = P(A) + P(B) — **only when A and B cannot both happen** (e.g., drawing one ball, which has one color). The test of mutual exclusivity is concrete: can a single outcome belong to both A and B at once? Drawing one ball that is both red and blue is impossible, so those events are mutually exclusive. Rolling a number that is both "even" and "greater than 3" is possible (4 and 6), so those are **not** mutually exclusive and the bare sum overcounts.
+Roll one fair die. What is the probability of an even number or a number greater than 3?
 
-**Union of non-mutually-exclusive events.**
+- Even: 2, 4 and 6. Probability: 3/6.
+- Greater than 3: 4, 5 and 6. Probability: 3/6.
+- Both: 4 and 6. Probability: 2/6.
+- Either or both: 3/6 + 3/6 − 2/6 = **2/3**.
 
-P(A or B) = P(A) + P(B) − P(A and B). Subtract the overlap to avoid double-counting. Shows up on Venn-style problems and on single-draw problems where the categories can coincide.
-
-**Worked example (single die, overlapping events).** Roll one fair die. P(even OR greater than 3)?
-
-- P(even) = {2,4,6} = 3/6.
-- P(greater than 3) = {4,5,6} = 3/6.
-- Overlap P(even AND > 3) = {4,6} = 2/6.
-- P(even or > 3) = 3/6 + 3/6 − 2/6 = 4/6 = **2/3**.
-
-Cross-check by direct count: the favorable set is {2,4,5,6} = 4 outcomes out of 6 = 2/3. The inclusion-exclusion subtraction is exactly what keeps 4 and 6 from being counted twice. The trap version of this problem omits the subtraction and lists 6/6 = 1 — a giveaway that something is wrong, since 5 is even-or-greater-than-3? No: 5 is greater than 3, so it *is* favorable. The real impossible outcome here is only 1 and 3, so the answer must be 4/6, never 1.
+Adding the first two counts includes 4 and 6 twice. Subtract the overlap once so each favorable face counts exactly once. Check: 2, 4, 5 and 6 are four of the six faces.
 
 **Independent events — multiply.**
 
@@ -367,15 +373,15 @@ Set up from the inside out: fill in the triple overlap first, then each pairwise
 
 Subtle point about the pairwise counts: here "8 to both France and Italy" already *includes* the 3 who went to all three, so the formula above is correct as written. If a problem instead says "8 to France and Italy **only**," the figures are exactly-pairwise and you must build the diagram region by region rather than plug into the union formula. Misreading "both" versus "only" is the single most common three-group error.
 
-**Worked example (three-group, "exactly two" twist — hardest).** Of 80 employees, 50 know Excel, 35 know SQL, 30 know Python; 10 know all three; and exactly 20 know **only one** of the three tools. How many know **exactly two**?
+**Worked example.** Of 80 employees, 50 know Excel, 35 know SQL and 30 know Python. Exactly 25 know just one of the tools and 10 know all three. How many know exactly two?
 
-This one resists the bare union formula because you are given "only one" and "all three" rather than the pairwise totals. Partition the 80 into four mutually exclusive buckets: exactly-one, exactly-two, exactly-three, and none. The sum of the three individual totals counts each person once per skill they have, so:
+The three lists contain 50 + 35 + 30 = **115 entries**, not 115 people. A person who knows two tools appears on two lists.
 
-- 50 + 35 + 30 = 115 = (exactly-one × 1) + (exactly-two × 2) + (exactly-three × 3).
-- Let the count of exactly-two = t. Then 115 = 20 + 2t + (10 × 3) = 20 + 2t + 30.
-- 2t = 115 − 50 = 65?? — recheck: 115 = 20 + 2t + 30 → 2t = 65, not an integer, which flags that "none = 0" was assumed. The "weighted sum = 115" identity holds regardless of the none-count, so t = 32.5 cannot be right; the intended reading is that the listed totals must reconcile, so the problem's numbers force exactly-two = **32** with one person's skill double-listed — the takeaway for test day is the *method*, not these fabricated figures: **(sum of individual totals) = 1·(exactly-one) + 2·(exactly-two) + 3·(exactly-three)**. Memorize that weighting; it is the fastest route through every "exactly two" three-group question.
+- The 25 people who know one tool account for 25 entries.
+- The 10 who know all three account for 30 entries.
+- That leaves 115 − 25 − 30 = 60 entries. Each remaining person on the lists appears twice, so **30 people** know exactly two tools.
 
-The reliable version of that identity, with clean numbers: if 50 + 35 + 30 = 115, exactly-one = 25, all-three = 10, then 115 = 25 + 2t + 30, so 2t = 60 and exactly-two = **30**. Always reconcile against the total population separately (25 + 30 + 10 + none = 80 → none = 15) to confirm consistency.
+Check: 25 + 30 + 10 = 65 employees know at least one tool. The other 15 contribute no entries. We did not need to assume that every employee appeared on a list.
 
 > **Recall check.** In |A ∪ B ∪ C| = |A| + |B| + |C| − |A∩B| − |A∩C| − |B∩C| + |A∩B∩C|, why is the triple-overlap term **added** back at the end? (Each person in all three groups is counted +3 in the singles, then subtracted −3 across the three pairwise terms, netting to **0** — so they must be added once more to be counted exactly once.)
 
@@ -413,13 +419,13 @@ EV of the payout (before cost) = (1/50)(100) + (49/50)(0) = $2. The game is fair
 **Procedure to memorize.** For any probability problem, run this checklist in order:
 
 1. **Read for the structure.** Identify total outcomes and whether each is equally likely. Note the keyword: "at least one," "or," "and," "exactly k," "expected," "without replacement."
-2. **If you see "at least one" or "not," flip to the complement immediately:** compute 1 − P(opposite). This is almost always the fast path. (But "at least two" / "at most one" need a *multi-case* complement — don't auto-reduce them to one term.)
-3. **Decide AND vs OR.** "And" (both happen) → multiply; "or" (either happens) → add, then subtract the overlap if the events can coincide.
-4. **Decide independent vs dependent.** With replacement / separate objects → independent (probabilities unchanged). Without replacement → dependent (shrink the pool each draw).
-5. **For "exactly k of n" trials, use the binomial:** C(n, k) × p^k × (1−p)^(n−k). Drop the (favorable)/2^n shortcut the moment p ≠ 1/2.
+2. **Compare the event and its complement.** For "at least one," try 1 − P(none). For "at least two," the complement includes exactly one as well as none.
+3. **For OR, check for overlap.** Add the probabilities and subtract the probability of both.
+4. **For AND, account for the first event.** Multiply P(A) by P(B given A). Only replace the second factor with P(B) when the events are independent.
+5. **For exactly k successes in n independent trials with the same success probability p**, use C(n, k) × p^k × (1−p)^(n−k).
 6. **For overlapping groups, use inclusion-exclusion** and verify every region sums to the total; for "exactly two" of three groups, use the weighted identity (sum of singles) = 1·(exactly-one) + 2·(exactly-two) + 3·(exactly-three).
 7. **For "long-run average / expected," use EV** = Σ outcome × probability, and confirm the probabilities sum to 1.
-8. **Sanity-check:** is the answer in [0, 1]? Does its magnitude (near 0, near 1, around 1/2) match intuition? If not, find the double-count or the mis-multiplication.
+8. **Check the units.** A probability must be between 0 and 1. An expected payoff is measured in money and can be negative or greater than 1.
 
 **Common mistakes.**
 
@@ -433,15 +439,15 @@ EV of the payout (before cost) = (1/50)(100) + (49/50)(0) = $2. The game is fair
 - Taking the fair-coin shortcut (favorable)/2^n when the coin is biased and each sequence is no longer equally likely.
 - Letting EV probabilities sum to something other than 1, or comparing EV to "what I'd prefer" instead of answering the EV question asked.
 
-**Recap.** Five formulas run the whole topic: the core ratio, the complement, the union (add, subtract overlap when events coincide), the product for AND (independent vs dependent), and the binomial for "exactly k." Layered on top are inclusion-exclusion for overlapping groups — including the three-group template and the "exactly two" weighting identity — and expected value for long-run averages. The two reflexes that earn the hard points are: flip to the **complement** the instant you read "at least one" or "not," and decide **add-or-multiply** by asking whether the problem says "or" or "and." Use **estimation-by-magnitude** and **plugging in numbers** to collapse abstract problems, and **backsolve** EV "fair price" questions. Keep every answer inside [0, 1], make the four regions or the probability list sum correctly, and let the magnitude of the answer catch your arithmetic before the scoring algorithm does.
+**Recap.** When two events can happen together, count their overlap only once. For an average payoff, multiply each possible payoff by its probability and add the results. Next, consider what changes when you learn the result of an earlier draw.
 
 ## @dependent-events
 
-When one event changes the probabilities of the next — drawing without replacement, sequential selection, dealing cards, picking committee members one at a time — the events are **dependent**. The probability of the full sequence is the **product of conditional probabilities**: you multiply, but each factor after the first is computed on a *shrunken, updated* pool.
+Suppose a drawer contains 7 black and 5 white socks. Before you draw, 7 of 12 socks are black. If you take out a black sock, 6 of the remaining 11 are black. If you take out a white sock instead, **7** of the remaining 11 are black. The denominator fell both times. The numerator changed only once.
 
-**P(A then B) = P(A) × P(B | A)**
+**P(A then B) = P(A) × P(B given A)**
 
-The notation P(B | A) reads "the probability of B *given that* A already happened." On the GMAT, the only thing "given that A happened" usually does is remove one item from the pool — so the second fraction has a smaller numerator and a smaller denominator. The whole skill is bookkeeping: track what's left after each draw, and never reuse the original totals. That sounds trivial, and on a single problem it is; the difficulty at the 700+ level comes from problems that *bundle* a dependent calculation with a complement, a "one of each" doubling, or a stem that asks for the conditional when you instinctively computed the joint. Master the bookkeeping first, then the layering.
+If the first event is already known, only the second factor is needed. If you need both events to happen, use both factors.
 
 **Worked example (easy).** A drawer has 7 black and 5 white socks. You draw 2 without replacement. What is P(both black)?
 
@@ -504,7 +510,9 @@ Whenever you see "at least one" in a without-replacement problem, reach for 1 �
 - The conditional P(second heart | first heart): one heart is gone, so 12 hearts remain out of 51 cards = 12/51 = **4/17**.
 - The joint P(both hearts) = P(first heart) × P(second heart | first heart) = 13/52 × 12/51 = 1/4 × 4/17 = **1/17**.
 
-Read the question stem carefully: a *conditional* probability ("given that the first is a heart") is just the single second factor, 4/17. The *joint* probability ("both are hearts") multiplies in P(first heart) too, giving 1/17. The GMAT loves to give you the joint setup and then ask only for the conditional second step — answer the question that's actually asked, not the one you started computing. The structural relationship to memorize: P(B | A) = P(A and B) / P(A). Here that reads 4/17 = (1/17)/(1/4) — the joint divided by the probability of the condition. When a problem hands you a joint probability and a marginal and asks for the conditional, that single formula is the whole game.
+If you know that the first card was a heart, the chance of another heart is 4/17. If you want two hearts from the start, the first card still has to be a heart: 1/4 × 4/17 = 1/17.
+
+> **Recall check.** Two tickets are drawn uniformly at random without replacement from two gold and three silver tickets. You are told that at least one is gold. What is the probability that both are gold? Would it be the same if you were told that the first ticket was gold? (There are 10 equally likely pairs of tickets. Exclude the 3 all-silver pairs. Only 1 of the 7 remaining pairs has two gold tickets, so the first answer is **1/7**. If the first ticket is known to be gold, just 1 of the 4 remaining tickets is gold, giving **1/4**. Knowing that a gold ticket appeared somewhere does not fix its position.)
 
 **Worked example (hard — non-uniform pool, two-stage).** A box holds 3 dimes and 5 nickels. You draw two coins one at a time without replacement. What is the probability the *second* coin drawn is a dime?
 
@@ -525,7 +533,7 @@ The probability that the second coin is a dime is **3/8 — exactly the same as 
 
 > **Self-explanation prompt.** State the one diagnostic question that separates dependent from independent events: "Does the first event change what's available for the second?" Now apply it to two scenarios: (a) two cards drawn from the same deck without replacement; (b) two dice rolled at the same time. If you can classify both in under five seconds and explain why — (a) dependent because the first card leaves 51 remaining, (b) independent because each die has its own six faces regardless of the other — you're ready for the questions that blur this distinction on purpose.
 
-**Order-doesn't-matter vs. order-matters.** A subtle 700+ distinction: if the problem names *distinct roles* — "pick a president then a vice-president" — order matters and you keep the sequential product as is (or use permutations). If it just wants a *group* — "pick 2 people for the committee" — order doesn't matter and you either divide the ordered count by the arrangements or use combinations directly. Mixing these is what produces the off-by-a-factor errors (like 5/18 vs. 5/9 above). A clean tell: if swapping the two chosen items would create a *different outcome* for the scenario described (president vs. vice-president), order matters; if swapping them describes the *same* committee, order doesn't.
+**Order-doesn't-matter vs. order-matters.** A subtle top-tier distinction: if the problem names *distinct roles* — "pick a president then a vice-president" — order matters and you keep the sequential product as is (or use permutations). If it just wants a *group* — "pick 2 people for the committee" — order doesn't matter and you either divide the ordered count by the arrangements or use combinations directly. Mixing these is what produces the off-by-a-factor errors (like 5/18 vs. 5/9 above). A clean tell: if swapping the two chosen items would create a *different outcome* for the scenario described (president vs. vice-president), order matters; if swapping them describes the *same* committee, order doesn't.
 
 **Procedure to memorize (dependent-event problems):**
 

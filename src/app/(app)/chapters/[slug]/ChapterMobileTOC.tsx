@@ -9,6 +9,7 @@ import ChapterSidebarNav, {
 interface Props {
   sections: SidebarSectionItem[]
   hasProblemSets: boolean
+  hasChallenge?: boolean
   problemSetsAnchorId: string
 }
 
@@ -31,6 +32,7 @@ interface Props {
 export default function ChapterMobileTOC({
   sections,
   hasProblemSets,
+  hasChallenge,
   problemSetsAnchorId,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -60,20 +62,16 @@ export default function ChapterMobileTOC({
 
   return (
     <>
-      {/* Sticky trigger — bottom-right floating button */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t flex justify-center"
+        style={{backgroundColor:"var(--read-bg-elevated)",borderColor:"var(--read-border)",paddingBottom:"env(safe-area-inset-bottom)"}}>
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open chapter contents"
         aria-expanded={open}
         aria-controls="chapter-mobile-toc"
-        className="lg:hidden fixed bottom-5 right-4 z-30 flex items-center gap-2 px-4 py-3 rounded-full transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
-        style={{
-          backgroundColor: "var(--read-gold)",
-          color: "var(--read-bg-inset)",
-          boxShadow:
-            "0 6px 20px -4px rgba(201,168,76,0.45), 0 0 0 1px rgba(201,168,76,0.3)",
-        }}
+        className="flex w-full justify-center items-center gap-2 min-h-11"
+        style={{color:"var(--read-gold)"}}
       >
         <List className="w-4 h-4" aria-hidden="true" />
         <span className="text-[12px] font-semibold uppercase tracking-[0.16em]">
@@ -89,6 +87,7 @@ export default function ChapterMobileTOC({
         )}
       </button>
 
+      </div>
       {/* Drawer — backdrop + bottom sheet */}
       {open && (
         <div
@@ -138,6 +137,7 @@ export default function ChapterMobileTOC({
             <ChapterSidebarNav
               sections={sections}
               hasProblemSets={hasProblemSets}
+              hasChallenge={hasChallenge}
               problemSetsAnchorId={problemSetsAnchorId}
               onNavigate={() => setOpen(false)}
             />

@@ -223,7 +223,7 @@ export default function StudyTimer() {
         }}
       >
         <Timer className="w-3.5 h-3.5" aria-hidden />
-        Focus 25
+        <span className="max-[375px]:sr-only">Focus 25</span>
       </button>
     )
   }
@@ -250,7 +250,7 @@ export default function StudyTimer() {
       }}
     >
       <span
-        className="text-[10px] uppercase tracking-[0.18em] font-semibold"
+        className="max-[440px]:sr-only text-[10px] uppercase tracking-[0.18em] font-semibold"
         style={{ color: isBreak ? "#3ECF8E" : "#C9A84C" }}
       >
         {isBreak ? "Break" : "Focus"}

@@ -91,7 +91,7 @@ export const POSTS: BlogPost[] = [
     slug: "gmat-math-formulas-cheat-sheet",
     title: "GMAT Math Formulas: The Cheat Sheet You Actually Need (2026)",
     description:
-      "Every formula tested on GMAT Focus Quant, organized by topic with a one-line when-to-use note for each — arithmetic, number properties, algebra, word problems, stats, counting, and geometry. No calculator, no formula sheet on test day, so memorize the high-frequency ones.",
+      "A guide to the arithmetic, algebra, statistics and counting formulas used in GMAT Quant, with examples of when to use each one and how to work without a calculator.",
     date: "2026-06-15",
     readMinutes: 12,
     tags: ["quant", "section-guide", "beginner"],
