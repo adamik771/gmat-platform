@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import ResultsOverview from "./ResultsOverview"
+import { SessionControls } from "@/components/dashboard/TodaySession"
 import ui from "./SessionClient.module.css"
 import {
   AlertTriangle,
@@ -30,6 +31,7 @@ import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import rehypeCaretSup from "@/lib/rehype-caret-sup"
 import PacingBadge from "@/components/shared/PacingBadge"
+import { blindQueue, retryInsight } from "@/lib/blind-review"
 import DataInsightsCalculator from "@/components/shared/DataInsightsCalculator"
 import QuestionChart from "@/components/shared/QuestionChart"
 import SortableMarkdownTable from "@/components/shared/SortableMarkdownTable"
@@ -405,17 +407,17 @@ function ConfidencePanel({
     if (value === "high" && !wasCorrect) {
       calibrationHint = {
         tone: "warn",
-        text: "High confidence + wrong — classic trap. Read the explanation looking for what the test wanted you to assume.",
+        text: "You were confident. Find the first step where your reasoning differs from the solution.",
       }
     } else if (value === "low" && wasCorrect) {
       calibrationHint = {
         tone: "good",
-        text: "Low confidence + right — you can trust this pattern more next time. Your instinct was better than you thought.",
+        text: "Correct, but you were unsure. Explain why your answer works before checking the solution.",
       }
     } else if (value === "medium" && !wasCorrect) {
       calibrationHint = {
         tone: "warn",
-        text: "Medium confidence + wrong — your gut said \"maybe\" for a reason. Trust that signal: it's time to bail, not commit.",
+        text: "What made you hesitate? Check that step against the explanation.",
       }
     } else if (value === "high" && wasCorrect) {
       calibrationHint = {
@@ -425,7 +427,7 @@ function ConfidencePanel({
     } else {
       calibrationHint = {
         tone: "ok",
-        text: "Low confidence + wrong — expected. Focus on the method reveal in the explanation.",
+        text: "Identify the first step you weren’t sure how to take.",
       }
     }
   }
@@ -808,6 +810,71 @@ function freshStates(qs: SessionQuestion[]): QuestionState[] {
     confidence: null,
     firstInteractionMs: null,
   }))
+}
+
+type Retry = { index: number; correct: boolean }
+
+function BlindReview({ questions, queue, finish }: {
+  questions: SessionQuestion[]
+  queue: number[]
+  finish: (results: Retry[]) => void
+}) {
+  const [position, setPosition] = useState(-1)
+  const [results, setResults] = useState<Retry[]>([])
+  const [draft, setDraft] = useState(() => freshStates([questions[queue[0]]])[0])
+  const index = queue[position]
+  const q = questions[index]
+  function advance(submit: boolean) {
+    const next = submit
+      ? [...results, { index, correct: isQuestionCorrect(q, { ...draft, submitted: true }) }]
+      : results
+    if (position + 1 === queue.length) return finish(next)
+    setResults(next)
+    setPosition(position + 1)
+    setDraft(freshStates([questions[queue[position + 1]]])[0])
+    window.scrollTo(0, 0)
+  }
+  const action = "rounded-md bg-[#e8c97a] px-5 py-3 font-semibold text-black disabled:opacity-40"
+  return (
+    <section className="mx-auto max-w-4xl space-y-5 py-6">
+      <p className="text-sm text-[#e8c97a]">Blind review · Untimed</p>
+      {position < 0 ? <>
+        <h1 className="font-display text-3xl font-semibold">Try again before seeing your score?</h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-[#b5b3ae]">
+          {queue.length} {queue.length === 1 ? "question" : "questions"} selected by confidence and time, not correctness.
+          Only your original answers count. You’ll see the comparison here once you finish.
+        </p>
+        <button className={action} onClick={() => advance(false)}>Start blind review</button>
+      </> : <div key={index} className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-xl">Question {index + 1} · Retry {position + 1} of {queue.length}</h1>
+          {q.section === "DI" && <DataInsightsCalculator compact />}
+        </div>
+        {q.context && <ContextPanel text={q.context} sortableTables={q.type === "Table Analysis"} questionType={q.type} />}
+        {q.chartSpec && <QuestionChart spec={q.chartSpec} />}
+        <PromptBlock text={q.prompt} className={ui.stem} sortableTables={q.type === "Table Analysis"} />
+        {q.twoPartColumns ? <TwoPartGrid question={q} state={draft} reveal={false}
+          onSelect={(col, row) => setDraft(prev => ({ ...prev,
+            twoPartSelections: prev.twoPartSelections?.map((v, i) => i === col ? row : v),
+          }))} /> : <div className={ui.choices}>
+          {q.options.map((option, i) => (
+            <button key={i} className={ui.choice} aria-pressed={draft.selected === i}
+              onClick={() => setDraft({ ...draft, selected: i })}>
+              <span className={ui.letter}>{letterFor(i)}</span>
+              <PromptBlock text={option} className="flex-1 min-w-0" />
+            </button>
+          ))}
+        </div>}
+        <div className="flex flex-wrap items-center gap-4">
+          <button className={action} disabled={!canSubmit(q, draft)} onClick={() => advance(true)}>
+            {position + 1 === queue.length ? "Compare answers" : "Next retry"}
+          </button>
+          <button onClick={() => advance(false)}>Skip question</button>
+        </div>
+      </div>}
+      <button className="block py-2 text-sm text-[#e8c97a]" onClick={() => finish(results)}>Show results now</button>
+    </section>
+  )
 }
 
 interface SessionInsight {
@@ -1342,9 +1409,11 @@ export default function SessionClient({
   // visible regardless of mode so the review list can jump back into
   // fully-explained questions.
   const [finished, setFinished] = useState(false)
+  const [retries, setRetries] = useState<Retry[] | null>(null)
   const reveal = mode === "study" || finished
 
   function switchMode(next: "exam" | "study") {
+    if (states.some(s => s.submitted)) setRetries([])
     setMode(next)
     // Don't persist when the surface imposed the mode (review sessions):
     // flipping one review session to exam mode is a per-session opt-out,
@@ -1670,6 +1739,7 @@ export default function SessionClient({
     clearActiveResume()
     setQuestions(qs)
     setStates(freshStates(qs))
+    setRetries(null)
     setCurrentIdx(0)
     setQuestionStart(Date.now())
     setNow(Date.now())
@@ -1907,6 +1977,13 @@ export default function SessionClient({
     document.getElementById("main-content")?.scrollTo({ top: 0 })
   }, [currentIdx, showResults])
 
+  if (showResults && mode === "exam" && !isReplay && retries === null) {
+    const queue = blindQueue(states, questions)
+    if (queue.length) return <>
+      <SaveStatusBanner status={saveStatus} onRetry={saveSession} />
+      <BlindReview questions={questions} queue={queue} finish={setRetries} />
+    </>
+  }
   if (showResults) {
     const accuracy = answeredCount === 0 ? 0 : Math.round((correctCount / answeredCount) * 100)
     // Banked answering time — frozen by construction, not a running clock.
@@ -1951,6 +2028,10 @@ export default function SessionClient({
         : isQuestionCorrect(q, states[i]) ? "correct" as const : "incorrect" as const,
       elapsedMs: states[i].elapsedMs,
       confident: states[i].confidence === "high",
+      id: q.id,
+      section: q.section,
+      lowConfidence: states[i].confidence === "low",
+      usedHint: states[i].hintsRevealed > 0,
     }))
     const reviewQuestion = (index: number) => {
       goTo(index)
@@ -2000,7 +2081,19 @@ export default function SessionClient({
           <h1 className="mt-1 font-display text-3xl font-semibold text-[#F0F0F0] sm:text-4xl">{topic}</h1>
         </header>
         <SaveStatusBanner status={saveStatus} onRetry={saveSession} />
-        <ResultsOverview rows={resultRows} totalTime={totalTime} formatTime={formatDuration} onReview={reviewQuestion} />
+        {saveStatus === "saved" && <SessionControls results />}
+        {!!retries?.length && (
+          <section className="space-y-2 border-y border-white/10 py-4 text-sm">
+            <h2 className="font-semibold text-[#e8c97a]">Blind review · Original score unchanged</h2>
+            {retries.map(({ index, correct }) => (
+              <button key={index} onClick={() => reviewQuestion(index)} className="block py-1 text-left hover:underline">
+                Q{index + 1} · {retryInsight(isQuestionCorrect(questions[index], states[index]), correct)}
+              </button>
+            ))}
+          </section>
+        )}
+        <ResultsOverview rows={resultRows} totalTime={totalTime} formatTime={formatDuration}
+          onReview={reviewQuestion} saved={saveStatus === "saved"} />
 
         {hasDetails && answeredCount > 0 && (
           <details className="border-y border-white/10 py-4 text-sm text-[#c0c0c0]">

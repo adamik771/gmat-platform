@@ -25,4 +25,5 @@ export type UserStateKey = (typeof USER_STATE_KEYS)[number]
 
 /** Loosely typed by design — call sites cast each value exactly as they did
  *  when reading off user_metadata (e.g. `as ChapterProgressMap`). */
-export type UserState = Partial<Record<UserStateKey | `recall:${string}:${string}` | `workshop:${string}:${string}`, unknown>>
+export type UserState = Partial<Record<UserStateKey | `recall:${string}:${string}` | `workshop:${string}:${string}`
+  | `pace:${string}:${string}` | `official-work:${string}`, unknown>>

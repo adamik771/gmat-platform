@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Minus, X } from "lucide-react"
-import { reviewSummary, type ResultItem } from "@/lib/practice-results"
+import Link from "next/link"
+import { reviewSummary } from "@/lib/practice-results"
+import { recoveryQueue, type RecoveryAttempt } from "@/lib/mistake-recovery"
 
 const outcomes = {
   correct: { icon: Check, color: "#3ECF8E", name: "Correct" },
@@ -11,14 +13,18 @@ const outcomes = {
 const PAGE = 12
 
 export default function ResultsOverview({
-  rows, totalTime, formatTime, onReview,
+  rows, totalTime, formatTime, onReview, saved,
 }: {
-  rows: ResultItem[]
+  rows: RecoveryAttempt[]
+  saved: boolean
   totalTime: number
   formatTime: (milliseconds: number) => string
   onReview: (index: number) => void
 }) {
   const [start, setStart] = useState(0)
+  const [selected, select] = useState(0)
+  const queue = saved ? recoveryQueue(rows) : []
+  const item = queue[selected] ?? queue[0]
   const { correct, answered, skipped, misses, confidentMisses, priorityIndex, perfect } = reviewSummary(rows)
   const end = Math.min(start + PAGE, rows.length)
   const pageLength = end - start
@@ -42,7 +48,26 @@ export default function ResultsOverview({
             </div>
           </div>
         </div>
-        {priority !== null ? (
+        {item ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-4">
+            <div className="min-w-0">
+              <label className="block text-sm font-semibold text-[#f0f0f0]" htmlFor="review-choice">Review next</label>
+              <select id="review-choice" className="mt-2 max-w-full rounded-md border border-white/15 bg-[#131313] px-2 py-2 text-sm"
+                value={selected} onChange={e => select(Number(e.target.value))}>
+                {queue.map(({ index, reason }, i) => <option key={index} value={i}>Q{index+1} · {reason}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <button type="button" className="py-2 text-sm text-[#d2d0cb] hover:underline" onClick={() => onReview(item.index)}>
+                Review Q{item.index + 1}
+              </button>
+              <Link prefetch={false} href={item.href}
+                className="inline-flex min-h-11 items-center gap-3 rounded-md bg-[#e4c678] px-4 text-sm font-semibold text-[#0b0b0a] hover:bg-[#e8c97a]">
+                Work on this <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        ) : priority !== null ? (
           <div className="flex flex-wrap items-center gap-4">
             <div className="max-w-[32ch] text-sm leading-relaxed">
               <h2 className="font-semibold text-[#f0f0f0]">

@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils"
 import FeedbackWidget from "@/components/beta/FeedbackWidget"
 import WeekCheckIn from "./study-plan/WeekCheckIn"
+import { StudySessionProvider } from "@/components/dashboard/TodaySession"
 import StudyTimer from "@/components/shared/StudyTimer"
 import ServiceWorkerRegistrar from "@/components/offline/ServiceWorkerRegistrar"
 import OfflineBanner from "@/components/offline/OfflineBanner"
@@ -522,7 +523,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
         {/* Page content */}
         <main id="main-content" className="flex-1 overflow-y-auto bg-[#0B0B0A]">
-          <div className="p-4 sm:p-6 lg:p-8">{children}</div>
+          <div className="p-4 sm:p-6 lg:p-8">
+            <StudySessionProvider owner={userId}>{children}</StudySessionProvider>
+          </div>
         </main>
       </div>
 

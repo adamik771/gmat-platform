@@ -184,6 +184,22 @@ export function practiceContinuation(raw: unknown, userId: string, now = Date.no
 
 export type PracticeContinuation = NonNullable<ReturnType<typeof practiceContinuation>>
 
+// Only send a route and its timestamp to the planner, not the saved answers.
+export type PracticeTarget = { href: string; updatedAt: number } | null
+
+export function practiceTarget(raw: unknown, userId: string, now = Date.now()): PracticeTarget {
+  const active = currentSnapshot(raw, userId, now)
+  if (!active) return null
+  const review = /^review-(quant|verbal|di|all)-/.exec(active.slug)
+  const href = review ? "/review/" + review[1] : practiceContinuation(active, userId, now)?.href ?? "/practice"
+  return { href, updatedAt: active.updatedAt }
+}
+
+export function newestTarget(server: PracticeTarget, local: unknown, userId: string, now = Date.now()) {
+  const device = practiceTarget(local, userId, now)
+  return device && (!server || device.updatedAt >= server.updatedAt) ? device : server
+}
+
 function customReplaySource(snapshot: PracticeResumeSnapshot) {
   const ids = snapshot.customSourceIds
   if (snapshot.slug !== "custom" || !snapshot.isReplay || !Array.isArray(ids) ||

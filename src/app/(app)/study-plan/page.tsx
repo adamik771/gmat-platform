@@ -21,7 +21,7 @@ import {
   Target,
   TrendingDown,
 } from "lucide-react"
-import { chapterStudyMinutes, getAllChapters, getAllQuestions, getQuestionSets } from "@/lib/content"
+import { chapterStudyMinutes, getAllChapters, getAllQuestions } from "@/lib/content"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
   computeStudyPlan,
@@ -48,9 +48,10 @@ import {
 } from "@/lib/personas"
 import { gatherFlaggedQuestionIds } from "@/lib/mock"
 import { getUserStateForWrite } from "@/lib/user-state"
-import { defaultPreferences, readSavedPlan, validDay } from "@/lib/planner-preferences"
-import type { Lesson, PlannerInput } from "@/lib/weekly-planner"
-import {deckPlan} from "@/lib/chapter-recall"
+import { readSavedPlan } from "@/lib/planner-preferences"
+import { plannerData, studyHistory } from "@/lib/planner-data"
+import { studentPace, type PaceMap } from "@/lib/study-signals"
+import { readSavedForReview } from "@/lib/spaced-review"
 import WeeklyPlanner from "./WeeklyPlanner"
 import { buildActivitySummary } from "@/lib/activity-summary"
 
@@ -118,6 +119,7 @@ export default async function StudyPlanPage({
   // "Upcoming chapters" panel + the weekly cadence's reading queue.
   let readProgress: Record<string, { sectionsRead?: Record<string, boolean> }> = {}
   const pathChapters = getAllChapters()
+  let pace: PaceMap = {}
   let path: ReturnType<typeof guidedPathFor> | undefined
 
   try {
@@ -201,61 +203,25 @@ export default async function StudyPlanPage({
       }
       if (!details) {
         if (state.weekly_planner != null && !saved) return <PlanUnavailable />
-        const todayIso = localDayIso(new Date(), tz)
         const [signals, recent] = await Promise.all([
           computeStudyPlan(supabase, user.id, {
+            history: studyHistory(supabase, user, state),
             targetScore, examDate, flaggedQuestionIds: gatherFlaggedQuestionIds(state), officialExamCount, path,
+            savedQuestionIds: readSavedForReview(state), daysUntilExam: daysUntil(examDate, tz),
           }),
           supabase.from("practice_sessions").select("slug, created_at, total_questions")
             .eq("user_id", user.id).order("created_at", { ascending: false }).limit(500),
         ])
         if (recent.error) return <PlanUnavailable />
-        const bank = new Map(getAllQuestions().map(q => [q.id, q]))
-        const { readingQueue, read, eligible } = path
-        const curriculum: Lesson[] = [...readingQueue, ...pathChapters.filter(ch => read.has(ch.slug))].map(ch => {
-          const pretest = ch.sections.flatMap(s => s.pretestQuestionIds)
-            .map(id => bank.get(id)).filter(q => q && !q.twoPartColumns && q.options.length)
-          const progress = readProgress[ch.slug] as {
-            sectionsRead?: Record<string, boolean>
-            questions?: Record<string,{submitted?:boolean;selected?:number;skipped?:boolean}>
-          } | undefined
-          const submitted = pretest.filter(q => q && progress?.questions?.[q.id]?.submitted)
-          const passed = pretest.length >= 2 && pretest.every(q => {
-            if (!q) return false
-            const answer = progress?.questions?.[q.id]
-            return answer?.submitted && !answer.skipped && answer.selected === q.correctAnswer
-          })
-          return {
-            key: "chapter-"+ch.slug, title: ch.title, section: ch.section, read: read.has(ch.slug),
-            ahead: !eligible.has(ch.slug),
-            studyMinutes: ch.estimatedMinutes,
-            remainingMinutes: chapterStudyMinutes(ch.sections, progress),
-            href: "/chapters/"+ch.slug,
-            hasSets: ch.problemSets.some(set => set.questionIds.length > 0),
-            pretest: pretest.length < 2 ? undefined : passed ? "passed" :
-              submitted.length === pretest.length ? "attempted" : "ready",
-          }
-        })
-        const practice = recent.data.map(r => ({
-          day: localDayIso(new Date(r.created_at), tz), count: Number(r.total_questions), slug: String(r.slug),
-        }))
-        const input: PlannerInput = {
-          todayIso, examDate: validDay(examDate) ? examDate : null, target: targetScore, baseline: officialBaseline,
-          mockCount: new Set(practice.filter(r=>r.slug.startsWith("mock-")).map(r=>r.day)).size,
-          official: officialEntries, weak: signals.weakAreas, reviews: signals.reviewDueCount,
-          chapters: curriculum, practice: practice.filter(r => r.day >= new Date(Date.parse(todayIso)-7*86400000).toISOString().slice(0,10)),
-          drills: getQuestionSets().map(set => ({
-            key: "drill-"+set.slug, section: set.section, title: set.topic, href: "/practice/session/"+set.slug,
-          })),
-        }
-        const {count,retention}=deckPlan(state,new Date().getTime(),tz)
+        const data = plannerData(user.id, state, user.user_metadata, signals, recent.data, tz)
+        if (!data) return <PlanUnavailable />
         return <>
           {welcomeBanner}
-          <WeeklyPlanner recallCount={count} retention={retention} key={user.id+todayIso+(saved?.revision ?? "")} owner={user.id}
-            input={input} initial={saved ?? defaultPreferences(weeklyHoursTarget)} revision={saved?.revision ?? null} />
+          <WeeklyPlanner key={user.id + data.input.todayIso + (data.revision ?? "")} owner={user.id} {...data} />
         </>
       }
 
+      pace = studentPace(state, pathChapters)
       const activityNow = new Date()
       const thirtyDayStart = new Date(
         Date.UTC(
@@ -961,7 +927,7 @@ export default async function StudyPlanPage({
     if (action.type === "weak-topic-chapter") {
       const chapter = pathChapters.find(ch => action.href === "/chapters/" + ch.slug)
       if (!chapter) return null
-      const minutes = chapterStudyMinutes(chapter.sections, readProgress[chapter.slug])
+      const minutes = chapterStudyMinutes(chapter.sections, readProgress[chapter.slug], pace[chapter.section])
       return minutes && !isChapterRead(chapter.sections, readProgress[chapter.slug]?.sectionsRead)
         ? `About ${minutes} min including checks` : null
     }

@@ -27,6 +27,7 @@ import { renderChapterAnswer } from "@/components/shared/ChapterAnswer"
 import { mergeProgress, progressContentSig } from "@/lib/chapter-progress-merge"
 import { resolveGradedSetRun, resultMatchesCurrentSet, type GradedSetRun } from "@/lib/chapter-set-version"
 import { ChapterWorkshop, Results } from "./ChapterWorkshop"
+import { SessionControls } from "@/components/dashboard/TodaySession"
 import type { ReviewRecord, Records } from "@/lib/study-review"
 import { Flag, ChevronRight, ListChecks, Layers } from "lucide-react"
 import review from "./workshop.module.css"
@@ -43,6 +44,7 @@ import ChapterSidebarNav from "./ChapterSidebarNav"
 import ChapterRightPanel from "./ChapterRightPanel"
 import ChapterMobileTOC from "./ChapterMobileTOC"
 import styles from "./ChapterReader.module.css"
+import { useChapterPace } from "./useChapterPace"
 import type { Difficulty, Section } from "@/types"
 
 export interface ReaderQuestion {
@@ -474,7 +476,7 @@ function CalloutBlock({
   const meta = CALLOUT_META[kind]
   const Icon = meta.Icon
   return (
-    <aside
+    <aside data-pace-part={kind === "example" ? "example" : undefined}
       className="my-6 rounded-xl border p-5"
       style={{ borderColor: meta.border, backgroundColor: meta.bg }}
     >
@@ -778,6 +780,7 @@ export default function ChapterReader({
   // it hydrated from a possibly-empty snapshot, and its first push would
   // wholesale-replace this chapter's real server progress.
   const pushSuppressed = initialProgressErrored === true
+  const recordTime = useChapterPace(pushSuppressed || section === "General" ? null : userId, slug)
 
   const pushNow = useCallback(
     async (next: ChapterProgress) => {
@@ -811,6 +814,19 @@ export default function ChapterReader({
       void pushNow(merged)
     }
   }, [slug, initialProgress, userId, pushNow])
+
+  // Restoring progress adds controls above the destination. Scroll only once
+  // those rows are laid out, or deep links land above the requested exercise.
+  useEffect(() => {
+    if (!hydrated) return
+    const anchor = location.hash.slice(1)
+    if (!anchor || (!["chapter-problem-sets", "retention-check"].includes(anchor) &&
+      !sections.some(s => s.id === anchor))) return
+    const id = requestAnimationFrame(() => {
+      document.getElementById(anchor)?.scrollIntoView({ block: "start", behavior: "instant" })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [hydrated, slug, sections])
 
   // Debounce server pushes so free-text self-explanation typing doesn't
   // hammer the API once per keystroke. 800ms covers a typical typing burst
@@ -1203,6 +1219,7 @@ export default function ChapterReader({
                   <SectionCard
                     key={s.id}
                     section={s}
+                    recordTime={recordTime}
                     hydrated={hydrated}
                     progress={progress}
                     update={update}
@@ -1219,6 +1236,7 @@ export default function ChapterReader({
               </Link>
               {problemSets.length > 0 && (
                 <div id="chapter-problem-sets" className="scroll-mt-6">
+                  <SessionControls anchor="chapter-problem-sets" />
                   <ProblemSetsBlock
                     slug={slug}
                     sets={problemSets}
@@ -1629,6 +1647,7 @@ function SectionNotes({
 
 function SectionCard({
   section: s,
+  recordTime,
   hydrated,
   progress,
   update,
@@ -1637,6 +1656,7 @@ function SectionCard({
   hasProblemSets,
 }: {
   section: ReaderSection
+  recordTime: (id: string, solved: number) => void
   hydrated: boolean
   progress: ChapterProgress
   update: (
@@ -1680,7 +1700,7 @@ function SectionCard({
     )
 
   return (
-    <article
+    <article data-pace-section
       id={s.id}
       className={cn(styles.part, "rounded-2xl border transition-colors scroll-mt-6")}
       style={{
@@ -1688,6 +1708,7 @@ function SectionCard({
         borderColor: read ? "var(--read-border)" : "var(--read-border-strong)",
       }}
     >
+      <SessionControls anchor={s.id} />
       <header
         className="flex items-start gap-4 px-6 sm:px-8 py-6 border-b"
         style={{ borderColor: "var(--read-border)" }}
@@ -1807,7 +1828,7 @@ function SectionCard({
 
         {!read && hydrated && (
           <button
-            onClick={() =>
+            onClick={() => {
               update(
                 (prev) => ({
                   ...prev,
@@ -1815,7 +1836,10 @@ function SectionCard({
                 }),
                 { immediate: true }
               )
-            }
+              const checked = [...s.pretestQuestions, ...s.checkQuestions]
+                .filter(q => progress.questions[q.id]?.submitted && !progress.questions[q.id]?.skipped)
+              recordTime(s.id, new Set(checked.map(q => q.id)).size)
+            }}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold tracking-tight hover:opacity-90 hover:scale-[1.02] transition-all duration-200"
             style={{ backgroundColor: "var(--read-gold)", color: "var(--read-bg-inset)" }}
           >
@@ -2172,6 +2196,7 @@ function InlineQuestion({
 
   return (
     <div
+      data-pace-part="exercise"
       className={cn(styles.question, "rounded-xl border overflow-hidden")}
       style={{
         borderColor: state.submitted
@@ -2470,7 +2495,7 @@ function PostSubmitReveal({
       </button>
 
       {showExplanation && (
-        <div
+        <div data-pace-part="explanation"
           className="p-4 rounded-lg border"
           style={{
             backgroundColor: "var(--read-bg-elevated)",

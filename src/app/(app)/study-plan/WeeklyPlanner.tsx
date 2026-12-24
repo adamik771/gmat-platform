@@ -3,7 +3,6 @@
 import { useMemo, useState, useRef, useEffect, type ReactNode } from "react"
 import {
   ArrowRight,
-  ExternalLink,
   CalendarMinus,
   CalendarCheck2,
   Check,
@@ -46,10 +45,18 @@ import {
 } from "@/lib/planner-preferences"
 import c from "./planner.module.css"
 import WeekCheckIn from "./WeekCheckIn"
+import { needsResume, studyDay } from "@/lib/study-day"
+import type { PracticeTarget } from "@/lib/practice-resume"
+import { usePracticeTarget } from "@/components/shared/usePracticeCheckpoint"
+import { TodaySession, OutsidePractice } from "@/components/dashboard/TodaySession"
+import { OfficialPractice } from "@/components/dashboard/OfficialPractice"
+import PlanInsights from "./PlanInsights"
 
 const palette = ["#dabb6b", "#aea2db", "#85b5d9", "#75c8ab"]
 const color = (e: Entry) => palette[sections.indexOf(e.task.section)]
 const modes = {
+  Flashcards: Layers,
+  "Retention check": RefreshCw,
   Recall: RefreshCw,
   Reinforcement: BookOpen,
   "Chapter block": BookOpen,
@@ -107,21 +114,20 @@ function Dialog({
 }
 
 type Props = {
-  recallCount: number
-  retention: {slug:string;title:string} | null
   owner: string
   input: PlannerInput
   initial: Preferences
   revision: string | null
+  unfinished: PracticeTarget
 }
 type Snapshot = { prefs: Preferences; examDate: string | null }
 
 export default function WeeklyPlanner({
-  recallCount, retention,
   owner,
   input,
   initial,
   revision,
+  unfinished,
 }: Props) {
   const router = useRouter()
   const [s, set] = useState<Snapshot>({
@@ -190,6 +196,8 @@ export default function WeeklyPlanner({
   const done = view.filter((e) => e.done).length
   const budget = sum(ids.map((d) => caps[d]))
   const upcoming = view.find((e) => !e.done)
+  const session = studyDay(owner, s.prefs, version, schedule, unfinished)
+  const checkpoint = usePracticeTarget(owner, unfinished)
   const milestone = entries.find((e) => e.task.mock)
   const left = deadline === null ? null : deadline - today
   const openWeek = (w: number) => {
@@ -281,6 +289,7 @@ export default function WeeklyPlanner({
   }
   function details(e: Entry) {
     const t = e.task
+    const resume = checkpoint && needsResume(t, checkpoint.href) ? checkpoint.href : null
     return (
       <Dialog
         title={date(e.day, { weekday: "long", day: "numeric", month: "long" })}
@@ -300,20 +309,14 @@ export default function WeeklyPlanner({
               </li>
             ))}
           </ol>
+          {t.officialTopic && <OfficialPractice owner={owner} topic={t.officialTopic} minutes={t.minutes} />}
           {t.topicPractice && (
             <div className={c.sources}>
-              <a href="https://www.mba.com/exam-prep/gmat-official-starter-kit"
-                target="_blank" rel="noopener noreferrer">
-                Official Starter Kit <ExternalLink />
-              </a>
-              <a href="https://gmatclub.com/forum/search.php?view=search_tags"
-                target="_blank" rel="noopener noreferrer">
-                GMAT Club filters <ExternalLink />
-              </a>
+              <OutsidePractice includeStarter={!t.officialTopic} />
             </div>
           )}
-          <Link href={t.href} prefetch={false} className={c.start}>
-            {t.key.startsWith("examples-")
+          <Link href={resume ?? t.href} prefetch={false} className={c.start}>
+            {resume ? "Resume saved practice first" : t.key.startsWith("examples-")
               ? "Open chapter examples"
               : t.topicPractice || t.key.startsWith("correct-")
               ? "Open chapter questions"
@@ -472,12 +475,6 @@ export default function WeeklyPlanner({
                     time(duration(hidden))}
             </button>
           )}
-          {showToday && !busy && !rest && caps[d]>0 && (deadline===null||d<deadline) && (recallCount>0 || retention) && (
-            <div className={c.quickReview}>
-              {recallCount>0 && <Link prefetch={false} href="/study-plan/flashcards?today=1"><Layers/>Review {Math.min(recallCount,6)} {recallCount===1?"flashcard":"flashcards"}</Link>}
-              {retention && <Link prefetch={false} href={"/chapters/"+retention.slug+"#chapter-problem-sets"}><RefreshCw/>Retention check: {retention.title}</Link>}
-            </div>
-          )}
           {!list.length && (
             <div className={c.rest}>
               {questions
@@ -560,6 +557,8 @@ export default function WeeklyPlanner({
             <Info /> Why this plan?
           </button>
         </div>
+        {!road && week === 0 && <TodaySession day={session} compact />}
+        {!road && week === 0 && <PlanInsights owner={owner} input={input} />}
         {note && (
           <div role="status" className={c.note}>
             <span>{note}</span>

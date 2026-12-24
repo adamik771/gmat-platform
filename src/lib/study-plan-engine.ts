@@ -84,6 +84,7 @@ export interface StudyPlanOutput {
   todaysFocus: FocusAction[]
   weakAreas: WeakArea[]
   reviewDueCount: number
+  retention?: import("./retention").Retention[] | null
 }
 
 /**
@@ -178,6 +179,9 @@ export async function computeStudyPlan(
      *  renders the review widget — share a single fetch instead of paying for
      *  a second identical 12-week practice_attempts scan. */
     reviewQueue?: ReviewCandidate[]
+    history?: ReturnType<typeof import("./planner-data").studyHistory>
+    savedQuestionIds?: Set<string>
+    daysUntilExam?: number | null
   }
 ): Promise<StudyPlanOutput> {
 
@@ -192,21 +196,24 @@ export async function computeStudyPlan(
       : getReviewQueue(supabase, userId, {
           limit: 60,
           flaggedQuestionIds: opts.flaggedQuestionIds,
+          savedQuestionIds: opts.savedQuestionIds,
+          daysUntilExam: opts.daysUntilExam,
         }).then((queue) => queue ?? [])
-  const attemptsPromise = supabase
-    .from("practice_attempts")
+  const topicAttempts = () => supabase.from("practice_attempts")
     .select("id, section, topic, is_correct")
     .eq("user_id", userId)
     .limit(5000)
+  // The richer scan is already in flight on Dashboard and Study Plan. Only
+  // query again on failure, so a history gap doesn't disable topic guidance.
+  const attemptsPromise = opts.history
+    ? opts.history.then(async history => history ? { data: history.rows } : await topicAttempts())
+    : topicAttempts()
   const [queue, { data: attemptRows }] = await Promise.all([
     queuePromise,
     attemptsPromise,
   ])
+  const retention = (await opts.history)?.retention ?? null
   const reviewDueCount = queue.length
-
-  // Topic-level accuracy from all attempts. Bounded to 5k rows via the
-  // review-queue helper would be ideal; here we take a broader view since
-  // weak-area signals benefit from more history.
 
   const topicStats = new Map<
     string,
@@ -399,6 +406,7 @@ export async function computeStudyPlan(
 
   return {
     todaysFocus: todaysFocus.slice(0, 3),
+    retention,
     weakAreas,
     reviewDueCount,
   }
