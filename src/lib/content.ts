@@ -881,7 +881,8 @@ export function chapterStudyMinutes(
   progress?: {
     sectionsRead?: Record<string, boolean>
     questions?: Record<string, { submitted?: boolean }>
-  }
+  },
+  pace?: { reading: number; check: number }
 ) {
   let words = 0
   const pending = new Set<string>()
@@ -893,7 +894,8 @@ export function chapterStudyMinutes(
     }
   }
   if (!words && !pending.size) return 0
-  return Math.max(15, 5 * Math.ceil((words / 100 + pending.size * 3) / 5))
+  const minutes = words / 100 * (pace?.reading ?? 1) + pending.size * 3 * (pace?.check ?? 1)
+  return Math.max(15, 5 * Math.ceil(minutes / 5))
 }
 
 export interface ParsedChapter {

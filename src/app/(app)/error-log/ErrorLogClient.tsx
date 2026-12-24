@@ -24,6 +24,7 @@
 
 import { useMemo, useRef, useState, useTransition } from "react"
 import Link from "next/link"
+import { loggedFocus, recoveryHref } from "@/lib/mistake-recovery"
 import { useRouter } from "next/navigation"
 import {
   CheckCheck,
@@ -630,7 +631,8 @@ export default function ErrorLogClient({
                       />
                     )}
                     <Link
-                      href={`/review/question/${entry.questionId}`}
+                      href={recoveryHref(entry.questionId, loggedFocus(entry.tag, entry.rootCause))}
+                      prefetch={false}
                       onClick={(e) => e.stopPropagation()}
                       className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg border transition-colors"
                       style={{

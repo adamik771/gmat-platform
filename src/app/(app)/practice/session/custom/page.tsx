@@ -21,7 +21,7 @@ const ALLOWED_SECTIONS = new Set<Section>(["Quant", "Verbal", "DI"])
 export default async function CustomSessionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ids?: string; topic?: string; section?: string }>
+  searchParams: Promise<{ ids?: string; topic?: string; section?: string; timed?: string }>
 }) {
   const params = await searchParams
   const rawIds = (params.ids ?? "").trim()
@@ -113,6 +113,7 @@ export default async function CustomSessionPage({
     <SessionClient
       userId={userId}
       slug="custom"
+      defaultMode={params.timed === "1" ? "exam" : undefined}
       topic={topicLabel}
       section={sectionLabel}
       questions={playable}

@@ -176,7 +176,7 @@ export function deckPlan(state: UserState, now: number, tz?: string) {
     decks.reduce((n, d) => n + d.due, 0),
     Math.max(0, 6 - recalled)
   )
-  return { decks, retention, count }
+  return { decks, retention, count, recalled }
 }
 export function recordsFor(state: UserState, slug: string) {
   const records: Records = {}

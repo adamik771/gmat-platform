@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { SessionControls } from "@/components/dashboard/TodaySession"
 import { useEffect, useState, type ReactNode } from "react"
 import {
   ArrowRight,
@@ -305,16 +306,12 @@ export function ChapterWorkshop({
       window.removeEventListener("focus", tick)
     }
   }, [])
-  const available = !!later || !!(due && now >= due)
   useEffect(() => {
-    if (location.hash !== "#chapter-problem-sets") return
-    const id = requestAnimationFrame(() =>
-      document
-        .getElementById("chapter-problem-sets")
-        ?.scrollIntoView({ block: "start", behavior: "instant" })
-    )
-    return () => cancelAnimationFrame(id)
+    if (location.hash !== "#retention-check") return
+    const frame = requestAnimationFrame(() => toggle("later"))
+    return () => cancelAnimationFrame(frame)
   }, [slug])
+  const available = !!later || !!(due && now >= due)
 
   async function record(kind: ReviewKind, value: ReviewRecord) {
     const supplemental = kind === "full" || kind === "later"
@@ -454,45 +451,48 @@ export function ChapterWorkshop({
           </>
         )}
       </Activity>
-      {follow.length > 0 && !!(due || later) && (
-        <Activity
-          title="Retention check"
-          info={
-            follow.length +
-            " follow-up question" +
-            (follow.length > 1 ? "s" : "")
-          }
-          icon={<CalendarDays />}
-          action={later?.done ? "Results" : available ? "Ready" : "Scheduled"}
-          open={() => show("later")}
-        >
-          {open === "later" &&
-            (later?.done ? (
-              <Results
-                ReviewQuestion={ReviewQuestion}
-                questions={follow}
-                record={later}
-              />
-            ) : (
-              <>
-                {available ? (
-                  <button className={s.primary} onClick={() => start("later")}>
-                    {later ? "Resume" : "Start"} retention check <ArrowRight />
-                  </button>
-                ) : (
-                  <p>
-                    Due{" "}
-                    {new Date(due!).toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                    })}{" "}
-                    in your study plan.
-                  </p>
-                )}
-              </>
-            ))}
-        </Activity>
-      )}
+      <div id="retention-check" className="scroll-mt-6">
+        <SessionControls anchor="retention-check" />
+        {follow.length > 0 && !!(due || later) && (
+          <Activity
+            title="Retention check"
+            info={
+              follow.length +
+              " follow-up question" +
+              (follow.length > 1 ? "s" : "")
+            }
+            icon={<CalendarDays />}
+            action={later?.done ? "Results" : available ? "Ready" : "Scheduled"}
+            open={() => show("later")}
+          >
+            {open === "later" &&
+              (later?.done ? (
+                <Results
+                  ReviewQuestion={ReviewQuestion}
+                  questions={follow}
+                  record={later}
+                />
+              ) : (
+                <>
+                  {available ? (
+                    <button className={s.primary} onClick={() => start("later")}>
+                      {later ? "Resume" : "Start"} retention check <ArrowRight />
+                    </button>
+                  ) : (
+                    <p>
+                      Due{" "}
+                      {new Date(due!).toLocaleDateString("en-GB", {
+                        day: "numeric",
+                        month: "short",
+                      })}{" "}
+                      in your study plan.
+                    </p>
+                  )}
+                </>
+              ))}
+          </Activity>
+        )}
+      </div>
       <Activity
         title="Supporting readings"
         info="Optional guides for a closer look."

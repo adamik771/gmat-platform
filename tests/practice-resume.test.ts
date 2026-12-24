@@ -5,6 +5,8 @@ import {
   PRACTICE_RESUME_TTL_MS,
   parsePracticeResumeSnapshot,
   practiceContinuation,
+  newestTarget,
+  practiceTarget,
   restorePracticeResume,
   type PracticeResumeSnapshot,
 } from "@/lib/practice-resume"
@@ -54,6 +56,25 @@ function snapshot(overrides: Partial<PracticeResumeSnapshot> = {}): PracticeResu
 }
 
 describe("practice resume snapshots", () => {
+  it("protects the single active slot and never shares a return link across accounts", () => {
+    expect(practiceTarget(snapshot(), "user-1", NOW)).toEqual({href: "/practice/session/chapter-test", updatedAt: snapshot().updatedAt})
+    expect(practiceTarget(snapshot(), "another", NOW)).toBeNull()
+    expect(practiceTarget(snapshot(), "user-1", NOW + PRACTICE_RESUME_TTL_MS + 1)).toBeNull()
+    expect(practiceTarget(snapshot({slug:"review-di-2026-12-21"}), "user-1", NOW)?.href).toBe("/review/di")
+  })
+
+  it("protects an unsynced device checkpoint and never replaces a newer server checkpoint", () => {
+    const local = JSON.stringify(snapshot({ updatedAt: NOW }))
+    const earlier = { href: "/practice/session/algebra", updatedAt: NOW - 5 }
+    const later = { href: "/practice/session/rates", updatedAt: NOW + 5 }
+    const expected = { href: "/practice/session/chapter-test", updatedAt: NOW }
+    expect(newestTarget(null, local, "user-1", NOW)).toEqual(expected)
+    expect(newestTarget(earlier, local, "user-1", NOW)).toEqual(expected)
+    expect(newestTarget(later, local, "user-1", NOW)).toBe(later)
+    expect(newestTarget(null, local, "other-student", NOW)).toBeNull()
+    expect(newestTarget(earlier, "bad json", "user-1", NOW)).toBe(earlier)
+  })
+
   it("rebuilds a custom link in order without exposing answers, even for old saves", () => {
     const raw = snapshot({ slug: "custom", questionIds: ["algebra-q12", "algebra-q1"] })
     const legacy = practiceContinuation(raw, raw.userId, NOW)

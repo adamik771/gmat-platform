@@ -5,6 +5,8 @@ import {
 } from "./official-exams"
 import type { CheckIn, Preferences } from "./planner-preferences"
 import type { Section } from "@/types"
+import { needsPractice, type OfficialLog, type PaceMap } from "./study-signals"
+import type { Retention } from "./retention"
 
 export const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 export const sections = [
@@ -27,8 +29,10 @@ export type Lesson = {
   read?: boolean
   ahead?: boolean
   hasSets?: boolean
+  lastOfficial?: OfficialLog
   studyMinutes?: number
   remainingMinutes?: number
+  resumeSection?: string
   pretest?: "ready" | "passed" | "attempted"
 }
 export type PlannerInput = {
@@ -49,6 +53,9 @@ export type PlannerInput = {
     setSlug: string | null
   }[]
   reviews: number
+  pace?: PaceMap
+  retentionScores?: Retention[] | null
+  recall?: { count: number; recalled: number; retention: { slug: string; title: string } | null }
   practice: { day: string; count: number; slug: string }[]
 }
 
@@ -65,6 +72,7 @@ export type Task = {
   pretest?: Lesson["pretest"]
   mock?: boolean
   topicPractice?: boolean
+  officialTopic?: { slug: string; title: string; section: Section; lastOfficial?: OfficialLog }
   chapterTotal?: number
 }
 export type Entry = {
@@ -137,6 +145,7 @@ const prep = (
   section: Lesson["section"] = "General"
 ): Lesson => ({ key, title, href, section })
 const review = prep(reviewKey, "Review due questions", "/review")
+const cards = prep("cards", "Daily flashcards", "/study-plan/flashcards?today=1")
 const errors = prep("errors", "Revisit missed questions", "/error-log")
 const mixed = prep("mixed", "Mixed practice", "/test-builder")
 const debrief = prep("debrief", "Review your practice exam", "/mock")
@@ -156,6 +165,12 @@ const isReading = (t: Task) => !t.id.endsWith("r") && /^(chapter|part)-/.test(t.
 
 export function buildSchedule(input: PlannerInput, prefs: Preferences) {
   const { todayIso, examDate, official, chapters, drills } = input
+  const revisit = new Set(input.retentionScores?.filter(r => r.revisit).map(r => "chapter-" + r.slug))
+  const officialNeeds = new Set(chapters.filter(ch =>
+    ch.section !== "General" && ch.lastOfficial &&
+    Date.parse(todayIso) - ch.lastOfficial.at <= 21 * MS_PER_DAY &&
+    needsPractice(ch.section, ch.lastOfficial)
+  ).map(ch => ch.key))
   const ahead = new Set(chapters.filter(ch => ch.ahead).map(ch => ch.key))
   const weak = input.weak.filter(w => !ahead.has("chapter-" + w.chapterSlug))
   const cal = calendar(todayIso, examDate)
@@ -219,8 +234,13 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
   ]))
   const examples = chapters.filter(ch => practice.has(ch.key))
     .map(ch => ({ ...ch, key: ch.key.replace(/^chapter-/, "examples-") }))
+  const checks = chapters.map(ch => ({
+    ...ch, key: ch.key.replace(/^chapter-/, "retention-"), href: ch.href + "#retention-check",
+  }))
   const lookup = new Map(
     [
+      cards,
+      ...checks,
       review,
       errors,
       mixed,
@@ -243,7 +263,18 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       title: item.title,
       minutes,
       section: label(item.section),
-      href: item.href,
+      href: item.resumeSection && /^(chapter|part)-/.test(item.key)
+        ? item.href + "#" + item.resumeSection : item.href,
+    }
+    if (item === cards) return {
+      ...base, mode: "Flashcards",
+      why: "Recall the answer before turning each card over.",
+      steps: ["Try each due card from memory.", "Rate each answer to set the next review date."],
+    }
+    if (item.key.startsWith("retention-")) return {
+      ...base, mode: "Retention check",
+      why: "Check what stuck from an earlier chapter.",
+      steps: ["Open the delayed check in the chapter practice area.", "Solve without notes, then review the reasoning."],
     }
     if (item === officialTask)
       return {
@@ -299,12 +330,18 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       }
     if (item.key.startsWith("apply-") || item.key.startsWith("examples-")) {
       const inProgress = item.key.startsWith("examples-")
+      const slug = item.key.replace(/^(apply|examples)-/, "")
+      const key = "chapter-" + slug
       const solving = Math.max(5, Math.floor(minutes * 0.6 / 5) * 5)
       return {
         ...base,
         mode: inProgress ? "Example practice" : "Topic practice",
         topicPractice: true,
-        why: "Use what you learned on unfamiliar questions before moving on.",
+        officialTopic: item.section !== "General" && minutes >= 10
+          ? { slug, title: item.title, section: item.section, lastOfficial: item.lastOfficial } : undefined,
+        why: revisit.has(key) ? "Your accuracy fell on fresh questions after a week. Recheck the method."
+          : officialNeeds.has(key) ? "Your last official set suggests another pass at this topic."
+          : "Use what you learned on unfamiliar questions before moving on.",
         steps: [
           inProgress
             ? "Redo a worked example from the section you just studied. Try a similar question in your Official Guide or on GMAT Club."
@@ -400,6 +437,8 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       !ids.has(r.id + "r") &&
       d + 9 >= today &&
       !r.key.startsWith("part-") &&
+      r.key !== cards.key &&
+      !r.key.startsWith("retention-") &&
       r.key !== "checklist" &&
       r.key !== "debrief"
     )
@@ -590,6 +629,24 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
     open -= sum(moves.filter((m) => m.day === fresh).map((m) => m.minutes))
     if (open < 15) continue
     const used = new Set(booked.map((e) => e.task.key))
+    // Recall uses today's available minutes, not an extra assignment on top.
+    // Keep mock days, exam breaks, and the last 15 minutes for the main block.
+    if (d === today && input.recall) {
+      const { count, recalled, retention } = input.recall
+      const movedToday = moves.filter(m => m.day === fresh)
+      if (open >= 20 && (count || recalled) && !used.has(cards.key) &&
+          !movedToday.some(m => m.key === cards.key)) {
+        const t = task(cards, nextId(), 5)
+        if (count) t.title = "Review " + count + (count === 1 ? " flashcard" : " flashcards")
+        put(t, d, d, !count)
+        open -= t.minutes
+      }
+      const check = retention && lookup.get("retention-" + retention.slug)
+      if (check && open >= 30 && ![...used, ...movedToday.map(m => m.key)].some(k => k.startsWith("retention-"))) {
+        put(task(check, nextId(), 15), d)
+        open -= 15
+      }
+    }
     if (
       d === today &&
       input.reviews > 0 &&
@@ -663,7 +720,8 @@ export function buildSchedule(input: PlannerInput, prefs: Preferences) {
       .sort((a, b) => {
         const last = (key: string) => practiced.get(practice.get(key)!.key) ?? -Infinity
         const tier = (key: string) =>
-          topics.includes(key) ? 0 : d - last(key) < 2 ? 3 : weakChapters.has(key) ? 1 : 2
+          topics.includes(key) ? 0 : d - last(key) < 2 ? 4 : revisit.has(key) ? 1 :
+            weakChapters.has(key) || officialNeeds.has(key) ? 2 : 3
         return tier(a) - tier(b) || last(a) - last(b) || covered.get(b)! - covered.get(a)!
       })
       .map(key => practice.get(key)!)

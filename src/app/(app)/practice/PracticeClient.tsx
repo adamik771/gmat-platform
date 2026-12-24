@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState, useSyncExternalStore } from "react"
+import { useMemo, useState } from "react"
+import { usePracticeCheckpoint } from "@/components/shared/usePracticeCheckpoint"
 import {
   ArrowRight,
   BookOpen,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react"
 import type { PracticeChapterGroup, PracticeTest } from "@/lib/content"
 import type { ChapterAttempt } from "@/lib/practice-history"
-import { practiceContinuation, practiceResumeStorageKey, type PracticeContinuation } from "@/lib/practice-resume"
+import { practiceContinuation, type PracticeContinuation } from "@/lib/practice-resume"
 
 type Section = "Quant" | "Verbal" | "DI"
 
@@ -36,22 +37,6 @@ const SECTION_ACCENT: Record<Section, string> = {
   DI: "#3ECF8E",
 }
 
-function watchCheckpoint(notify: () => void) {
-  window.addEventListener("storage", notify)
-  window.addEventListener("pageshow", notify)
-  return () => {
-    window.removeEventListener("storage", notify)
-    window.removeEventListener("pageshow", notify)
-  }
-}
-
-function readCheckpoint(userId: string) {
-  try {
-    return userId ? window.localStorage.getItem(practiceResumeStorageKey(userId)) : null
-  } catch {
-    return null
-  }
-}
 
 function continuationTitle(
   active: PracticeContinuation | null,
@@ -96,7 +81,7 @@ export default function PracticeClient({
   /** test.id -> latest attempt summary; drives the "Review" state + last score. */
   attemptsBySlug?: Record<string, ChapterAttempt>
 }) {
-  const raw = useSyncExternalStore(watchCheckpoint, () => readCheckpoint(userId), () => null)
+  const raw = usePracticeCheckpoint(userId)
   const local = useMemo(() => practiceContinuation(raw, userId), [raw, userId])
   const latest = local && (!active || local.updatedAt >= active.updatedAt) ? local : active
   const title = continuationTitle(latest, chapterGroups, topics, lockTestsBeyond)

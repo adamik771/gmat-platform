@@ -20,6 +20,8 @@ export async function loadSelectionState(supabase: SupabaseClient, user: User): 
 interface ExposureRow {
   id: string
   question_id: string
+  section: string
+  hints_revealed: number | null
   created_at: string
   topic: string | null
   is_correct: boolean
@@ -40,7 +42,7 @@ export async function loadPracticeExposure(
     let expected: number | null = null
     for (let page = 0; page < 100; page++) {
       const query = supabase.from("practice_attempts")
-        .select("id,question_id,created_at,topic,is_correct", { count: "exact" })
+        .select("id,question_id,created_at,topic,is_correct,section,hints_revealed", { count: "exact" })
         .eq("user_id", user.id)
         .lte("created_at", now.toISOString())
         .order("created_at", { ascending: true })
@@ -64,7 +66,7 @@ export async function loadPracticeExposure(
     errored = true
     reportDataFailure(error, { surface: "question-freshness", operation: "load", table: "practice_attempts" })
   }
-  const lastSeen = mergeChapterExposure(buildLastSeenMap(rows), state.chapter_progress, now.getTime())
+  const outside = mergeChapterExposure(new Map(), state.chapter_progress, now.getTime())
   // Checkpoints aren't practice attempts. Only answered items count as seen;
   // reading these records separately avoids re-saving the chapter progress map.
   for (const [key, value] of Object.entries(state)) {
@@ -72,11 +74,14 @@ export async function loadPracticeExposure(
     const record = parseRecord(value)
     if (!record || record.at > now.getTime()) continue
     for (const id of record.ids.slice(0, record.answers.length)) {
-      lastSeen.set(id, Math.max(lastSeen.get(id) ?? 0, record.at))
+      outside.set(id, Math.max(outside.get(id) ?? 0, record.at))
     }
   }
+  const lastSeen = buildLastSeenMap(rows)
+  for (const [id, at] of outside) lastSeen.set(id, Math.max(lastSeen.get(id) ?? 0, at))
   return {
     rows,
+    outside,
     lastSeen,
     errored,
   }

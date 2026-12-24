@@ -20,6 +20,7 @@ import {
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
   getAllQuestions,
+  getAllChapters,
   getQuestionsByIds,
   getChapterTest,
   getQuestionsBySetSlug,
@@ -28,7 +29,11 @@ import {
 import { getCurriculumOutline } from "@/lib/curriculum-outline"
 import { findSimilarQuestions } from "@/lib/similar-questions"
 import { readSavedForReview } from "@/lib/spaced-review"
-import { getUserState } from "@/lib/user-state"
+import { loadPracticeExposure, loadSelectionState } from "@/lib/practice-exposure-data"
+import { practiceTarget, type PracticeTarget } from "@/lib/practice-resume"
+import { recoveryKind } from "@/lib/mistake-recovery"
+import { recoveryItems, recoveryReading } from "@/lib/recovery-material"
+import RecoveryCoach from "@/components/review/RecoveryCoach"
 import QuestionFeedbackBar from "@/components/beta/QuestionFeedbackBar"
 import SaveForReviewButton from "@/components/review/SaveForReviewButton"
 import MultiSourceTabs from "@/components/shared/MultiSourceTabs"
@@ -60,11 +65,17 @@ const EYEBROW = "text-[10px] font-semibold uppercase tracking-[0.22em]"
  * still see the question + explanation + similar items.
  */
 export default async function QuestionReviewPage({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ recover?: string }>
 }) {
   const { id } = await params
+  const focus = recoveryKind((await searchParams).recover)
+  let items: string[] = []
+  let unavailable = true
+  let owner = ""
+  let resume: PracticeTarget = null
   const allQuestions = getAllQuestions()
   const [question] = getQuestionsByIds([id])
   if (!question) notFound()
@@ -110,8 +121,17 @@ export default async function QuestionReviewPage({
           createdAt: row.practice_sessions?.created_at ?? null,
         }
       }
-      const state = await getUserState(supabase, user)
+      const { state, errored } = await loadSelectionState(supabase, user)
       initialSaved = readSavedForReview(state).has(id)
+      if (focus && !errored) {
+        owner = user.id
+        resume = practiceTarget(state.active_practice, user.id)
+        if (!resume) {
+          const history = await loadPracticeExposure(supabase, user, state, false)
+          items = recoveryItems(question, allQuestions, history)
+          unavailable = history.errored
+        }
+      }
     }
   } catch {
     // Render anonymously when Supabase is unavailable.
@@ -146,11 +166,20 @@ export default async function QuestionReviewPage({
 
         <Hero question={question} attempt={lastAttempt} />
 
+        {focus && (
+          <RecoveryCoach
+            initial={focus === "calculation" && question.section === "Verbal" ? "verify" : focus}
+            section={question.section} topic={question.topic} prompt={question.prompt}
+            reading={recoveryReading(question, getAllChapters())}
+            items={items} unavailable={unavailable} resume={resume} owner={owner}
+          />
+        )}
+
         {question.fastestPath && (
           <FastestPathCard text={question.fastestPath} />
         )}
 
-        <ExplanationCard question={question} />
+        <div id="worked-solution"><ExplanationCard question={question} /></div>
 
         {(question.commonTrap || question.mistakeAnalysis) && (
           <TrapDiagnosisCard question={question} attempt={lastAttempt} />
@@ -166,7 +195,7 @@ export default async function QuestionReviewPage({
           <RelatedDrillsCard drills={relatedDrills} />
         )}
 
-        {similar.length > 0 && (
+        {!focus && similar.length > 0 && (
           <SimilarQuestionsCard items={similar} />
         )}
 

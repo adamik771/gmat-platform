@@ -22,7 +22,7 @@ import InviteFriend from "@/components/dashboard/InviteFriend"
 import StudyHoursChart from "./StudyHoursChart"
 import FirstRunGuide from "./FirstRunGuide"
 import ConsultOffer from "./ConsultOffer"
-import { chapterStudyMinutes, getAllChapters, getAllQuestions } from "@/lib/content"
+import { getAllChapters, getAllQuestions } from "@/lib/content"
 import { guidedPathFor } from "@/lib/guided-path"
 import { createSupabaseServer, getRequestUser } from "@/lib/supabase/server"
 import { getReviewQueue, type ReviewCandidate } from "@/lib/review-queue"
@@ -37,7 +37,6 @@ import {
 } from "@/lib/official-exams"
 import {
   computeStudyPlan,
-  type FocusAction,
   type StudyPlanOutput,
 } from "@/lib/study-plan-engine"
 import {
@@ -46,14 +45,17 @@ import {
   type Badge,
 } from "@/lib/gamification"
 import type { Section } from "@/types"
-import { getUserState, type UserState } from "@/lib/user-state"
+import { getUserStateForWrite, type UserState } from "@/lib/user-state"
 import { readSavedForReview } from "@/lib/spaced-review"
 import { isChapterRead } from "@/lib/chapter-progress-merge"
 import { deriveFirst48Steps, first48Complete } from "./first48"
 import { daysUntil, isReplaySession, localDayIso } from "@/lib/utils"
 import { getUserTz } from "@/lib/tz"
 import { deriveDailyStudyStatus } from "@/lib/daily-study-loop"
-import DailyStudyLoop from "@/components/dashboard/DailyStudyLoop"
+import { TodaySession } from "@/components/dashboard/TodaySession"
+import { plannerData, studyHistory } from "@/lib/planner-data"
+import { buildSchedule } from "@/lib/weekly-planner"
+import { studyDay, type StudyDay } from "@/lib/study-day"
 import ProgressSummary from "./ProgressSummary"
 import { reportDataFailure } from "@/lib/server-data-observability"
 import { findActivePurchase } from "@/lib/plan-access"
@@ -127,14 +129,8 @@ export default async function DashboardPage() {
   // null until we have a `user`, mirroring how `user` itself is guarded.
   let state: UserState = {}
   let path: ReturnType<typeof guidedPathFor> | undefined
-  function readingTime(slug: string) {
-    const chapter = getAllChapters().find(c => c.slug === slug)
-    if (!chapter) return null
-    const progress = (state.chapter_progress as
-      Record<string, Parameters<typeof chapterStudyMinutes>[1]> | undefined)?.[slug]
-    if (isChapterRead(chapter.sections, progress?.sectionsRead)) return null
-    return chapterStudyMinutes(chapter.sections, progress) || null
-  }
+  let stateAvailable = false
+  let sessionDay: StudyDay | null = null
 
   // "Resume" card target — the chapter the student most recently touched
   // (highest lastSeenAt across all chapter_progress entries) plus the
@@ -150,14 +146,6 @@ export default async function DashboardPage() {
     isComplete: boolean
     nextChapter: { slug: string; title: string; section: "Quant" | "Verbal" | "DI" } | null
   } | null = null
-
-  // "Today's Mission" — the single highest-priority next step surfaced
-  // from the adaptive study-plan engine. Sits above everything else on
-  // the dashboard so a returning student sees one decisive action
-  // without scanning a metrics grid first. Null when the engine has
-  // no recommendation yet (cold-start users hit this).
-  let topFocus: FocusAction | null = null
-  let topFocusMinutes: number | null = null
 
   // Shared across the two data blocks below. The review queue is fetched once
   // and reused by both the study-plan engine and the dashboard's review widget
@@ -175,7 +163,9 @@ export default async function DashboardPage() {
       user = await getRequestUser()
 
       if (user) {
-        state = await getUserState(supabase, user)
+        const savedState = await getUserStateForWrite(supabase, user)
+        stateAvailable = !savedState.errored
+        state = savedState.state
         path = guidedPathFor(getAllChapters(), state.chapter_progress)
         try {
           const flaggedQuestionIds = gatherFlaggedQuestionIds(state)
@@ -184,12 +174,7 @@ export default async function DashboardPage() {
           const targetScore =
             (user.user_metadata?.target_score as number | null | undefined) ?? null
 
-          // Today's Mission — pull the top item from the study-plan
-          // engine and compute an estimated time so the hero card can
-          // render "~15 min" without the engine knowing about chapter
-          // lengths. Uses the already-derived `targetScore`, `examDate`,
-          // and `flaggedQuestionIds` inputs. Failures are non-fatal:
-          // the hero card just doesn't render.
+          // Fetch the same review signals used by Study Plan.
           try {
             // Canonical derivation — the raw-array length disagreed with
             // the parser (malformed entries counted), so this surface and
@@ -211,9 +196,8 @@ export default async function DashboardPage() {
               })) ?? []
             // Start the study-plan compute but don't block on it here — it
             // runs concurrently with the metrics batch and is awaited there.
-            // The hero's topFocus is derived once the result lands. Non-fatal:
-            // on failure the promise resolves null and the hero stays hidden.
             studyPlanPromise = computeStudyPlan(supabase, user.id, {
+              history: stateAvailable ? studyHistory(supabase, user, state) : undefined,
               path,
               targetScore,
               examDate,
@@ -494,32 +478,7 @@ export default async function DashboardPage() {
         throw failedMetric.result.error
       }
 
-      // Today's Mission — the study plan has been computing in parallel with
-      // the metrics batch above; await it now (usually already resolved) and
-      // derive the hero card's top focus + estimated minutes.
       const plan = studyPlanPromise ? await studyPlanPromise : null
-      if (plan && plan.todaysFocus.length > 0) {
-        topFocus = plan.todaysFocus[0]
-        if (
-          topFocus.type === "weak-topic-chapter" &&
-          topFocus.href.startsWith("/chapters/")
-        ) {
-          const slug =
-            topFocus.href.split("/chapters/")[1]?.split(/[#?]/)[0] ?? ""
-          topFocusMinutes = readingTime(slug)
-        } else if (topFocus.type === "practice") {
-          topFocusMinutes = 15
-        } else if (topFocus.type === "review") {
-          // ~2 min per due item, clamped so the card doesn't promise a
-          // 90-minute review session.
-          topFocusMinutes = Math.max(5, Math.min(plan.reviewDueCount * 2, 30))
-        } else if (topFocus.type === "mock") {
-          topFocusMinutes = 135
-        } else if (topFocus.type === "baseline") {
-          topFocusMinutes = 135
-        }
-      }
-
       const { data: weekSessions } = weekSessionsRes
 
       questionsThisWeek =
@@ -591,6 +550,17 @@ export default async function DashboardPage() {
       // completions. Two small queries plus a Set dedupe beats one big
       // union query and keeps the streak logic in plain JS.
       const { data: allSessions } = allSessionsRes
+      if (plan && stateAvailable && !allSessionsRes.error) {
+        try {
+          const data = plannerData(user.id, state, user.user_metadata ?? {}, plan, allSessions ?? [], tz)
+          if (data) {
+            sessionDay = studyDay(user.id, data.initial, data.revision, buildSchedule(data.input, data.initial), data.unfinished)
+          }
+        } catch {
+          // A malformed plan must not hide the student's other dashboard data.
+          sessionDay = null
+        }
+      }
       const { data: allCompletions } = allCompletionsRes
 
       const todayKey = localDayIso(new Date(), tz)
@@ -1009,8 +979,9 @@ export default async function DashboardPage() {
           <FirstRunGuide steps={first48Steps} dismissed={guideDismissed} />
         )}
 
-        {/* Baseline-dominant hero — the single page-level primary
-            action. Everything else is secondary. */}
+        {sessionDay && <TodaySession day={sessionDay} />}
+        <details open={!sessionDay}>
+          <summary className="cursor-pointer py-3 text-sm text-[#E4CA83]">Baseline and account setup</summary>
         <section
           className="relative overflow-hidden rounded-2xl border"
           style={{
@@ -1178,6 +1149,7 @@ export default async function DashboardPage() {
             </div>
           </div>
         </section>
+        </details>
 
         {/* === Onboarding checklist (rebranded for the baseline framing) ===
             Hidden while the first-48-hours guide is active — its profile step
@@ -1362,41 +1334,6 @@ export default async function DashboardPage() {
     )
   }
 
-  // Cold-start fallback for Today's Mission (beta feedback: "hard to tell
-  // where to start... wish there was even less room for decisions"). When the
-  // study-plan engine has no recommendation, the hero used to vanish and the
-  // user got a strip of CHOICES (QuickActions) — the opposite of one decisive
-  // action. Fall back to continuing the in-progress chapter, and before any
-  // chapter has been touched, to starting the guided course at chapter one.
-  if (!topFocus) {
-    if (resumeTarget && !resumeTarget.isComplete) {
-      topFocusMinutes = readingTime(resumeTarget.slug)
-      topFocus = {
-        type: "weak-topic-chapter",
-        title: `Continue: ${resumeTarget.title}`,
-        subtitle: resumeTarget.nextSectionTitle
-          ? `Pick up where you left off — up next: ${resumeTarget.nextSectionTitle}.`
-          : `Pick up where you left off (${resumeTarget.pct}% read).`,
-        href: resumeTarget.href,
-        cta: "Continue reading",
-        priority: 0,
-      }
-    } else {
-      const firstChapter = path?.nextUp
-      if (firstChapter) {
-        topFocus = {
-          type: "weak-topic-chapter",
-          title: `Next in your course: ${firstChapter.title}`,
-          subtitle: "Continue with the next unfinished chapter on your guided path.",
-          href: `/chapters/${firstChapter.slug}`,
-          cta: "Open chapter",
-          priority: 0,
-        }
-        topFocusMinutes = firstChapter.estimatedMinutes ?? null
-      }
-    }
-  }
-
   // === Active-mode derived bits ===
   // Unlocked-badge count + the label of the most recently relevant unlocked
   // badge, surfaced in the one-line Achievements chip. computeBadges returns
@@ -1467,6 +1404,15 @@ export default async function DashboardPage() {
           </div>
         </div>
       </section>
+
+      {sessionDay ? (
+        <TodaySession day={sessionDay} goal={dailyStudy} />
+      ) : (
+        <div>
+          <Link href="/study-plan">Check today’s plan</Link>
+          <QuickActions />
+        </div>
+      )}
 
       {/* First-48-hours guide — what to actually DO first, derived from real
           state. Skippable forever; collapses to one row once complete. */}
@@ -1545,20 +1491,6 @@ export default async function DashboardPage() {
           </div>
         </section>
       )}
-
-      {/* Today's Mission — one decisive next step. Sourced from the
-          study-plan engine's top focus item. Renders only when the
-          engine has a recommendation. */}
-      <DailyStudyLoop
-        status={dailyStudy}
-        focus={topFocus}
-        estimatedMinutes={topFocusMinutes}
-      />
-
-      {/* Quick Actions — fallback when Today's Mission isn't showing, so
-          users without a study-plan recommendation still get a clear
-          "what to do next" strip. */}
-      {!topFocus && !dailyStudy.complete && <QuickActions />}
 
       <ProgressSummary
         courseCompletionPct={courseCompletionPct}

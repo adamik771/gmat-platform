@@ -970,10 +970,6 @@
 
 .tabs {flex-wrap:wrap}
 .views {flex-wrap:wrap}
-.quickReview {display:flex;flex-wrap:wrap;gap:10px 22px;margin:12px 0}
-.quickReview a {display:inline-flex;align-items:center;gap:8px;color:var(--gold);font-size:13px}
-.quickReview a:hover {text-decoration:underline}
-.quickReview svg{flex-shrink:0}
 @media(max-width:620px){
   .tabs {gap:0}
   .views {justify-content:space-between;width:100%}
