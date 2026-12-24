@@ -104,6 +104,70 @@ describe("chapter answer visibility", () => {
     }, transformChapterPrompts(md)))
   }
 
+  const checks = getAllChapters().flatMap(c => c.sections.flatMap(s =>
+    s.body.split("\n").filter(line => line.includes("**Recall check.**"))
+  ))
+  const disclosure = /<details[\s\S]*?<\/details>/g
+
+  it("keeps the combinations calculation and complement rule under their own prompts", () => {
+    const html = render(checks.find(line => line.includes("compute C(10, 7)"))!)
+    const questions = html.split(disclosure)
+    const answers = html.match(disclosure)!
+    expect(answers).toHaveLength(2)
+    expect(questions[0]).toContain("P(n, k) and C(n, k)")
+    expect(questions[0]).toContain("compute C(10, 7)")
+    expect(questions[1]).toContain("at least one X")
+    expect(questions.join("")).not.toMatch(/120|n!|C\(10, 3\)|Total minus|complement trick/)
+    expect(answers[0]).toContain("n!/(k!(n−k)!)")
+    expect(answers[0]).toContain("<strong>120</strong>")
+    expect(answers[0].match(/<br/g)).toHaveLength(3)
+    expect(answers[0]).not.toContain("Total minus")
+    expect(answers[1]).toContain("Total minus")
+    expect(answers[1]).not.toContain("120")
+  })
+
+  it.each([
+    ["Now apply the filter", "What if", ["spread choices", "within 17%", "each is 3×"]],
+    ["Sort or filter?", "median salary", ["Sort for ranks", "Sort the Salary column"]],
+    ["would dividing by 120", "33.3%", ["50%", "Yes — but"]],
+    ["revenue went from 150", "210 to 150", ["40%", "-28.6%"]],
+    ["State the alligation rule", "blend 30%", ["distances swapped", "5:3"]],
+  ] as const)("keeps each answer with its question: %s", (cue, question, responses) => {
+    const html = render(checks.find(line => line.includes(cue))!)
+    const visible = html.replace(disclosure, "")
+    const answers = html.match(disclosure)!
+    expect(visible).toContain(question)
+    expect(answers).toHaveLength(responses.length)
+    responses.forEach((text, i) => {
+      expect(visible).not.toContain(text)
+      expect(answers[i]).toContain(text)
+    })
+  })
+
+  it("renders supplied answers closed without turning exercises or citations into answers", () => {
+    const open = checks.filter(line => !transformChapterPrompts(line).includes(REVEAL_SENTINEL))
+    expect(open).toHaveLength(2)
+    expect(open.join(" ")).toContain("or cover this section")
+    expect(open.join(" ")).toContain("prep allocation")
+    const md = checks.join("\n\n")
+    const html = render(md)
+    expect(html).not.toContain(REVEAL_SENTINEL)
+    expect(html).not.toMatch(/<details[^>]*\sopen\b/)
+    expect(html.match(disclosure)?.length).toBe(transformChapterPrompts(md).split(REVEAL_SENTINEL).length - 1)
+    const visible = html.replace(disclosure, "")
+    expect(visible).not.toMatch(/state thesis, support|build a navigation map|mental tracking of 3|Producing .concession/)
+    expect(visible).toContain("Does every potentially helpful fact")
+    expect(visible).toContain("Cepeda et al., 2006")
+  })
+
+  it("does not swallow labels, an unanswered follow-up, or math in an open prompt", () => {
+    const input = "> **Recall check.** Which is larger: (a) C(6, 2) or (b) 8^(2/3)?"
+    expect(transformChapterPrompts(input)).toBe(input)
+    const html = render(input + " (Answer: (a), since C(6, 2) = 15.) Why does this work?")
+    expect(html.replace(disclosure, "")).toContain("Why does this work?")
+    expect(html.match(disclosure)?.[0]).toContain("(a), since C(6, 2) = 15.")
+  })
+
   it("separates the model response from coaching without hiding formulae in the question", () => {
     const prompt = '> **Self-explanation prompt.** Why (a) and (b)? If you can say "because `x` doubles," you have it.'
     const html = render(prompt)
