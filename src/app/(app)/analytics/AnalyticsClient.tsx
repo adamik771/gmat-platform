@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import StudentTour from "@/components/shared/StudentTour"
 import { describePractice, type PracticeWeek as ScoreTrendPoint } from "@/lib/practice-trend"
 import { TOPIC_TO_SET } from "@/lib/topic-chapter-map"
 import Link from "next/link"
@@ -68,6 +69,7 @@ const ScoreTrajectoryChart = dynamic(() => import("./ScoreTrajectoryChart"), {
 })
 
 export default function AnalyticsClient({
+  owner,
   scoreTrend,
   topicRows,
   pacingRows,
@@ -76,6 +78,7 @@ export default function AnalyticsClient({
   calibration,
   hasData,
 }: {
+  owner: string
   scoreTrend: ScoreTrendPoint[]
   topicRows: TopicRow[]
   pacingRows: PacingRow[]
@@ -112,7 +115,7 @@ export default function AnalyticsClient({
       <section aria-label="Weekly accuracy trajectory">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#f0f0f0]">Practice trends</h1>
-          <div role="group" aria-label="Section" className="flex max-w-full items-center gap-1">
+          <div data-tour="section" role="group" aria-label="Section" className="flex max-w-full items-center gap-1">
             {(["Overall", "Quant", "Verbal", "DI"] as const).map(key => (
               <button type="button" key={key} aria-pressed={key === section}
                 aria-label={key === "DI" ? "Data Insights" : key}
@@ -122,14 +125,15 @@ export default function AnalyticsClient({
               </button>
             ))}
           </div>
+          {owner && <StudentTour owner={owner} page="Analytics" />}
         </div>
         <div className="grid gap-y-6 pt-6 lg:grid-cols-[minmax(0,1.9fr)_minmax(260px,1fr)] lg:gap-8">
           <div className="min-w-0">
-            <div aria-live="polite">
+            <div data-tour={latest ? "accuracy" : undefined} aria-live="polite">
               <p className="text-[13px] text-[#b5b3ae]">{section === "DI" ? "Data Insights" : section} · {latest ? `Week of ${latest.date} · ${latest.questions} answered${paceLabel(latest.seconds)}` : "Last 8 weeks"}</p>
               {latest && (
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-2">
-                  <strong className="font-display text-[42px] font-semibold text-[#e8c97a] leading-tight">{latest.accuracy}%</strong>
+                  <strong data-tour-focus className="font-display text-[42px] font-semibold text-[#e8c97a] leading-tight">{latest.accuracy}%</strong>
                   <div>
                     <h2 className="text-base font-semibold text-[#f0f0f0]">{headline}</h2>
                     {pace && <p className="text-[13px] text-[#c0c0c0]">{pace}</p>}
@@ -156,7 +160,7 @@ export default function AnalyticsClient({
                 </div>
               </div>
             ) : (
-              <p className="mt-4 text-sm text-[#b5b3ae]">
+              <p data-tour={latest ? undefined : "noRecent"} className="mt-4 text-sm text-[#b5b3ae]">
                 {latest ? "One active week so far. A second week will give you a comparison." : "No scored practice in this view yet."}
               </p>
             )}
@@ -167,7 +171,7 @@ export default function AnalyticsClient({
               {candidate ? candidate.topic : points !== null && points < 0 ? "Review your misses" : "Mixed practice"}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#c0c0c0]">{nextMove}</p>
-            <Link className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md bg-[#C9A84C] px-4 text-sm font-semibold text-[#0b0b0a] hover:bg-[#e8c97a]"
+            <Link data-tour="next" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md bg-[#C9A84C] px-4 text-sm font-semibold text-[#0b0b0a] hover:bg-[#e8c97a]"
               href={drill ? `/practice/session/${drill}` : candidate || (points !== null && points < 0) ? "/error-log" : "/test-builder"}>
               {drill ? "Practice this topic" : candidate || (points !== null && points < 0) ? "Open error log" : "Build a test"} <ArrowRight size={16} aria-hidden />
             </Link>
@@ -177,7 +181,7 @@ export default function AnalyticsClient({
 
       <section className="border-t border-white/10 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-2xl font-semibold text-[#f0f0f0]">Topic accuracy</h2>
+          <h2 data-tour="topics" className="font-display text-2xl font-semibold text-[#f0f0f0]">Topic accuracy</h2>
           <p className="text-xs text-[#b5b3ae]">{section === "Overall" ? "All sections" : section} · All time · At least 5 attempts</p>
         </div>
         {topics.length > 0 ? (
@@ -186,7 +190,7 @@ export default function AnalyticsClient({
               const color = t.accuracy >= 75 ? "#3ecf8e" : t.accuracy >= 65 ? "#c9a84c" : "#ff6b6b"
               const slug = TOPIC_TO_SET[t.topic]
               return (
-                <Link key={t.section + t.topic} href={slug ? `/practice/session/${slug}` : "/practice"}
+                <Link data-tour="topic" key={t.section + t.topic} href={slug ? `/practice/session/${slug}` : "/practice"}
                   className="group grid grid-cols-[minmax(0,1fr)_5rem_3.25rem_auto] items-center gap-2 py-3 text-sm sm:grid-cols-[minmax(10rem,1fr)_minmax(5rem,2fr)_6rem_4rem_auto] sm:gap-5">
                   <span className="text-[#f0f0f0] group-hover:text-[#e8c97a]">{t.topic}</span>
                   <span className="hidden h-1.5 rounded-full bg-white/10 sm:block">
@@ -199,7 +203,7 @@ export default function AnalyticsClient({
               )
             })}
             {topics.length > 5 && (
-              <button onClick={() => setExpanded(v => !v)} aria-expanded={expanded} className="pt-4 text-sm text-[#e8c97a]">
+              <button data-tour="expand" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} className="pt-4 text-sm text-[#e8c97a]">
                 {expanded ? "Show fewer topics" : `View all ${topics.length} topics`}
               </button>
             )}
@@ -211,7 +215,7 @@ export default function AnalyticsClient({
       {/* Pacing */}
       <div className={CARD_BASE}>
           <p className={EYEBROW + " mb-2"}>Section Pacing</p>
-          <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
+          <h2 data-tour="pace" className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
             Time per question
           </h2>
           <p className="mt-2 text-[13px] text-[#888888] leading-relaxed">
@@ -295,7 +299,7 @@ export default function AnalyticsClient({
               style={{ color: "#C9A84C" }}
             />
             <div>
-              <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
+              <h2 data-tour="confidence" className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
                 Do you know what you{" "}
                 <span className="font-display-italic" style={{ color: "#C9A84C" }}>
                   know?
@@ -440,7 +444,7 @@ export default function AnalyticsClient({
       {errorPatterns && errorPatterns.totalLabelled > 0 && (
         <div className={CARD_BASE}>
           <p className={EYEBROW + " mb-2"}>Tempo × accuracy</p>
-          <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
+          <h2 data-tour="patterns" className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
             How you{" "}
             <span className="font-display-italic" style={{ color: "#C9A84C" }}>
               answered.
@@ -489,7 +493,7 @@ export default function AnalyticsClient({
       {difficultyTimingRows.length > 0 && (
         <div className={CARD_BASE}>
           <p className={EYEBROW + " mb-2"}>Time by Difficulty</p>
-          <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
+          <h2 data-tour="difficulty" className="font-display text-xl sm:text-2xl font-semibold text-[#F0F0F0] tracking-[-0.01em] leading-[1.15]">
             Easy, medium, hard.
           </h2>
           <p className="mt-2 text-[13px] text-[#888888] leading-relaxed">

@@ -35,29 +35,32 @@ export function TodaySession({ day, compact = false, goal }: {
 }) {
   const session = useContext(Session)
   const { completed, minutes, remaining, finished } = sessionStatus(day.entries)
+  const Heading = compact ? "h1" : "h2"
   const first = remaining[0]?.task
   const unfinished = usePracticeTarget(day.owner, day.unfinished)
   const resume = first && unfinished && needsResume(first, unfinished.href) ? unfinished.href : null
   return (
-    <section className={s.today} aria-label="Today's study session">
-      <div className={s.intro}>
+    <section className={s.today} data-compact={compact || undefined} aria-label="Today's study session">
+      <div className={s.intro} data-tour={compact && !first ? "rest" : undefined}>
         <div>
           <div className={s.meta}>
             <strong>Today’s session</strong>
             {first && <span><Clock size={14} />{time(minutes)} left</span>}
             {!!day.entries.length && <span>{completed} of {day.entries.length} blocks done</span>}
           </div>
-          <h2>{first?.title ?? (finished ? "Today’s plan is complete" : "No study blocks scheduled today")}</h2>
+          <Heading>{first?.title ?? (finished ? "Today’s plan is complete" : "No study blocks scheduled today")}</Heading>
           {first && <p>{first.mode} · {time(first.minutes)}. {first.why}</p>}
           {resume && <p>Finish your saved practice before starting this block.</p>}
           {goal && <small>{goal.answered} questions answered · Daily target: {goal.goal}</small>}
         </div>
         {resume ? (
-          <Link className={s.primary} prefetch={false} href={resume} onNavigate={() => session?.begin(null)}>
+          <Link className={s.primary} prefetch={false} href={resume} onNavigate={() => session?.begin(null)}
+            data-tour={compact ? "resume" : undefined}>
             Resume practice <ArrowRight size={17} />
           </Link>
         ) : first && (
           <Link className={s.primary} prefetch={false} href={first.href}
+            data-tour={compact ? (first.mock ? "exam" : completed ? "continue" : "start") : undefined}
             onNavigate={() => session?.begin(first.mock ? null : { ...day, unfinished })}>
             {first.mock ? "Open Exams" : completed ? "Continue studying" : "Start studying"} <ArrowRight size={17} />
           </Link>
@@ -96,7 +99,7 @@ function TimeBox({ day }: { day: StudyDay }) {
   const resume = first && day.unfinished && needsResume(first, day.unfinished.href) ? day.unfinished.href : null
   return (
     <details className={s.list}>
-      <summary><Clock size={15} />{valid ? "I have " + budget + " minutes" : "Set a time limit"} <ChevronDown size={16} /></summary>
+      <summary data-tour="time"><Clock size={15} />{valid ? "I have " + budget + " minutes" : "Set a time limit"} <ChevronDown size={16} /></summary>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         {[15, 30, 45, 60, 0].map(n => (
           <button key={n} aria-pressed={n === choice} onClick={() => choose(n)}

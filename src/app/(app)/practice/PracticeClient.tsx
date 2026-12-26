@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import StudentTour from "@/components/shared/StudentTour"
 import { useMemo, useState } from "react"
 import { usePracticeCheckpoint } from "@/components/shared/usePracticeCheckpoint"
 import {
@@ -118,7 +119,7 @@ export default function PracticeClient({
               </p>
             )}
           </div>
-          <Link href={primaryHref} prefetch={false}
+          <Link data-tour={resume ? "resume" : topRec ? "drill" : "build"} href={primaryHref} prefetch={false}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#C9A84C] px-5 text-sm font-semibold text-[#0A0A0A] hover:bg-[#DFBD60] max-sm:w-full">
             {resume ? "Resume practice" : topRec ? "Start drill" : "Build a custom set"}
             <ArrowRight className="size-4" aria-hidden />
@@ -126,16 +127,17 @@ export default function PracticeClient({
         </div>
         <nav aria-label="Practice tools" className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] font-medium text-[#D5D3CF]">
           {(resume || topRec) && (
-            <Link href="/test-builder" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
+            <Link data-tour="builder" href="/test-builder" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
               <ListFilter className="size-4" aria-hidden /> Build a custom set
             </Link>
           )}
-          <Link href="/review" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
+          <Link data-tour="queue" href="/review" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
             <BookOpen className="size-4" aria-hidden /> Review queue
           </Link>
-          <Link href="/practice/history" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
+          <Link data-tour="history" href="/practice/history" className="inline-flex items-center gap-2 min-h-10 hover:text-[#C9A84C]">
             <History className="size-4" aria-hidden /> Session history
           </Link>
+          {userId && <StudentTour owner={userId} page="Practice" />}
         </nav>
         <div className="flex items-start gap-2 text-[13px] leading-5 text-[#A6A299]">
           <Target className="mt-0.5 size-4 shrink-0 text-[#C9A84C]" aria-hidden />
@@ -171,7 +173,7 @@ export default function PracticeClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Filter by section" className="flex items-center gap-1 max-sm:w-full">
+          <div data-tour="filter" role="group" aria-label="Filter by section" className="flex items-center gap-1 max-sm:w-full">
             {(["All", "Quant", "Verbal", "DI"] as const).map(value => (
               <button key={value} type="button" aria-pressed={section === value}
                 onClick={() => setSection(value)}
@@ -180,7 +182,7 @@ export default function PracticeClient({
               </button>
             ))}
           </div>
-          <label className="flex min-h-11 w-full sm:w-72 gap-2 items-center rounded-md border border-white/15 bg-[#101010] px-3 focus-within:border-[#C9A84C]">
+          <label data-tour="search" className="flex min-h-11 w-full sm:w-72 gap-2 items-center rounded-md border border-white/15 bg-[#101010] px-3 focus-within:border-[#C9A84C]">
             <Search className="size-4 shrink-0 text-[#A6A299]" aria-hidden />
             <input type="search" aria-label="Search chapters" placeholder="Search chapters" value={query}
               onChange={event => setQuery(event.target.value)}
@@ -332,6 +334,7 @@ function ChapterTestRow({
   return (
     <div className="flex flex-wrap items-stretch gap-2">
       <Link
+        data-tour={locked ? undefined : "test"}
         href={locked ? "/pricing" : lastAttempt ? `/practice/history/${lastAttempt.sessionId}` : runHref}
         aria-label={
           locked
@@ -427,7 +430,7 @@ function ChapterTestRow({
         </span>
       </Link>
       {lastAttempt && (
-        <Link href={runHref} aria-label={`${inProgress ? "Resume" : "Retake"} ${test.label}`}
+        <Link data-tour={inProgress ? undefined : "retake"} href={runHref} aria-label={`${inProgress ? "Resume" : "Retake"} ${test.label}`}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/10 px-4 text-[13px] font-semibold text-[#D0CCC0] hover:border-white/25 hover:text-white max-sm:w-full">
           {inProgress ? <ArrowRight className="size-4" aria-hidden /> : <RotateCcw className="size-4" aria-hidden />}
           {inProgress ? "Resume" : "Retake"}

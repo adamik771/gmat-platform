@@ -1,4 +1,5 @@
 import Link from "next/link"
+import StudentTour from "@/components/shared/StudentTour"
 import { AlertCircle, ArrowRight, Bookmark, CheckCircle2, Clock, RotateCcw } from "lucide-react"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import {
@@ -125,12 +126,12 @@ export default async function ReviewPage() {
   if (totalDue === 0) {
     return (
       <div className="max-w-3xl mx-auto space-y-8">
-        <Header />
+        <Header owner={user.id} />
         <CaughtUpState />
         {/* Mixed review is the evidence-backed next activity precisely
             when the queue is clear — interleaved retrieval on material
             the student has already practiced. Don't hide it here. */}
-        {hasAttemptHistory && <MixedReviewCard variant="global" unlocked />}
+        {hasAttemptHistory && <div data-tour="mixed"><MixedReviewCard variant="global" unlocked /></div>}
         <div className="grid sm:grid-cols-2 gap-3">
           <QuietLinkCard
             href="/review/saved"
@@ -185,7 +186,7 @@ export default async function ReviewPage() {
         queue={queue}
         questions={questionPayloads}
       />
-      <Header totalDue={totalDue} />
+      <Header owner={user.id} totalDue={totalDue} />
 
       <section>
         <div className="flex items-center gap-3 mb-5">
@@ -226,6 +227,7 @@ export default async function ReviewPage() {
             const rungCounts = countRungs(items)
             return (
               <Link
+                data-tour="review"
                 key={section}
                 href={`/review/${section.toLowerCase()}`}
                 className="group block p-6 rounded-2xl border border-white/[0.06] bg-[#0F0F0F] hover:border-white/[0.14] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-20px_rgba(201,168,76,0.2)]"
@@ -258,7 +260,7 @@ export default async function ReviewPage() {
                         </span>
                       )}
                     </div>
-                    <h3 className="font-display text-2xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.1] mb-1.5">
+                    <h3 data-tour-focus className="font-display text-2xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.1] mb-1.5">
                       Review{" "}
                       <span
                         className="font-display-italic"
@@ -284,7 +286,9 @@ export default async function ReviewPage() {
 
       {/* Secondary surfaces — deliberately below the queue so the page
           has exactly one primary action (start today's review). */}
-      <MixedReviewCard variant="global" unlocked={hasAttemptHistory} />
+      <div data-tour={hasAttemptHistory ? "mixed" : undefined}>
+        <MixedReviewCard variant="global" unlocked={hasAttemptHistory} />
+      </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
         <QuietLinkCard
@@ -305,6 +309,7 @@ export default async function ReviewPage() {
           on this page just got cached to IndexedDB by ReviewCachePrimer
           (above). */}
       <Link
+        data-tour="offline"
         href="/offline/drill"
         className="flex items-center justify-between gap-3 p-4 rounded-xl border text-[12px] transition-colors hover:bg-white/[0.02]"
         style={{
@@ -337,6 +342,7 @@ export default async function ReviewPage() {
           follow-on. */}
       {toReviewCount >= 5 && (
         <Link
+          data-tour="errors"
           href="/error-log"
           className="group flex items-center justify-between gap-3 p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-20px_rgba(255,68,68,0.25)]"
           style={{
@@ -399,6 +405,7 @@ function QuietLinkCard({
 }) {
   return (
     <Link
+      data-tour={href === "/review/saved" ? "saved" : "queue"}
       href={href}
       className="group flex items-center justify-between gap-3 p-4 rounded-xl border border-white/[0.06] bg-[#0D0D0D] transition-colors hover:border-white/[0.14]"
     >
@@ -456,7 +463,7 @@ function RungDistribution({ counts }: { counts: number[] }) {
   )
 }
 
-function Header({ totalDue }: { totalDue?: number }) {
+function Header({ owner, totalDue }: { owner?: string; totalDue?: number }) {
   return (
     <section
       className="relative overflow-hidden rounded-2xl border border-white/[0.06] px-6 py-10 sm:px-10 sm:py-14"
@@ -475,7 +482,7 @@ function Header({ totalDue }: { totalDue?: number }) {
         aria-hidden
       />
       <div className="relative">
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-3 mb-4 flex-wrap">
           <RotateCcw className="w-4 h-4" style={{ color: "#C9A84C" }} />
           <p
             className="text-[10px] font-semibold uppercase tracking-[0.22em]"
@@ -491,6 +498,7 @@ function Header({ totalDue }: { totalDue?: number }) {
             }}
             aria-hidden
           />
+          {owner && <StudentTour owner={owner} page="Review" />}
         </div>
         <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05]">
           Spaced{" "}
@@ -498,7 +506,7 @@ function Header({ totalDue }: { totalDue?: number }) {
             retrieval.
           </span>
         </h1>
-        <p className="text-[15px] leading-[1.75] text-[#C0C0C0] mt-4 max-w-2xl">
+        <p data-tour={totalDue ? "due" : undefined} className="text-[15px] leading-[1.75] text-[#C0C0C0] mt-4 max-w-2xl">
           {typeof totalDue === "number" ? (
             <>
               <span className="tabular-nums">{totalDue}</span> question
@@ -558,7 +566,7 @@ function CaughtUpState() {
       >
         All clear
       </p>
-      <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.1] mb-3">
+      <h2 data-tour="clear" className="font-display text-2xl sm:text-3xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.1] mb-3">
         You&apos;re all{" "}
         <span className="font-display-italic" style={{ color: "#C9A84C" }}>
           caught up.
@@ -570,6 +578,7 @@ function CaughtUpState() {
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Link
+          data-tour="practice"
           href="/practice"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:opacity-90 hover:scale-[1.02]"
           style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
@@ -578,6 +587,7 @@ function CaughtUpState() {
           <ArrowRight className="w-4 h-4" />
         </Link>
         <Link
+          data-tour="chapters"
           href="/chapters"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border transition-colors hover:border-white/[0.22]"
           style={{
