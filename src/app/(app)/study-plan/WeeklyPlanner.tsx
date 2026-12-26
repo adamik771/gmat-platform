@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Clock3,
   Flag,
-  Info,
   SlidersHorizontal,
   Undo2,
   X,
@@ -51,6 +50,7 @@ import { usePracticeTarget } from "@/components/shared/usePracticeCheckpoint"
 import { TodaySession, OutsidePractice } from "@/components/dashboard/TodaySession"
 import { OfficialPractice } from "@/components/dashboard/OfficialPractice"
 import PlanInsights from "./PlanInsights"
+import StudentTour from "@/components/shared/StudentTour"
 
 const palette = ["#dabb6b", "#aea2db", "#85b5d9", "#75c8ab"]
 const color = (e: Entry) => palette[sections.indexOf(e.task.section)]
@@ -424,6 +424,7 @@ export default function WeeklyPlanner({
               <button
                 type="button"
                 className={c.task}
+                data-tour={showToday && !e.done ? "block" : "task"}
                 key={t.id}
                 onClick={() => setPanel(e)}
               >
@@ -526,11 +527,11 @@ export default function WeeklyPlanner({
                   : "No upcoming exam date"}
               </span>
             </div>
-            <h1>{road ? "Your roadmap" : phase(week)}</h1>
+            {(road || week !== 0) && <h1>{road ? "Your roadmap" : phase(week)}</h1>}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className={c.settings}>
             <WeekCheckIn owner={owner} manual />
-            <button className={c.soft} onClick={adjust}>
+            <button className={c.soft} data-tour="adjust" onClick={adjust}>
               <SlidersHorizontal /> Adjust plan
             </button>
           </div>
@@ -542,6 +543,7 @@ export default function WeeklyPlanner({
               Weekly plan
             </button>
             <button
+              data-tour="roadmap"
               aria-pressed={road}
               onClick={() => {
                 setWeek(0)
@@ -551,14 +553,11 @@ export default function WeeklyPlanner({
               <CalendarRange />
               Roadmap
             </button>
-            <Link prefetch={false} href="/study-plan/flashcards"><Layers/>Flashcards</Link>
+            <Link data-tour="cards" prefetch={false} href="/study-plan/flashcards"><Layers/>Flashcards</Link>
           </div>
-          <button className={c.explain} onClick={() => setPanel("why")}>
-            <Info /> Why this plan?
-          </button>
+          <StudentTour page="Study Plan" owner={owner} />
         </div>
         {!road && week === 0 && <TodaySession day={session} compact />}
-        {!road && week === 0 && <PlanInsights owner={owner} input={input} />}
         {note && (
           <div role="status" className={c.note}>
             <span>{note}</span>
@@ -607,6 +606,7 @@ export default function WeeklyPlanner({
                     <button
                       key={w}
                       className={c.roadRow}
+                      data-tour="week"
                       onClick={() => openWeek(w)}
                     >
                       <span>
@@ -654,7 +654,7 @@ export default function WeeklyPlanner({
                     </h2>
                     <span>{span(week)}</span>
                   </div>
-                  <div className={c.pager}>
+                  <div className={c.pager} data-tour="pager">
                     {week > 0 && (
                       <button
                         onClick={() => openWeek(0)}
@@ -697,30 +697,29 @@ export default function WeeklyPlanner({
                 )}
                 {!week &&
                   (busy || view.some((e) => e.day === today && !e.done)) && (
-                    <button className={c.skip} onClick={skip}>
+                    <button className={c.skip} data-tour={busy ? "available" : "skip"} onClick={skip}>
                       {busy ? <CalendarCheck2 /> : <CalendarMinus />}
                       {busy ? "Make today available" : "I can’t study today"}
                     </button>
                   )}
               </>
             )}
+            {!road && week === 0 && <PlanInsights owner={owner} input={input} />}
           </section>
 
           <aside className={c.side}>
-            <div className={c.breakdown}>
+            <div className={c.breakdown} data-tour="hoursSplit">
               <h3>
                 <Clock3 />
-                {road || !week ? "This week" : "Planned time"}
+                Weekly hours
               </h3>
               <div className={c.metric}>
-                {time(load)} <span>planned</span>
+                {time(load)} <span>{confirmed && week === 0 ? "of " + time(budget) + " planned" : "planned"}</span>
               </div>
-              <div className={c.meta}>
-                {confirmed && week === 0
-                  ? time(budget) + " available this week"
-                  : time(sum(s.prefs.slots)) + " available per full week"}
-              </div>
-              <div className={c.bar}>
+              {(!confirmed || week !== 0) && (
+                <div className={c.meta}>{time(sum(s.prefs.slots))} available per full week</div>
+              )}
+              <div className={c.bar} data-tour-focus>
                 {sections.map((section, i) => (
                   <i
                     key={section}
@@ -778,7 +777,7 @@ export default function WeeklyPlanner({
             <div className={c.insight}>
               <h3>
                 <Target />
-                {week ? "Next step" : "Why this focus"}
+                {week ? "Next step" : phase(0)}
               </h3>
               <p>
                 {week
@@ -786,16 +785,16 @@ export default function WeeklyPlanner({
                     "Leave space for recovery before the exam."
                   : reason}
               </p>
-              <button className={c.textButton} onClick={() => setPanel("why")}>
-                See the reasoning <ArrowRight />
+              <button data-tour="why" className={c.textButton} onClick={() => setPanel("why")}>
+                Why this plan? <ArrowRight />
               </button>
             </div>
-            <div className={c.milestone}>
+            <div className={c.milestone} data-tour="milestone">
               <h3>
                 <Flag />
                 Next milestone
               </h3>
-              <strong>
+              <strong data-tour-focus>
                 {milestone
                   ? milestone.task.title
                   : left !== null && left <= 7
@@ -1015,7 +1014,7 @@ export default function WeeklyPlanner({
             </div>
           </Dialog>
         )}
-        <footer className={c.foot}>
+        <footer className={c.foot} data-tour="links">
           <Link href="/study-plan?view=details">Progress and mastery</Link>
           <Link href="/study-plan/adaptive">Detailed study path</Link>
           <Link href="/analytics">Analytics</Link>

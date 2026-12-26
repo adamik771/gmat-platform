@@ -44,11 +44,17 @@
 .meta strong, .sources a, .link, .bar p a, .list li[aria-current] {
   color: var(--accent);
 }
+.today[data-compact] {
+  margin-top: 0;
+  border-top: none;
+}
+.today .intro h1,
 .today .intro h2 {
   font: 600 24px/1.3 var(--font-display), var(--font-inter), sans-serif;
   margin: 9px 0 5px;
   text-wrap: balance;
 }
+.today .intro h1 { font-size: 30px; }
 .today .intro p, .bar ol {
   max-width: 74ch;
   color: #ceccc5;
@@ -105,6 +111,7 @@
 .bar [role=alert] { color: #ffb6a6; margin-top: 10px; }
 .link { font-size: 13px; min-height: 36px; width: fit-content; }
 @media (max-width: 620px) {
+  .today .intro h1 { font-size: 24px; }
   .today .intro h2 { font-size: 20px; }
   .actions, .intro > .primary { width: 100%; }
   .actions .primary { flex: 1; padding-inline: 8px; }

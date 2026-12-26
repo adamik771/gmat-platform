@@ -1,4 +1,5 @@
 import Link from "next/link"
+import StudentTour from "@/components/shared/StudentTour"
 import { unstable_rethrow } from "next/navigation"
 import {
   ArrowRight,
@@ -72,6 +73,7 @@ type AnalyticsAggregates = {
 }
 
 export default async function AnalyticsPage() {
+  let owner = ""
   let scoreTrend: ScoreTrendPoint[] = []
   let topicRows: TopicRow[] = []
   let pacingRows: PacingRow[] = []
@@ -94,6 +96,7 @@ export default async function AnalyticsPage() {
     } = await supabase.auth.getUser()
 
     if (user) {
+      owner = user.id
       const state = await getUserState(supabase, user)
 
       // Paywall gate (reference implementation). Fully skipped while
@@ -406,13 +409,14 @@ export default async function AnalyticsPage() {
   // contradictions.
   if (!hasData) {
     return (
-      <BaselineView officialExamCount={officialExamCount} />
+      <BaselineView owner={owner} officialExamCount={officialExamCount} />
     )
   }
 
   return (
     <>
       <AnalyticsClient
+        owner={owner}
         scoreTrend={scoreTrend}
         topicRows={topicRows}
         pacingRows={pacingRows}
@@ -436,8 +440,10 @@ const EYEBROW_BASE =
  * categories of analysis that *will* unlock are still visible.
  */
 function BaselineView({
+  owner,
   officialExamCount,
 }: {
+  owner: string
   officialExamCount: number
 }) {
   // This view only renders while attempt_count === 0, so every
@@ -520,6 +526,7 @@ function BaselineView({
           <div className="flex items-center gap-2 mb-3">
             <Lock className="w-3.5 h-3.5" style={{ color: "#C9A84C" }} />
             <p className={EYEBROW_BASE}>Performance map · locked</p>
+            {owner && <StudentTour owner={owner} page="Analytics" />}
           </div>
           <h1 className="font-display text-4xl sm:text-[44px] font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.04]">
             Your performance map activates after the{" "}
@@ -535,6 +542,7 @@ function BaselineView({
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
+              data-tour={baselineDone ? "firstSet" : "baseline"}
               href={primaryHref}
               className="group inline-flex items-center gap-2 px-5 py-3 rounded-lg text-[13px] font-semibold transition-transform duration-200 hover:-translate-y-0.5"
               style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
@@ -543,6 +551,7 @@ function BaselineView({
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
             <Link
+              data-tour="custom"
               href="/test-builder"
               className="inline-flex items-center gap-2 px-4 py-3 rounded-lg text-[13px] font-semibold border transition-colors"
               style={{
@@ -616,7 +625,7 @@ function BaselineView({
           Each tile names what it will answer, not just that it's empty. */}
       <section>
         <div className="flex items-center gap-3 mb-5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#888888]">
+          <p data-tour="modules" className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#888888]">
             Modules that unlock
           </p>
           <div

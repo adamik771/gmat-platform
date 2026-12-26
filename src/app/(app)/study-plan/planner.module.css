@@ -47,7 +47,6 @@
 .tabs,
 .views,
 .views :is(button, a),
-.explain,
 .weekTitle,
 .weekTitle > div,
 .pager,
@@ -76,7 +75,13 @@
 .head {
   justify-content: space-between;
   gap: 14px;
-  margin: 30px 0 22px;
+  margin: 14px 0;
+}
+.settings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .meta {
   font-size: 13px;
@@ -146,7 +151,6 @@
   gap: 26px;
 }
 .views :is(button, a),
-.explain,
 .skip,
 .textButton,
 .foot button {
@@ -167,7 +171,6 @@
 }
 .views :is(button, a):hover,
 .skip:hover,
-.explain:hover,
 .foot button:hover,
 .textButton:hover {
   color: white;
@@ -199,7 +202,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 28%);
   gap: clamp(28px, 4%, 54px);
-  margin-top: 27px;
+  margin-top: 20px;
 }
 .weekTitle {
   min-height: 35px;
@@ -406,7 +409,7 @@
   font-weight: 580;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
-  margin: 15px 0 13px;
+  margin: 8px 0 2px;
 }
 .metric span {
   color: var(--fog);
@@ -691,11 +694,13 @@
   .meta {
     font-size: 12px;
   }
-  .head .soft {
+  .settings {
     margin-top: 14px;
-    font-size: 12px !important;
+  }
+  .head .settings button {
+    min-height: 40px;
     padding: 7px 10px;
-    min-height: 36px;
+    font-size: 12px !important;
   }
   .root h1 {
     font-size: 24px;
@@ -708,8 +713,7 @@
   .views {
     gap: 18px;
   }
-  .views :is(button, a),
-  .explain {
+  .views :is(button, a) {
     font-size: 13px;
     gap: 6px;
   }
@@ -785,8 +789,7 @@
   .views {
     gap: 12px;
   }
-  .views :is(button, a),
-  .explain {
+  .views :is(button, a) {
     font-size: 12px;
   }
   .task {
@@ -828,9 +831,10 @@
   .meta span + span:before {
     margin: 0 5px;
   }
-  .explain svg {
-    display: none;
+  .head .settings button {
+    padding-inline: 8px;
   }
+  .settings button svg { display: none; }
   .pager .textButton {
     font-size: 12px !important;
   }
@@ -970,10 +974,14 @@
 
 .tabs {flex-wrap:wrap}
 .views {flex-wrap:wrap}
-@media(max-width:620px){
-  .tabs {gap:0}
-  .views {justify-content:space-between;width:100%}
-  .tabs .explain {margin-block:6px}
+@media (max-width: 620px) {
+  .tabs { gap: 0; }
+  .tabs > button[aria-haspopup] {
+    justify-content: center;
+    width: 40px;
+    gap: 0;
+    font-size: 0;
+  }
 }
 @media(max-width:360px){
   .views {gap:6px}

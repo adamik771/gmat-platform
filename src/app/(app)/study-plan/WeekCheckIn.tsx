@@ -79,11 +79,22 @@ export default function WeekCheckIn({ owner, manual = false, pathname = "" }: {
 
   useEffect(() => {
     if (!manual && !landingPages.has(pathname)) return
-    const check = () => { void load(false) }
+    // A tour, including one waiting for consent, has priority over the weekly prompt.
+    const observer = new MutationObserver(check)
+    function check() {
+      observer.disconnect()
+      const pending = document.querySelector("[data-tour-pending]")
+      if (pending) {
+        observer.observe(pending, { attributes: true, attributeFilter: ["data-tour-pending"] })
+        return
+      }
+      void load(false)
+    }
     check()
     document.addEventListener("visibilitychange", check)
     window.addEventListener("focus", check)
     return () => {
+      observer.disconnect()
       current.current?.abort()
       current.current = null
       document.removeEventListener("visibilitychange", check)
@@ -92,7 +103,7 @@ export default function WeekCheckIn({ owner, manual = false, pathname = "" }: {
   }, [load, manual, pathname])
 
   return <>
-    {manual && <button type="button" className={s.trigger} disabled={loading}
+    {manual && <button type="button" data-tour="hours" className={s.trigger} disabled={loading}
       onClick={() => void load(true)}>
       <CalendarDays size={16} />{loading ? "Loading…" : "This week’s hours"}
     </button>}
