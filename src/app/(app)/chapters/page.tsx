@@ -9,8 +9,11 @@ import {
   Target,
 } from "lucide-react"
 import { getAllChapters, getAllGuides } from "@/lib/content"
+import { pickNextChapters } from "@/lib/guided-path"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import { getUserState } from "@/lib/user-state"
+import { daysUntil } from "@/lib/utils"
+import { getUserTz } from "@/lib/tz"
 
 // Section visual identity — distinct accent per GMAT section so each
 // journey carries its own feel. Re-uses the spaced-review queue's color
@@ -93,10 +96,8 @@ type ListItem = {
    *  (i.e. {correct, total} where total > 0). Used for the per-card status
    *  line on /chapters. Zero for guides. */
   attemptedSetCount: number
-  /** Aggregate accuracy across attempted problem sets (correct / total),
-   *  rounded to a percent. Null if nothing has been attempted yet. Used
-   *  on the "complete" status line to surface outcome quality. */
-  accuracyPct: number | null
+  /** Correct count across attempted sets; reading progress is independent. */
+  setOutcome: string | null
   /** Per-chapter sub-skill labels. Extracted from reading-section titles
    *  before the em dash; capped at 3. */
   skillChips: string[]
@@ -151,6 +152,10 @@ function MissionHero({
   const sectionTheme =
     resumeSection !== null ? SECTION_THEME[resumeSection] : SECTION_THEME.Quant
   const hasResume = resumeItem !== null
+  // Finishing every chapter is an achievement, not a reset — without this
+  // branch the hero regressed to the brand-new-user "Browse the
+  // curriculum" framing the day the course was done.
+  const courseComplete = totalCore > 0 && completedCore >= totalCore
 
   // Verb on the primary CTA. "Continue" only when the user has actually
   // started the chapter; otherwise "Start" — avoids the "continue
@@ -160,15 +165,21 @@ function MissionHero({
     : resumeItem!.isStarted
     ? "Continue"
     : "Start"
-  const primaryHref = hasResume
+  const primaryHref = courseComplete
+    ? "/review"
+    : hasResume
     ? resumeItem!.resumeAnchor
       ? `${resumeItem!.href}#${resumeItem!.resumeAnchor}`
       : resumeItem!.href
     : "#sections"
-  const primaryLabel = hasResume
+  const primaryLabel = courseComplete
+    ? "Keep it sharp in Review"
+    : hasResume
     ? `${primaryVerb} ${resumeItem!.title}`
     : "Browse the curriculum"
-  const positionLine = hasResume
+  const positionLine = courseComplete
+    ? `All ${totalCore} chapters read — retention and timed practice carry it from here`
+    : hasResume
     ? resumeItem!.totalSections > 0
       ? `Reading ${Math.min(
           resumeItem!.readSections + 1,
@@ -183,10 +194,12 @@ function MissionHero({
 
   // Promise sentence: chapter summary first sentence (truncated). Falls
   // back to the section blurb when no summary is authored.
-  const why = hasResume
+  const why = courseComplete
+    ? "Course complete. The spaced queue and mock trend are what move the score now — chapters stay open for reference."
+    : hasResume
     ? (resumeItem!.summary.split(/[.!?]\s/)[0] ||
         SECTION_THEME[resumeItem!.section].blurb).trim()
-    : "Diagnostic-driven, paced for the GMAT Focus Edition. Start anywhere."
+    : "Baseline-driven, paced for the GMAT Focus Edition. Start anywhere."
 
   const examLine = formatExamCountdown(daysUntilExam)
 
@@ -326,7 +339,7 @@ function MissionHero({
             </div>
             <p className="mt-2 font-display text-2xl font-semibold tabular-nums leading-none text-[#F0F0F0]">
               {completedCore}
-              <span className="text-base font-normal text-[#555555]">
+              <span className="text-base font-normal text-[#888888]">
                 {" "}
                 / {totalCore}
               </span>
@@ -473,15 +486,15 @@ function chapterStatusLine(item: ListItem): string | null {
     // outcome quality when we have it; otherwise note that the
     // graded loop hasn't been closed yet.
     if (!hasProblemSets) return "All sections read"
-    if (item.accuracyPct === null) {
-      return `All sections read · ${item.problemSetCount} graded set${
+    if (item.setOutcome === null) {
+      return `All sections read · ${item.problemSetCount} practice set${
         item.problemSetCount === 1 ? "" : "s"
       } waiting`
     }
     if (item.attemptedSetCount < item.problemSetCount) {
-      return `${item.attemptedSetCount} of ${item.problemSetCount} sets attempted · ${item.accuracyPct}% accuracy`
+      return `${item.attemptedSetCount} of ${item.problemSetCount} sets attempted · ${item.setOutcome}`
     }
-    return `Complete · ${item.accuracyPct}% accuracy`
+    return `Complete · ${item.setOutcome}`
   }
 
   // In-progress — sections still unread.
@@ -521,11 +534,11 @@ function JourneyNode({
 
   // Reading is done but problem sets haven't been attempted yet. This is a
   // common dropout point — the student feels "done" because reading is complete
-  // and misses that the graded sets are the actual learning consolidation step.
+  // and misses that the practice sets are the actual learning consolidation step.
   const readingDoneProblemsPending =
     status === "complete" &&
     item.problemSetCount > 0 &&
-    item.accuracyPct === null
+    item.setOutcome === null
 
   const cta = readingDoneProblemsPending
     ? "Start problems"
@@ -738,7 +751,7 @@ function JourneyNode({
                 {item.totalSections} reading
                 {item.totalSections === 1 ? "" : "s"}
                 {item.problemSetCount > 0 &&
-                  ` · ${item.problemSetCount} graded set${
+                  ` · ${item.problemSetCount} practice set${
                     item.problemSetCount === 1 ? "" : "s"
                   }`}
               </span>
@@ -768,7 +781,7 @@ function JourneyNode({
                 className="mt-3 text-[11px] leading-snug"
                 style={{ color: "rgba(201,168,76,0.65)" }}
               >
-                Reading complete. Now test your understanding — problem sets turn passive knowledge into active recall.
+                Reading complete. Try the chapter review when you’re ready.
               </p>
             )}
             {/* Progress bar lives on the current card only — once you've
@@ -950,6 +963,7 @@ function extractSkillChips(
 export default async function ChaptersPage() {
   const chapters = getAllChapters()
   const guides = getAllGuides()
+  const tz = await getUserTz()
 
   let chapterProgress: Record<string, StoredChapterProgress> = {}
   let targetScore: number | null = null
@@ -974,16 +988,13 @@ export default async function ChaptersPage() {
     // Supabase unavailable — render with empty progress state.
   }
 
-  const daysUntilExam =
-    examDate !== null
-      ? Math.max(
-          0,
-          Math.ceil(
-            (Date.parse(examDate) - new Date(new Date().toDateString()).getTime()) /
-              86_400_000
-          )
-        )
-      : null
+  // Shared local-midnight parse — Date.parse("YYYY-MM-DD") is UTC midnight,
+  // which read the countdown a day short in positive-offset timezones and
+  // disagreed with the study-plan engine's number for the same exam date.
+  // No clamp: a negative value is what lets formatExamCountdown say
+  // "Exam passed" — Math.max(0, …) pinned the label at "Exam today"
+  // forever once the date went by.
+  const daysUntilExam = examDate !== null ? daysUntil(examDate, tz) : null
 
   const sectionOrder: Record<SectionKey, number> = {
     Quant: 0,
@@ -1021,8 +1032,7 @@ export default async function ChaptersPage() {
       setCorrect += r.correct
       setTotal += r.total
     }
-    const accuracyPct =
-      setTotal > 0 ? Math.round((setCorrect / setTotal) * 100) : null
+    const setOutcome = setTotal > 0 ? `${setCorrect} of ${setTotal} correct` : null
     items.push({
       kind: "interactive",
       slug: c.slug,
@@ -1030,7 +1040,7 @@ export default async function ChaptersPage() {
       summary: c.summary ?? "",
       section: c.section,
       href: `/chapters/${c.slug}`,
-      estimatedMinutes: c.estimatedMinutes,
+      estimatedMinutes: c.editorialMinutes,
       estimatedPages: c.estimatedPages,
       // Anchor only once the user actually started the chapter — a fresh
       // chapter opens at the top (hero, summary, then the pretest in order).
@@ -1039,7 +1049,7 @@ export default async function ChaptersPage() {
       readSections: readCount,
       problemSetCount: c.problemSets.length,
       attemptedSetCount,
-      accuracyPct,
+      setOutcome,
       skillChips: extractSkillChips(c.sections),
       progressPct: readPct,
       isComplete,
@@ -1063,7 +1073,7 @@ export default async function ChaptersPage() {
       readSections: 0,
       problemSetCount: 0,
       attemptedSetCount: 0,
-      accuracyPct: null,
+      setOutcome: null,
       skillChips: [],
       progressPct: null,
       isComplete: false,
@@ -1093,18 +1103,7 @@ export default async function ChaptersPage() {
   const completedCore = interactiveAll.filter((i) => i.isComplete).length
   const startedCore = interactiveAll.filter((i) => i.isStarted).length
 
-  // Resume target — most-recently-touched in-progress chapter, falling
-  // back to the earliest non-complete chapter so first-time users still
-  // see a "Start algebra" CTA on the hero.
-  let resumeItem: ListItem | null = null
-  const inProgressCore = interactiveAll
-    .filter((i) => i.isStarted && !i.isComplete)
-    .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
-  if (inProgressCore.length > 0) {
-    resumeItem = inProgressCore[0]
-  } else {
-    resumeItem = interactiveAll.find((i) => !i.isComplete) ?? null
-  }
+  const resumeItem = pickNextChapters(interactiveAll, item => item.isComplete).nextUp
 
   const sectionStats = (sec: SectionKey) => {
     const items = interactiveAll.filter((i) => i.section === sec)
@@ -1112,9 +1111,7 @@ export default async function ChaptersPage() {
     return { total: items.length, completed }
   }
 
-  // The "current" stop on the guided path — first chapter not yet complete.
-  const currentPathSlug =
-    interactiveAll.find((i) => !i.isComplete)?.slug ?? null
+  const currentPathSlug = resumeItem?.slug ?? null
 
   return (
     <div className="max-w-6xl mx-auto space-y-12">
@@ -1215,13 +1212,13 @@ export default async function ChaptersPage() {
                     className="text-[10px] font-semibold uppercase tracking-[0.22em]"
                     style={{ color: "#C9A84C" }}
                   >
-                    In-depth reading
+                    Supporting readings
                   </p>
                   <span
                     className="text-[11px] tabular-nums"
-                    style={{ color: "rgba(255,255,255,0.4)" }}
+                    style={{ color: "#A6A299" }}
                   >
-                    {readingsAll.length} chapter
+                    {readingsAll.length} guide
                     {readingsAll.length === 1 ? "" : "s"}
                   </span>
                   <div
@@ -1235,11 +1232,11 @@ export default async function ChaptersPage() {
                 </div>
                 <p
                   className="text-[12px] mb-3 px-1 leading-relaxed"
-                  style={{ color: "rgba(192,192,192,0.6)" }}
+                  style={{ color: "#A6A299" }}
                 >
-                  Companion curriculum — research-report aligned, deeper
-                  coverage than the interactive chapters. Read on demand or in
-                  sequence.
+                  Optional strategy and deeper reference alongside the interactive
+                  chapters. These readings are not a second required course and do
+                  not count toward interactive chapter completion.
                 </p>
                 <div className="space-y-2">
                   {readingsAll.map((r) => (

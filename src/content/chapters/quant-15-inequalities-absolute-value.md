@@ -2,7 +2,7 @@
 slug: quant-15-inequalities-absolute-value
 title: "Algebra: Inequalities & Absolute Value"
 section: Quant
-estimated_minutes: 8
+estimated_minutes: 85
 prerequisites:
   - quant-14-quadratics-factoring
 summary: |
@@ -15,7 +15,7 @@ sections:
       Two quick questions before the lesson. Miss them freely; attempting first sharpens the read.
     pretest_question_ids:
       - algebra-q67
-      - algebra-q14
+      - algebra-q66
   - id: inequalities
     type: reading
     title: "Inequalities — the sign flip you can't forget"
@@ -35,6 +35,10 @@ sections:
     type: reading
     title: "Working with several inequalities"
     check_question_ids: []
+  - id: summary
+    type: summary
+    title: "What to remember"
+    check_question_ids: []
 problem_sets:
   easy:
     target_accuracy_by_score:
@@ -44,7 +48,7 @@ problem_sets:
       "725": 100
     question_ids:
       - algebra-q124
-      - algebra-q16
+      - number-properties-q37
   medium:
     target_accuracy_by_score:
       "605": 50
@@ -56,9 +60,15 @@ problem_sets:
       - algebra-q76
 ---
 
+## @summary
+
+- Reverse the inequality sign whenever you multiply or divide by a negative quantity.
+- Treat absolute value as distance: split equations into two cases and inequalities into the correct interval pattern.
+- Mark critical points on a number line and test intervals when signs or denominators can change.
+
 ## @inequalities
 
-Inequalities work like equalities with one brutal exception: multiplying or dividing by a negative flips the inequality sign. This is the single most common algebra mistake on the GMAT, and it costs more 605-to-705 jumpers a correct answer than any other reflex. The good news is that the topic is narrow and rule-bound. Master the flip, learn to count integer solutions cleanly, respect the edge cases around reciprocals and unknown-sign denominators, and a whole band of "medium" inequality questions collapses into routine work — while the genuinely hard 700+ items become a matter of applying the same three or four disciplines without slipping.
+Inequalities work like equalities with one brutal exception: multiplying or dividing by a negative flips the inequality sign. This is the single most common algebra mistake on the GMAT, and it costs more 605-to-705 jumpers a correct answer than any other reflex. The good news is that the topic is narrow and rule-bound. Master the flip, learn to count integer solutions cleanly, respect the edge cases around reciprocals and unknown-sign denominators, and a whole band of "medium" inequality questions collapses into routine work — while the genuinely hard items become a matter of applying the same three or four disciplines without slipping.
 
 **Operations that preserve the inequality direction:**
 
@@ -414,7 +424,7 @@ Result: `−4 < x < 1` OR `5 < x < 10`. Two symmetric bands sitting on either si
 
 **Strategic trick — plug in numbers when the algebra blurs.** GMAT answer choices for absolute-value problems are frequently *intervals* or *counts*, which makes test-the-boundaries plugging-in extremely powerful. Suppose a problem claims the solution to `|x − 3| > 5` is `x > 8` only (a classic wrong choice that drops the negative branch). **Test a point you suspect:** try `x = −10`. Then `|−10 − 3| = |−13| = 13 > 5` is true, yet `−10 > 8` is false — so the proposed answer **misses a valid solution** and must be wrong. One well-chosen test value, especially a negative one, exposes a dropped OR-branch faster than re-deriving the algebra. Always probe with at least one number from **each** side of zero.
 
-**Strategic trick — backsolve a "how many solutions" question.** Consider: *How many integer values of x satisfy `|x − 5| + |x + 1| = 6`?* Rather than wrestling with two nested absolute values algebraically, recognize the geometry: `|x − 5| + |x + 1|` is the **total distance from x to 5 plus the distance from x to −1**. The two anchor points are −1 and 5, which are 6 apart. Any point *between* them (inclusive) has total distance exactly equal to that gap, 6; any point outside adds extra on both ends. So every x with `−1 ≤ x ≤ 5` works, giving integers −1, 0, 1, 2, 3, 4, 5 — **seven** values. Backsolving by testing x = 0 (`5 + 1 = 6` ✓) and x = 6 (`1 + 7 = 8` ✗) confirms the boundary instantly. **Sum-of-two-distances equal to the gap means "anywhere between the anchors"** — a pattern worth memorizing cold.
+**Strategic trick — backsolve a "how many solutions" question.** Consider: *How many integer values of x satisfy `|x − 5| + |x + 1| = 6`?* Rather than wrestling with two nested absolute values algebraically, read the expression as distances on the number line: `|x − 5| + |x + 1|` is the **total distance from x to 5 plus the distance from x to −1**. The two anchor points are −1 and 5, which are 6 apart. Any point *between* them (inclusive) has total distance exactly equal to that gap, 6; any point outside adds extra on both ends. So every x with `−1 ≤ x ≤ 5` works, giving integers −1, 0, 1, 2, 3, 4, 5 — **seven** values. Backsolving by testing x = 0 (`5 + 1 = 6` ✓) and x = 6 (`1 + 7 = 8` ✗) confirms the boundary instantly. **Sum-of-two-distances equal to the gap means "anywhere between the anchors"** — a pattern worth memorizing cold.
 
 **When the right-hand side can be negative — the silent edge cases.** These appear constantly, and they quietly make a problem trivial (no solution) or wide open (always true):
 
@@ -465,9 +475,19 @@ The only solution is `x = 3`. Had you trusted the algebra and reported both, you
 
 The earlier sections taught the mechanics of a *single* inequality — flip on a negative, split an absolute value into two cases. This section is about the *moves you make when you have more than one inequality on the table at once*, which is exactly where the harder Data Sufficiency and "must be true" problems live. The mechanics don't change; what changes is your discipline about which combinations are legal. Three operations carry almost all the weight: **adding same-direction inequalities to eliminate a variable**, **chaining inequalities through a shared term to squeeze a bound**, and **refusing to divide by anything whose sign you don't know.** The flip rule and the two-case split are assumed from here on — this is the layer on top.
 
-**Mental model.** Treat a set of inequalities the way you treat a system of equations, but with one permanent handicap: addition is the *only* combination that survives intact. When two inequalities point the same way you may stack them and add straight down the columns, just like elimination — `a > b` and `c > d` give `a + c > b + d`. (That much was introduced earlier under "Combining inequalities.") What you can *never* do is subtract one inequality from another or multiply two together blindly, because subtraction secretly negates a row and negating without flipping breaks the order. So your toolkit for several inequalities is short and rigid: line them up so they face the same direction, then *add* — never subtract, never multiply unless you have proven every term positive.
+**Mental model.** Think of each inequality as a comparison between two baskets. If the left basket in each pair is heavier, combining the left baskets still gives the heavier total. This is why a > b and c > d imply a + c > b + d. Taking three copies of one pair also preserves the comparison. Negating a row, in contrast, reverses its direction.
 
-**Worked example.** A bakery sells two box sizes. You are told `3p + 2q > 41` and `2p + 5q > 50`, where `p` and `q` are positive prices in dollars, and asked for a lower bound on `p + q`. The clean route is to add two same-direction inequalities so the asymmetry collapses. Add the rows straight down: `(3p + 2q) + (2p + 5q) > 41 + 50`, giving `5p + 7q > 91`. That doesn't isolate `p + q` yet, so look for a scaled combination instead. Multiply the first inequality by 3 and the second by 2 (both positive multipliers, so no flip): `9p + 6q > 123` and `4p + 10q > 100`. Adding gives `13p + 16q > 223` — still not clean. The point of the exercise is the *method*, not a tidy number: you hunt for positive multipliers that make the unwanted coefficients line up, then add. Here, to truly eliminate `q` you would scale the first by 5 and the second by 2 (`15p + 10q > 205` and `4p + 10q > 100`) and then **subtract** — which you are not allowed to do. That dead end is the whole lesson: elimination-by-subtraction, the workhorse of equation systems, is illegal for inequalities, so you can only ever *add toward* a bound, never subtract to pin one exactly.
+**Worked example.** A bakery sells two box sizes for p and q dollars. You know that 3p + 2q > 41 and 2p + 5q > 50. Must one box of each cost more than $15.50?
+
+We want a multiple of **p + q**, so the coefficients of p and q must match. In the first row, p has one extra copy. In the second, q has three extra copies. Use the first row three times to balance them.
+
+- Three times the first row: 9p + 6q > 123.
+- Add the second row: 11p + 11q > 173.
+- Divide by 11: p + q > 173/11, which is more than $15.50.
+
+So **yes**. We never needed either price separately.
+
+> **Recall check.** Do the same two conditions guarantee that p + q is more than $16? (No. A lower bound below $16 does not settle the question by itself. Find a counterexample: p = 9.75 and q = 6.25 give totals of $41.75 and $50.75. Both conditions hold, but the two boxes cost exactly $16.)
 
 **Mental model — chaining.** Inequalities are transitive: if `a < b` and `b < c`, then `a < c`. That sounds trivial until you notice the GMAT hides a variable in the middle term `b` so that two separate facts, neither of which mentions both ends, secretly bound a quantity you care about. Whenever you see a shared term sitting on the small side of one inequality and the large side of another, **stack them through that shared term** to squeeze out a new, tighter bound — `2 < x` and `x < 9` collapse to `2 < x < 9` only because `x` is the common link. Always confirm the directions agree before you chain; mismatched arrows (`a < b` and `c < b`) share a term but say nothing about how `a` and `c` compare.
 

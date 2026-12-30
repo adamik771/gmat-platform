@@ -28,6 +28,7 @@ const SECTION_LABEL: Record<string, string> = {
  * as a ReactNode prop, so markdown rendering stays on the server.
  */
 export default function GuideReaderShell({
+  fromChapter,
   section,
   title,
   description,
@@ -35,6 +36,7 @@ export default function GuideReaderShell({
   prev,
   next,
 }: {
+  fromChapter?: string
   section: string
   title: string
   description: string
@@ -58,12 +60,12 @@ export default function GuideReaderShell({
       >
         <div className="flex items-center justify-between gap-3 mb-8">
           <Link
-            href="/guides"
+            href={fromChapter ? "/chapters/"+fromChapter+"#chapter-problem-sets" : "/guides"}
             className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.22em] font-semibold transition-colors"
             style={{ color: "var(--read-text-muted)" }}
           >
             <ArrowLeft className="w-3 h-3" />
-            All guides
+            {fromChapter ? "Back to chapter review" : "All guides"}
           </Link>
           <ReaderThemeToggle theme={theme} onChange={setTheme} />
         </div>

@@ -42,7 +42,7 @@ Every log entry, whether paper or digital, should capture these fields. Don't ov
 Every mistake falls into one of five categories. Categorizing is the most important step — it tells you what kind of fix to apply.
 
 **1. Conceptual gap.** You didn't know the concept or formula. The mistake was about missing knowledge.
-- Example: couldn't recall the Pythagorean theorem for a 3D diagonal problem
+- Example: did not know that a combined average must weight each group by its size
 - Fix: study the topic. Not more drilling — actual study.
 
 **2. Careless error.** You knew the concept and the method, but made a slip in execution — arithmetic, sign error, misreading, wrong variable.

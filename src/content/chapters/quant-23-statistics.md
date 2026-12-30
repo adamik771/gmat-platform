@@ -2,7 +2,7 @@
 slug: quant-23-statistics
 title: "Statistics: Mean, Median & Standard Deviation"
 section: Quant
-estimated_minutes: 11
+estimated_minutes: 90
 prerequisites:
   - quant-22-work-rate
 summary: |
@@ -15,7 +15,7 @@ sections:
       Two quick questions before the lesson. Miss them freely; attempting first sharpens the read.
     pretest_question_ids:
       - statistics-probability-q1
-      - statistics-probability-q2
+      - statistics-probability-q21
   - id: mean-and-sum
     type: reading
     title: "Mean and sum — the one identity that unlocks half the chapter"
@@ -34,6 +34,10 @@ sections:
     check_question_ids:
       - statistics-probability-q6
       - statistics-probability-q16
+  - id: summary
+    type: summary
+    title: "What to remember"
+    check_question_ids: []
 problem_sets:
   easy:
     target_accuracy_by_score:
@@ -51,9 +55,18 @@ problem_sets:
       "685": 80
       "725": 95
     question_ids:
+      - statistics-probability-q82
+      - statistics-probability-q52
+    previous_question_ids:
       - statistics-probability-q5
       - statistics-probability-q52
 ---
+
+## @summary
+
+- Mean is total divided by count, so recover the total first whenever observations are added, removed, or changed.
+- Sort the data before finding the median and distinguish spread from center.
+- Standard deviation measures dispersion: moving values away from the mean increases it, while shifting every value equally does not.
 
 ## @mean-and-sum
 
@@ -122,19 +135,15 @@ The answer leans toward 80, not 85, because there are more boys — the larger g
 
 **Trap to watch.** *Never average two averages unless the groups are the same size.* The GMAT plants the "just average them" answer as a distractor on virtually every weighted-average question. If the groups differ in size, the true mean always lands *closer to the average of the larger group*. When you see two means and two group sizes, your reflex should be "sums, then divide" — never "add the means and halve." A second, subtler form of this trap hides in *rate* problems: a car going 40 mph out and 60 mph back does not average 50 mph, because it spends more time at the slower speed. Same disease — unequal weights (here, time) behind two averages — same cure: go back to totals (total distance over total time).
 
-**Worked example (backsolving a mean problem).** The mean of five test scores is 86. Tom's scores so far are 78, 91, and 84 on three tests, and he has two tests left. If he scores the same on both remaining tests, what must that score be?
+**Worked example.** Tom scored 78, 91 and 84 on three tests. He wants an average of exactly 86 across five equally weighted tests. If his last two scores are identical, what must each be? Half points are allowed.
 
-This is solvable directly, but it is a clean place to *name and show backsolving* — testing answer choices against the constraint — because the numbers stay friendly. Suppose the answer choices are (A) 86 (B) 88 (C) 90 (D) 92 (E) 94.
+(A) 86   (B) 88   (C) 88.5   (D) 89   (E) 90
 
-Direct path first, then we'll confirm by backsolving:
+Five scores averaging 86 must total 430. The first three add to 253, leaving 177 for the last two. Each must be **88.5, choice C**.
 
-1. Required total = 86 × 5 = 430.
-2. Known total = 78 + 91 + 84 = 253.
-3. Two remaining tests must sum to 430 − 253 = 177, so each = 177 ÷ 2 = **88.5**.
+If you tried B first, your total would be 429. The missing point is shared by two scores, so each needs another half point.
 
-Wait — 88.5 isn't listed, which tells you the trap. Re-read: the problem as posed (with these choices) would force a non-integer, so on the real test that signals either a misread or that the intended answer set differs. This is exactly why **backsolving is valuable as a check**: plug (B) 88 into the constraint — total becomes 253 + 88 + 88 = 429, mean = 429/5 = 85.8, not 86. None of the integer choices hits 86 exactly, confirming the true value is the non-integer 88.5. The lesson: backsolving doesn't just find answers, it *exposes* when a "clean" answer choice is a misread trap. When backsolving every choice misses the target, re-read the stem. As a tactic, backsolving shines when the algebra is awkward but the arithmetic of plugging in is trivial — start with choice (B) or (D), and the direction of the miss tells you which way to move.
-
-**Worked example (hard — the "replace an element" twist).** Set S has 6 numbers with mean 40. One element, currently 25, is replaced by a new value, and the new mean of the set becomes 45. What is the new value?
+**Worked example (replacing a value).** Set S has 6 numbers with mean 40. One element, currently 25, is replaced by a new value, and the new mean becomes 45. What is the new value?
 
 The set still has 6 elements — replacement, not addition — so the count is unchanged. Work in sums.
 
@@ -200,7 +209,7 @@ Answers: (1) 126. (2) 12. (3) 48 — new sum = 32 × 9 = 288; old sum = 30 × 8 
 
 ## @median-mode-ordered-sets
 
-**Median** is the middle value of an ordered set. **Mode** is the most frequent value. For small sets the GMAT cares mostly about median, with occasional mode — and it cares *enormously* about whether you can tell which statistic a question is actually asking for. Mean, median, and mode answer three different questions about the same set, and the test's favorite trap is handing you a value that's correct for the *wrong* statistic. A 700+ scorer reads the question stem twice before computing anything, because the single most common way to lose a median/mode point is to compute the right number for the wrong word.
+**Median** is the middle value of an ordered set. **Mode** is the most frequent value. For small sets the GMAT cares mostly about median, with occasional mode — and it cares *enormously* about whether you can tell which statistic a question is actually asking for. Mean, median, and mode answer three different questions about the same set, and the test's favorite trap is handing you a value that's correct for the *wrong* statistic. A top scorer reads the question stem twice before computing anything, because the single most common way to lose a median/mode point is to compute the right number for the wrong word.
 
 **Mental model.** Median is positional — it depends only on *order and count*, not on the actual magnitudes of the values away from the center. Mean is a weighted balancing point that every value tugs on. Mode is just a tally of repeats. Keep these three separate in your head and most of this section's traps disappear. A useful image: imagine the sorted values as people standing in a line by height. The median is whoever stands in the middle of the line — the test doesn't care *how* tall the tallest person is, only that they're at the end. The mean is the line's "center of mass," which the tallest person can drag far to one side. The mode is whichever height shows up on the most heads.
 
@@ -253,7 +262,7 @@ Order them a < b < 18 < d < e, sum = 100, so a + b + d = 82 (since 18 + e accoun
 
 The lesson: maximize and minimize are the *same machine run in reverse*. Maximize a target ⟹ floor everyone else; minimize a target ⟹ ceiling everyone else. Write the order first, both times.
 
-**Trap to watch.** In the median-18 problems, "median 18" with five distinct integers forces the 3rd element to *equal* 18 — but with an *even* count, the median is an *average* and need not be any actual element. If the problem had said "four distinct integers, median 18," then 18 is the average of the 2nd and 3rd, and neither of those has to be 18 (they could be 17 and 19). Confusing "the median equals an element" (odd n) with "the median is an average of two elements" (even n) is a classic 600-level error.
+**Trap to watch.** In the median-18 problems, "median 18" with five distinct integers forces the 3rd element to *equal* 18 — but with an *even* count, the median is an *average* and need not be any actual element. If the problem had said "four distinct integers, median 18," then 18 is the average of the 2nd and 3rd, and neither of those has to be 18 (they could be 17 and 19). Confusing "the median equals an element" (odd n) with "the median is an average of two elements" (even n) is a classic mid-difficulty error.
 
 > **Recall check.** Six distinct integers have median 10. Must one of the integers equal 10? (No — even count, so 10 is the *average* of the 3rd and 4th; e.g. 8 and 12 give median 10 with no element equal to 10.)
 
@@ -265,7 +274,7 @@ Consecutive even integers form an arithmetic sequence, which is symmetric about 
 
 **Median under element swaps.** If you replace the largest element with an even larger one, the median doesn't change. Replace an element *below* the median with something even smaller: median still doesn't change. Only changes that move a value **across the middle position** can shift the median. This is the engine behind a huge family of median questions, so internalize it: *the median is hostage only to the middle, not the tails.*
 
-**Worked example (hard — the subtle one that separates 700+ scorers).** Set T has 7 elements with median m. Its maximum element is increased, and it remains the maximum. What is the new median?
+**Worked example (hard — the subtle one that separates top scorers).** Set T has 7 elements with median m. Its maximum element is increased, and it remains the maximum. What is the new median?
 
 With 7 elements, the median is the 4th value in sorted order. Increasing the maximum keeps it the maximum, so the 4th-position element is untouched — the new median is still **m**. The principle: only a change that moves a value *across the middle position* can shift the median; changes confined to the tails leave it alone. The trap is feeling you need the new maximum's actual value — you don't, because the median is hostage only to the middle, not the tails.
 
@@ -318,7 +327,7 @@ Mean 10 over 4 integers ⟹ fixed sum = 40. To **maximize range = max − min**,
 
 **Worked example (minimize range — the mirror move).** Four positive integers have mean 10 and sum 40. What's the *smallest* possible range? To minimize range, make the values as equal as possible: 10, 10, 10, 10 gives range **0**. If "distinct" were required, you cluster four integers as tightly as possible around the mean while summing to 40: {8, 9, 11, 12} sums to 40 with range 4, and you cannot do better — four distinct integers span at least 3 in a perfectly consecutive run {a, a+1, a+2, a+3}, but consecutive integers sum to 4a + 6, which equals 40 only at a = 8.5 (not an integer), so you must "skip the mean" to hit the sum, forcing a gap and range 4. The disciplined move: **center the values on the mean, then nudge to satisfy the sum.** The point to carry: minimizing range = clustering; maximizing range = one survivor takes the leftover.
 
-**Pro tip (the master move for both directions).** On any "maximize/minimize range" problem: write elements in order, label them a ≤ b ≤ … ≤ e, fix the total from the mean, then for **max range** drive all-but-one to their constrained floor, and for **min range** make them as equal as the constraints permit. Apply distinctness and integer constraints *last*, as adjustments. This is the *same* seesaw logic as the maximize/minimize-an-element problems above — recognizing that one machine handles both families is itself a 700-level economy.
+**Pro tip (the master move for both directions).** On any "maximize/minimize range" problem: write elements in order, label them a ≤ b ≤ … ≤ e, fix the total from the mean, then for **max range** drive all-but-one to their constrained floor, and for **min range** make them as equal as the constraints permit. Apply distinctness and integer constraints *last*, as adjustments. This is the *same* seesaw logic as the maximize/minimize-an-element problems above — recognizing that one machine handles both families is itself a top-tier economy.
 
 **Common mistakes.**
 

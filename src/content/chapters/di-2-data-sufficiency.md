@@ -5,7 +5,7 @@ section: DI
 estimated_minutes: 55
 prerequisites: []
 summary: |
-  Data Sufficiency is a game, not a math test. You don't solve for the answer — you decide whether you *could* solve for it given the information provided. The five-answer framework is mechanical: test each statement alone, then together if needed, and pick the letter that matches the sufficiency pattern. Master the AD/BCE decision tree, learn to rephrase the question before testing statements, and you'll finish every DS question in under 2 minutes without ever doing unnecessary arithmetic.
+  Data Sufficiency asks whether the information determines a definite answer, not just what that answer is. Test each statement alone, then together if neither is sufficient alone, and pick the letter that matches the sufficiency pattern. Use the AD/BCE decision tree and rephrase the question to avoid unnecessary calculation; time needed varies by question.
 sections:
   - id: pretest
     type: pretest
@@ -57,20 +57,20 @@ sections:
 
   - id: topic-specific-patterns
     type: reading
-    title: "Topic-specific patterns — equations, inequalities, geometry, stats"
+    title: "Topic-specific patterns — equations, inequalities, ratios, stats"
     check_question_ids:
       - data-sufficiency-q17
       - data-sufficiency-q20
       - data-sufficiency-q27
 
-  - id: summary
-    type: summary
-    title: "The DS decision tree and the five highest-leverage habits"
-    check_question_ids: []
-
   - id: the-ds-method
     type: reading
     title: "The data-sufficiency method"
+    check_question_ids: []
+
+  - id: summary
+    type: summary
+    title: "The DS decision tree and the five highest-leverage habits"
     check_question_ids: []
 
 problem_sets:
@@ -88,9 +88,9 @@ problem_sets:
       - data-sufficiency-q5
       - data-sufficiency-q16
       - data-sufficiency-q59
-      - data-sufficiency-q18
+      - data-sufficiency-q101
       - data-sufficiency-q19
-      - data-sufficiency-q31
+      - data-sufficiency-q104
       - data-sufficiency-q32
       - data-sufficiency-q33
       - data-sufficiency-q34
@@ -111,16 +111,16 @@ problem_sets:
       - data-sufficiency-q92
       - data-sufficiency-q62
       - data-sufficiency-q24
-      - data-sufficiency-q25
+      - data-sufficiency-q102
       - data-sufficiency-q73
       - data-sufficiency-q64
-      - data-sufficiency-q35
+      - data-sufficiency-q105
       - data-sufficiency-q36
       - data-sufficiency-q37
       - data-sufficiency-q38
       - data-sufficiency-q39
       - data-sufficiency-q40
-      - data-sufficiency-q41
+      - data-sufficiency-q106
       - data-sufficiency-q42
   hard:
     target_accuracy_by_score:
@@ -135,18 +135,18 @@ problem_sets:
       - data-sufficiency-q14
       - data-sufficiency-q15
       - data-sufficiency-q48
-      - data-sufficiency-q29
+      - data-sufficiency-q103
       - data-sufficiency-q30
       - data-sufficiency-q43
-      - data-sufficiency-q44
+      - data-sufficiency-q107
       - data-sufficiency-q45
 ---
 
 ## @the-five-answer-framework
 
-Data Sufficiency looks different from every other question type on the GMAT. You're given a question and two statements, and asked whether the statements (individually or together) are *sufficient* to answer the question. You never have to compute the final answer — you only decide whether you *could*.
+Data Sufficiency looks different from every other question type on the GMAT. You're given a question and two statements, and asked whether the statements (individually or together) are *sufficient* to answer the question. Your goal is to establish whether the answer is determined. Calculation can help, but you can stop once sufficiency or insufficiency is proved.
 
-**Mental model.** Data Sufficiency isn't a math problem — it's a classification problem. Each statement either pins down a unique answer or it doesn't, full stop. The AD/BCE grid (statement 1 sufficient? statement 2 sufficient? together?) covers all five answer choices mechanically. Once you stop trying to *compute the answer* and start asking *can the answer be computed*, DS becomes a different game.
+**Mental model.** Separate the reasoning from the answer letter. First use the question's given information with each statement to decide whether the answer is determined. Then the AD/BCE grid (statement 1 sufficient? statement 2 sufficient? together if needed?) maps that result to one of five choices. The grid helps you organize the decision; you still need to establish what the information allows.
 
 **The five answers (always the same, in the same order):**
 
@@ -174,7 +174,7 @@ Then test Statement (2) alone. Combined results:
 | Not sufficient | Sufficient | **B** |
 | Not sufficient | Not sufficient | **C** (if together work) or **E** (if they don't) |
 
-This grid eliminates guessing. Every DS answer falls out of two binary tests.
+This grid organizes the decision; it does not replace sufficiency reasoning. Test each statement separately, using the question's given information and without importing anything from the other statement. If neither is sufficient alone, test them together: sufficient together means C; insufficient together means E.
 
 **Example.** "What is the value of x? (1) 3x + 7 = 22. (2) x is a positive integer less than 10."
 
@@ -193,7 +193,7 @@ A statement is **sufficient** if it uniquely determines the answer to the questi
 
 The most common DS mistake: students think "sufficient" means "I know the value now." It doesn't. Sufficient on a yes/no question means "the question has a definite answer" — which can be yes or no.
 
-**The "don't solve" principle.** You do not need to find x, y, or the final answer on DS. You only need to know whether you *could*. This saves massive time. A system of two independent linear equations in two unknowns is always solvable — you don't need to actually solve it on test day. The word *"independent"* is the key; see the C-trap section.
+**The "stop when you know" principle.** Once you have established whether the requested answer is uniquely determined, further calculation is unnecessary. Sometimes solving or testing values is the clearest way to establish that. For example, two linear equations in two unknowns with non-proportional coefficient pairs determine a unique pair of values; you may be able to establish sufficiency without computing the pair. Keep any restrictions in the question, such as positive integers, in view. See the C-trap section for why counting equations alone is not enough.
 
 **The order matters.** Always test statement (1) first, then (2), then together only if both are individually insufficient. Skipping to "together" too quickly is the biggest source of wrong D vs. C answers.
 
@@ -228,7 +228,7 @@ A number's square is odd if and only if the number itself is odd. Rephrase: "Is 
 
 From statement: (x + y)² = (x - y)² + 4xy = 16 + 20 = 36, so x + y = ±6. That's two possible values → **not sufficient**. But notice you didn't have to solve for x and y individually — you used the algebraic identity to get to x + y directly.
 
-**Rephrasing geometry questions.** "Is triangle ABC isosceles?" Rephrase to "Does triangle ABC have at least two equal sides, OR equivalently, at least two equal angles?" The "or equivalently" form often lets you use statements about angles instead of sides (or vice versa).
+**Rephrasing percentage questions.** "Did returns exceed 5% of the orders?" For a positive number of orders, ask instead: "Is 20 times the number of returns greater than the number of orders?" The threshold is the same. A statement giving the two counts can now answer the question directly.
 
 **Rephrasing inequality questions.** "Is x > y?" often rephrases to "Is x - y > 0?" — now statements that give you info about "x - y" (like "x² > y²" or "x + y > 0") become relevant.
 
@@ -236,7 +236,7 @@ From statement: (x + y)² = (x - y)² + 4xy = 16 + 20 = 36, so x + y = ±6. That
 
 **Example.** "What is the value of xyz?" A statement is sufficient if it uniquely determines xyz — it doesn't have to determine x, y, or z individually.
 
-> **Self-explanation prompt.** Why does rephrasing save so much time? If you can say "because the question as written often obscures what you actually need; the rephrase strips away noise and makes it obvious which statements help," you've internalized the core DS discipline. Rephrasing is where experts gain 20+ seconds per question over novices.
+> **Self-explanation prompt.** How can rephrasing reduce unnecessary work? Explain how the new wording preserves the original question while making the exact quantity or condition easier to test. Rephrasing helps only when it clarifies what must be determined; it is not a reason to change the question.
 
 ## @value-vs-yes-no
 
@@ -274,9 +274,9 @@ x² > 10 means x > √10 ≈ 3.16 OR x < -√10 ≈ -3.16. So x could be 4 (answ
 
 **Why the distinction matters.** On yes/no questions, you can often prove sufficiency faster because you only need one logical direction to nail it down. On value questions, you have to pin down a single number — a higher bar, usually requiring more work.
 
-**The "yes/no rephrase" trick.** Sometimes you can convert a value question into a yes/no and save time. "What is x?" becomes "Is x = 7?" — but this only works if you have a specific candidate. For most value questions, stick to the unique-value standard.
+**Keep the original question.** "What is x?" is not equivalent to "Is x = 7?" A statement allowing x to be either 2 or 3 answers the second question with a definite no, but leaves the first question unresolved. To establish sufficiency for a value question, show that exactly one value of the requested quantity is possible.
 
-> **Recall check.** Close your eyes. State the sufficiency standard for value DS in one sentence. Now state the sufficiency standard for yes/no DS. (Answers: value = yields exactly one number; yes/no = yields a definite yes OR a definite no.) Getting these wrong is the cause of roughly 30% of mis-answered DS questions — drilling the distinction now pays off on every question in the problem sets.
+> **Recall check.** Close your eyes. State the sufficiency standard for value DS in one sentence. Now state the sufficiency standard for yes/no DS. (Answers: value = yields exactly one number; yes/no = yields a definite yes OR a definite no.) Before testing a statement, identify which standard the original question requires.
 
 **Trap to watch.** Yes/no with a "no" answer. Statement (1) says "x = 3," question is "Is x > 5?" Some students call this insufficient because "it doesn't prove x > 5." That's wrong — it proves x is NOT > 5, which is a definite answer. Sufficient.
 
@@ -334,11 +334,11 @@ Without picking numbers, this is hard to see. With numbers, it takes 15 seconds.
 
 **The "variable in denominator" trap.** When x appears in a denominator, x ≠ 0 is an implicit constraint — don't pick 0 as a counterexample.
 
-**Trap to watch.** Students try x = 1 on *every* statement and conclude sufficiency when x = 1 works. That's not proof — just one data point. Always try at least two very different values (positive and negative, integer and fraction) before committing.
+**Trap to watch.** One example shows what is possible, not what is necessary. To prove insufficiency, find two cases that satisfy all the given conditions but answer the question differently. To prove sufficiency, explain why no permitted case can change the answer.
 
 ## @the-c-trap-and-together-analysis
 
-The **C-trap**: the most common wrong answer pattern on hard DS. Students think they need both statements when one alone is sufficient.
+Before choosing C, check two things. Did each statement fail on its own? And do the two statements actually settle the question together?
 
 **Why it happens.** Students read Statement (1), feel uncertain, then read Statement (2) which seems to fill a gap. They instinctively pick C (together sufficient). But (1) was actually sufficient alone — they just didn't fully work through it.
 
@@ -351,11 +351,11 @@ The **C-trap**: the most common wrong answer pattern on hard DS. Students think 
 
 Answer: A. Many students pick C because (2) "helps clarify" — but (1) alone nailed it.
 
-**The reverse C-trap: needing together when you think one alone suffices.**
+**When both statements still leave a choice**
 
-Systems of equations are the classic case. "What is x? (1) 2x + 3y = 14. (2) 4x + 6y = 28."
+What is x? Statement (1): 2x + 3y = 14. Statement (2): 4x + 6y = 28.
 
-Naive student sees two equations, picks C. But (2) is literally twice (1) — same equation, no new information. Together, you still have one equation in two unknowns. **E.**
+The second equation is twice the first. Both x = 4, y = 2 and x = 1, y = 4 satisfy both equations. Two different values of x are possible, so the answer is **E**.
 
 **The independence check.** Two equations in two unknowns pin down the variables only if they're *independent* — neither is a multiple of the other.
 
@@ -363,13 +363,14 @@ Two equations ax + by = c and dx + ey = f are independent if and only if ae - bd
 
 **Example.** "x + y = 7 and 2x + 2y = 14." Not independent — second is 2× first. Together, still underdetermined.
 
-**The "when does together genuinely help" checklist.** Together is meaningful when:
+**Try it before reading the solution.** A theater sold only $18 and $30 tickets for one performance. Were more than half the tickets sold at $30?
 
-1. Each statement rules out different possibilities, and together they converge on a single case.
-2. Each statement contains partial information (e.g., Statement 1 gives you x + y, Statement 2 gives you x - y — together you get both).
-3. The statements provide independent equations.
+- (1) Ticket sales totaled $1,110.
+- (2) The average price per ticket was greater than $23 and less than $25.
 
-**The "don't add info from the stem to statements" rule.** A common confusion: students include information from the question stem *only* when evaluating "together," forgetting that the stem's info is always available. The stem info applies to both (1) alone and (2) alone.
+> **Recall check.** Which statements, if any, are sufficient? (The answer is **E**. An equal split would average $24, so we need to know which side of $24 the average falls on. Dividing $1,110 by $25 and $23 puts the number of tickets between 44.4 and about 48.26. Test two counts on opposite sides of $1,110 ÷ $24 = 46.25. With 45 tickets, all at $18 would give $810. The remaining $300 requires 25 upgrades of $12 each, a majority. With 47 tickets, the base is $846 and the extra $264 requires only 22 upgrades, a minority. Both averages are between $23 and $25. Even together the statements allow both answers, so neither can suffice alone.)
+
+**Keep the stem in every test.** Use the stem with (1) alone, then start again with the stem and (2) alone. Carry the original constraints across, but do not borrow a fact from the other statement.
 
 **Example.** "If x is a positive integer, what is x? (1) x < 5. (2) x² < 10."
 
@@ -395,15 +396,16 @@ A student who's already read (2) sees Statement (1) and thinks "x is a positive 
 
 The cure: **mentally reset to "stem only" before each statement test.** Some students literally cover Statement (2) with a finger when working on Statement (1). The discipline matters more than the technique.
 
-**Trap 2: Figure-not-to-scale on geometry DS.**
+**Trap 2: Assuming two groups are the same size.**
 
-GMAT DS geometry figures are *illustrative*, not metric. The figure may show what looks like a right triangle, equal sides, parallel lines, or a square — but unless the problem text says so, none of it is given. Inferring properties from how the figure looks is a guaranteed wrong answer on hard geometry DS.
+*Example.* "Did more than half the customers renew? (1) At one branch 70% renewed, and at the other 40% renewed." All customers belong to exactly one of the two branches.
 
-*Example.* "In triangle ABC, what is the length of BC?" with a figure that looks like a right triangle at vertex A. (1) AB = 6, AC = 8.
+Averaging 70% and 40% gives 55%. But that assumes the branches have equal numbers of customers. Try two possible splits:
 
-A student who trusts the figure invokes Pythagoras: 6² + 8² = 36 + 64 = 100, so BC = 10. **Sufficient — but wrong.** Without the problem stating that angle A is 90°, BC could be anything between |8 − 6| = 2 and 6 + 8 = 14 (the triangle inequality). The figure looked right-angled, but no statement actually said so. **Insufficient.**
+- With 100 customers at each branch, 70 + 40 = 110 of 200 renew. **Yes.**
+- With 100 at the first and 300 at the second, 70 + 120 = 190 of 400 renew. **No.**
 
-The cure: **never use a property unless the problem text gives it to you in writing.** A figure is a visual aid, not a source of constraints. Build the habit of asking "is that given in the stem or only suggested by the picture?" before using any property.
+Both cases fit the statement. The answer changes, so (1) is **insufficient**. Before averaging two rates, check what each rate is a percentage of.
 
 **Trap 3: The "I solved it, so it's sufficient" reflex on value DS.**
 
@@ -417,13 +419,13 @@ The cure: **after every value-DS statement test, ask explicitly "is this the *on
 
 **The unified discipline behind all three.**
 
-Each of these traps comes from a different cognitive shortcut: importing information you shouldn't, trusting visual cues over text, or stopping at "an answer" instead of checking for uniqueness. The fix in each case is the same shape: **explicitly re-state the standard before committing to an answer.**
+Each of these traps comes from a different cognitive shortcut: importing information you shouldn't, assuming equal group sizes, or stopping at "an answer" instead of checking for uniqueness. The fix in each case is the same shape: **explicitly re-state the standard before committing to an answer.**
 
 - "Statement (1) alone" → reset to stem-only context.
-- Geometry figure → only properties given in writing are usable.
+- Combined rate → check the group sizes before averaging.
 - Value DS sufficient → exactly one value, not just *a* value.
 
-> **Self-explanation prompt.** Why is each of these three traps fundamentally a *discipline* failure rather than a *knowledge* failure? If you can say "because the algebra and geometry are usually right; what's missing is the meta-check that the rules of DS (stem-only context, text-not-figure, uniqueness for value) are being honored at each step," you've understood the actual error mode on hard DS. The knowledge isn't the bottleneck — the rule-following is.
+> **Self-explanation prompt.** What should you check before calling a statement sufficient? If you can say "I used only the stem and this statement, made no extra assumptions, and ruled out a second answer," you have a test for all three traps.
 
 ## @topic-specific-patterns
 
@@ -442,12 +444,11 @@ Each math topic has DS-specific patterns that come up repeatedly. Learning these
 - **Adding inequalities:** if a > b and c > d, then a + c > b + d. Works cleanly. *Subtracting* or *multiplying* inequalities does NOT work cleanly — signs matter.
 - **Multiplying by a variable:** if you multiply by x without knowing x's sign, you can't preserve the inequality direction. Always check whether x > 0 or x < 0.
 
-### Geometry
+### Ratios and percentages
 
-- **Similar triangles / ratios:** one ratio + one actual length usually pins down everything.
-- **Right triangles:** if you have two sides (including hypotenuse specification), Pythagorean gets the third.
-- **Regular polygons:** knowing the number of sides OR one interior angle pins down everything (since exterior angle = 360/n).
-- **Inscribed figures:** the shared dimension (diagonal, diameter) is often the key piece.
+- **Share or count?** If 3 of every 5 orders ship on time, the share is fixed at 60%. The count depends on how many orders there are.
+- **Combined rates:** try changing the relative sizes of the groups. If both groups exceed a target, their combined rate must exceed it too, even without the sizes.
+- **Changes over time:** a 20% increase followed by a 20% decrease takes 100 to 120 and then to 96. The second change uses a different base.
 
 ### Statistics
 
@@ -471,6 +472,32 @@ Each math topic has DS-specific patterns that come up repeatedly. Learning these
 Count degrees of freedom: unknowns minus independent equations. When this reaches 0, you're sufficient.
 
 > **Recall check.** Without looking: state the rule for when two linear equations in two unknowns are individually sufficient, together sufficient, or together insufficient. (Answers: individually never sufficient on their own if both have both unknowns; together sufficient if independent; together insufficient if one is a multiple of the other.) This single rule explains roughly 30% of DS answers.
+
+## @the-ds-method
+
+The earlier sections taught you what each answer choice *means* and which traps to dodge. This one is the procedure — the fixed sequence of moves you run on every DS question, in order, before you let yourself touch a statement. The AD/BCE grid, rephrasing, and the C-trap all live inside this method; here they become a single muscle-memory routine.
+
+**Mental model.** Treat a DS question like a courtroom, not a calculator. Each statement is a witness testifying in isolation, and your only verdict is "does this testimony, by itself, settle the question — yes or no?" You never call two witnesses at once until each has been examined alone. The work isn't arithmetic; it's keeping the cases separate and asking a single clean question of each.
+
+**Step 1 — push the question first.** Before you even glance at the statements, restate the prompt and pin down the *exact* fact that would answer it. This is the move most test-takers skip, and it is the one that saves the most time. If the prompt asks for one piece of a known relationship, rewrite it as the piece you actually need. (This is the rephrasing discipline from the rephrasing section, applied as the mandatory first step rather than an optional polish.) Say to yourself: "A statement is sufficient here if and only if it tells me ______." Fill that blank *now*, while the statements are still covered.
+
+**Step 2 — evaluate each statement strictly alone, with AD/BCE.** Read Statement (1) with the stem only — Statement (2) does not exist yet. If (1) is sufficient, the answer is **A or D**, so cross out B, C, and E. If (1) is not sufficient, cross out A and D. Then "wash your brain": deliberately forget everything Statement (1) told you and read Statement (2) completely fresh, again with the stem only. This reset is what the cross-contamination trap warns against; here it is a scheduled step, not an afterthought.
+
+**Step 3 — only combine if both failed alone.** This is the #1 score-killer in DS: reaching for both statements before you have judged each one by itself. If either statement was sufficient alone, "together" is irrelevant and combining can only mislead you toward a wrong C. You earn the right to combine only after you have written down "(1) alone: not sufficient" *and* "(2) alone: not sufficient."
+
+**Step 4 — stop the instant you know you *could* answer.** "Sufficient" means you can reach exactly one definite answer — not that you have computed it. One clean linear equation in one unknown is sufficient; do not solve it. A definite "no" on a yes/no question is sufficient; do not keep hunting for "yes." The moment you can see a unique answer is forced, mark sufficiency and move on. Every second spent finding the actual value is a second stolen from the rest of the section.
+
+**Worked example.** *A charity's annual budget is split among Outreach, Research, and Admin, and the three together make up the entire budget. What fraction of the budget goes to Research? (1) Outreach is 45% of the budget. (2) Admin is one-third of the combined Outreach-and-Research portion.*
+
+Step 1 — push the question. Since Outreach + Research + Admin = 100%, "What fraction is Research?" becomes "What is Outreach + Admin?" — because Research = 100% − (Outreach + Admin). So a statement is sufficient only if it pins down Outreach *and* Admin together.
+
+Step 2 — alone. Statement (1): Outreach = 45%, but Admin is still free, so Research could be anything from just above 0% to 55%. Not sufficient → cross A and D. Wash your brain. Statement (2): Admin = ⅓(Outreach + Research). That is one relationship among three unknown shares with no anchoring percentage, so Research is not pinned down. Not sufficient → cross B.
+
+Step 3 — both failed alone, so combine. Now Outreach = 45% and Admin = ⅓(45% + Research). With Outreach + Research + Admin = 100%, that is one clean equation in the single unknown Research. The moment you see "one equation, one unknown," **stop** — it is sufficient. Answer: **C**. Note what you did *not* do: you never solved for Research. (For the record it works out, but finding the number is wasted motion on the clock.)
+
+**Trap to watch.** The seductive failure is doing Step 3 in your head during Step 2 — reading Statement (1), feeling its gap, and silently letting Statement (2) fill it before you have ruled on (1) alone. That is how a true A or B masquerades as C. If you ever find yourself thinking "well, with the other statement…" while a single statement is still under examination, you have jumped a step. Back up, cover the other statement, and finish the verdict you started.
+
+> **Self-explanation prompt.** Why does pushing the question *before* reading the statements beat rephrasing it afterward? If you can say "because once I've seen the statements, my brain anchors on what they offer instead of what the question needs — pinning down the target fact first keeps me testing each statement against the real requirement rather than against whichever statement I read last," you've internalized why the method is ordered the way it is. The sequence is the skill; the algebra is incidental.
 
 ## @summary
 
@@ -508,7 +535,7 @@ Data Sufficiency is the most mechanical question type on the GMAT once you inter
 | Answer choice C when A was actually sufficient alone | C-trap — commit before reading (2) |
 | Yes/no "sufficient" requires a yes answer | No — a definite "no" is also sufficient |
 | Using Statement (2) info when testing (1) alone | Statement cross-contamination — reset to stem-only before each test |
-| Inferring "this looks like a right triangle" from a figure | Figure-not-to-scale — only text-given properties are usable |
+| Averaging two percentages without checking the group sizes | Try different group sizes and see whether the answer changes |
 | Solving a quadratic and calling it sufficient | "I solved it" reflex — two roots fail the uniqueness test on value DS |
 
 **Time-management targets.**
@@ -528,32 +555,6 @@ If you're past 2:30 on any DS question, you're almost certainly over-computing. 
 | "x² = k" for x value | Insufficient (two values) |
 | "x is an integer, x² < 20" | Often sufficient if stem constrains sign |
 | "Is n even?" with "n² even" | Sufficient — parity survives squaring |
-| "Is the triangle right?" with "a² + b² = c²" | Sufficient by converse of Pythagorean |
+| "Is the combined renewal rate over 50%?" when both groups exceed 50% | Sufficient: every weighted average of these rates exceeds 50% |
 
 Drill the 45 questions in this chapter's problem sets with the decision tree at your elbow. By the end, the AD/BCE grid should be unconscious — and your DS questions should average under 90 seconds.
-
-## @the-ds-method
-
-The earlier sections taught you what each answer choice *means* and which traps to dodge. This one is the procedure — the fixed sequence of moves you run on every DS question, in order, before you let yourself touch a statement. The AD/BCE grid, rephrasing, and the C-trap all live inside this method; here they become a single muscle-memory routine.
-
-**Mental model.** Treat a DS question like a courtroom, not a calculator. Each statement is a witness testifying in isolation, and your only verdict is "does this testimony, by itself, settle the question — yes or no?" You never call two witnesses at once until each has been examined alone. The work isn't arithmetic; it's keeping the cases separate and asking a single clean question of each.
-
-**Step 1 — push the question first.** Before you even glance at the statements, restate the prompt and pin down the *exact* fact that would answer it. This is the move most test-takers skip, and it is the one that saves the most time. If the prompt asks for one piece of a known relationship, rewrite it as the piece you actually need. (This is the rephrasing discipline from the rephrasing section, applied as the mandatory first step rather than an optional polish.) Say to yourself: "A statement is sufficient here if and only if it tells me ______." Fill that blank *now*, while the statements are still covered.
-
-**Step 2 — evaluate each statement strictly alone, with AD/BCE.** Read Statement (1) with the stem only — Statement (2) does not exist yet. If (1) is sufficient, the answer is **A or D**, so cross out B, C, and E. If (1) is not sufficient, cross out A and D. Then "wash your brain": deliberately forget everything Statement (1) told you and read Statement (2) completely fresh, again with the stem only. This reset is what the cross-contamination trap warns against; here it is a scheduled step, not an afterthought.
-
-**Step 3 — only combine if both failed alone.** This is the #1 score-killer in DS: reaching for both statements before you have judged each one by itself. If either statement was sufficient alone, "together" is irrelevant and combining can only mislead you toward a wrong C. You earn the right to combine only after you have written down "(1) alone: not sufficient" *and* "(2) alone: not sufficient."
-
-**Step 4 — stop the instant you know you *could* answer.** "Sufficient" means you can reach exactly one definite answer — not that you have computed it. One clean linear equation in one unknown is sufficient; do not solve it. A definite "no" on a yes/no question is sufficient; do not keep hunting for "yes." The moment you can see a unique answer is forced, mark sufficiency and move on. Every second spent finding the actual value is a second stolen from the rest of the section.
-
-**Worked example.** *A charity's annual budget is split among Outreach, Research, and Admin, and the three together make up the entire budget. What fraction of the budget goes to Research? (1) Outreach is 45% of the budget. (2) Admin is one-third of the combined Outreach-and-Research portion.*
-
-Step 1 — push the question. Since Outreach + Research + Admin = 100%, "What fraction is Research?" becomes "What is Outreach + Admin?" — because Research = 100% − (Outreach + Admin). So a statement is sufficient only if it pins down Outreach *and* Admin together.
-
-Step 2 — alone. Statement (1): Outreach = 45%, but Admin is still free, so Research could be anything from just above 0% to 55%. Not sufficient → cross A and D. Wash your brain. Statement (2): Admin = ⅓(Outreach + Research). That is one relationship among three unknown shares with no anchoring percentage, so Research is not pinned down. Not sufficient → cross B.
-
-Step 3 — both failed alone, so combine. Now Outreach = 45% and Admin = ⅓(45% + Research). With Outreach + Research + Admin = 100%, that is one clean equation in the single unknown Research. The moment you see "one equation, one unknown," **stop** — it is sufficient. Answer: **C**. Note what you did *not* do: you never solved for Research. (For the record it works out, but finding the number is wasted motion on the clock.)
-
-**Trap to watch.** The seductive failure is doing Step 3 in your head during Step 2 — reading Statement (1), feeling its gap, and silently letting Statement (2) fill it before you have ruled on (1) alone. That is how a true A or B masquerades as C. If you ever find yourself thinking "well, with the other statement…" while a single statement is still under examination, you have jumped a step. Back up, cover the other statement, and finish the verdict you started.
-
-> **Self-explanation prompt.** Why does pushing the question *before* reading the statements beat rephrasing it afterward? If you can say "because once I've seen the statements, my brain anchors on what they offer instead of what the question needs — pinning down the target fact first keeps me testing each statement against the real requirement rather than against whichever statement I read last," you've internalized why the method is ordered the way it is. The sequence is the skill; the algebra is incidental.

@@ -102,7 +102,7 @@ export default function ChapterRightPanel({
           className="text-[10px] font-semibold uppercase tracking-[0.22em] mb-3"
           style={{ color: "var(--read-text-faint)" }}
         >
-          Your progress
+          Reading progress
         </p>
         <div className="flex items-baseline gap-2 mb-3">
           <span
@@ -187,7 +187,7 @@ export default function ChapterRightPanel({
             className="font-medium leading-snug"
             style={{ color: "var(--read-text)" }}
           >
-            Try the graded problem sets
+            Open chapter review
           </p>
           <div
             className="flex items-center gap-1.5 mt-3 text-[11px] uppercase tracking-[0.2em] font-semibold"

@@ -1,17 +1,29 @@
 import Link from "next/link"
-import ReactMarkdown from "react-markdown"
+import { getPublicInventory } from "@/components/marketing/content-inventory"
+import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import rehypeCaretSup from "@/lib/rehype-caret-sup"
 import {
   ArrowRight,
-  BookOpen,
   Lock,
   ShieldCheck,
   Sparkles,
 } from "lucide-react"
-import { getChapterBySlug, type ParsedChapter } from "@/lib/content"
-import { PAYWALL_ENABLED } from "@/lib/entitlements"
+import { getChapterBySlug, getQuestionsByIds, type ParsedChapter } from "@/lib/content"
+import { transformChapterPrompts } from "@/lib/recall-reveal"
+import { renderChapterAnswer } from "@/components/shared/ChapterAnswer"
+import SampleQuestion from "@/app/(marketing)/sample-chapter/SampleQuestion"
+import styles from "@/app/(marketing)/sample-chapter/SampleChapter.module.css"
+import { PAYWALL_ENABLED, TRIAL_DAYS } from "@/lib/entitlements"
 import { notFound } from "next/navigation"
+
+const sampleMarkdownComponents: Components = {
+  table: ({ children }) => (
+    <div className={styles.tableScroll} role="region" aria-label="Scrollable table" tabIndex={0}>
+      <table>{children}</table>
+    </div>
+  ),
+}
 
 export interface SiblingSample {
   /** Where the sibling sample lives (e.g. "/sample-chapter/quant"). */
@@ -52,6 +64,7 @@ export default function SampleChapterRenderer({
 }: SampleChapterRendererProps) {
   const chapter: ParsedChapter | null = getChapterBySlug(chapterSlug)
   if (!chapter) notFound()
+  const inventory = getPublicInventory()
 
   const publicSections = chapter.sections.filter((s) =>
     publicSectionIds.includes(s.id),
@@ -66,85 +79,64 @@ export default function SampleChapterRenderer({
     (acc, set) => acc + set.questionIds.length,
     0,
   )
+  const sampleQuestion = getQuestionsByIds(publicSections.flatMap((s) => s.checkQuestionIds))
+    .find((q) => !q.twoPartColumns && !q.chartSpec && q.correctAnswer >= 0 && q.correctAnswer < q.options.length)
+  const readingMinutes = Math.max(1, Math.ceil(publicSections.reduce((sum, s) => sum + s.body.split(/\s+/).length, 0) / 200))
+  const markdown = (body: string, key?: number) => <ReactMarkdown key={key} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]} components={sampleMarkdownComponents}>{body}</ReactMarkdown>
 
   return (
-    <div style={{ backgroundColor: "#0A0A0A" }}>
+    <div className="public-sample-reader font-sans" style={{ backgroundColor: "var(--public-bg,#0A0A0A)" }}>
       {/* Sample banner */}
       <div
-        className="border-b border-white/[0.06]"
-        style={{ backgroundColor: "#0D0D0D" }}
+        className="border-b border-[var(--public-line,rgba(255,255,255,0.06))]"
+        style={{ backgroundColor: "var(--public-surface,#0D0D0D)" }}
       >
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3 flex-wrap">
-          <div
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.18em]"
-            style={{
-              backgroundColor: "rgba(201,168,76,0.1)",
-              color: "#C9A84C",
-            }}
-          >
-            <BookOpen className="w-3 h-3" />
-            Sample chapter · {sectionLabel}
-          </div>
-          <p className="text-[12px] text-[#888888] leading-snug">
-            Two full readings from the {chapter.title} chapter. No signup
-            required.
-            {siblings.length > 0 && (
-              <>
-                {" "}
-                {siblings.map((s, i) => (
-                  <span key={s.href}>
-                    {i === 0 ? "Try the " : i === siblings.length - 1 ? " or " : ", "}
-                    <Link
-                      href={s.href}
-                      className="hover:underline"
-                      style={{ color: "#C9A84C" }}
-                    >
-                      {s.sectionLabel} sample ({s.chapterLabel})
-                    </Link>
-                  </span>
-                ))}{" "}
-                instead.
-              </>
-            )}
-          </p>
+        <div className={styles.samples}>
+          <p className={styles.note}>Sample lessons / No signup required</p>
+          <nav aria-label="Sample lesson subjects" className={styles.switcher}>
+            {[{ href: "/sample-chapter/quant", label: "Quant" }, { href: "/sample-chapter", label: "Verbal" }, { href: "/sample-chapter/data-insights", label: "Data Insights" }].map((sample) => (
+              <Link key={sample.href} href={sample.href} aria-current={sample.label === sectionLabel ? "page" : undefined}>{sample.label}</Link>
+            ))}
+          </nav>
         </div>
       </div>
 
-      <article className="max-w-3xl mx-auto px-4 sm:px-6 pt-12 pb-20">
+      <article className="max-w-[760px] mx-auto px-5 sm:px-6 pt-8 pb-16">
         <header className="mb-10">
-          <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-[#888888] mb-4">
+          <div className="flex flex-wrap items-center gap-3 text-[13px] text-[color:var(--public-muted,#B9B7AE)] mb-4">
             <span
               className="px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-[0.15em]"
               style={{
                 backgroundColor:
                   chapter.section === "Quant"
-                    ? "rgba(201,168,76,0.12)"
+                    ? "var(--public-tint,rgba(201,168,76,0.12))"
                     : chapter.section === "Verbal"
                       ? "rgba(62,207,142,0.12)"
                       : "rgba(111,181,246,0.12)",
                 color:
                   chapter.section === "Quant"
-                    ? "#C9A84C"
+                    ? "var(--public-accent,#C9A84C)"
                     : chapter.section === "Verbal"
-                      ? "#3ECF8E"
-                      : "#6FB5F6",
+                      ? "var(--public-success,#3ECF8E)"
+                      : "var(--public-accent,#6FB5F6)",
               }}
             >
               {chapter.section}
             </span>
-            <span className="text-[#444444]">·</span>
+            <span className="text-[color:var(--public-muted,#444444)]">·</span>
             <span>Chapter</span>
-            <span className="text-[#444444]">·</span>
-            <span>{chapter.estimatedPages} pages</span>
+            <span className="text-[color:var(--public-muted,#444444)]">·</span>
+            <span>About {readingMinutes} min for this sample</span>
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-5">
-            {chapter.title}
+          <h1 className="text-4xl sm:text-5xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-normal leading-[1.15] mb-5">
+            {chapter.title.replaceAll(" & ", " and ")}
           </h1>
           {chapter.summary && (
-            <p className="text-[18px] text-[#C0C0C0] leading-[1.55]">
+            <p className="text-[18px] text-[color:var(--public-body,#C0C0C0)] leading-[1.55]">
               {chapter.summary}
             </p>
           )}
+          {sampleQuestion && <a href="#sample-question" className={`${styles.action} mt-5`}>Try a question<ArrowRight size={16} aria-hidden /></a>}
         </header>
 
         <div className="prose-zk space-y-12">
@@ -158,31 +150,34 @@ export default function SampleChapterRenderer({
               <section key={section.id}>
                 <div className="flex items-baseline gap-3 mb-3 flex-wrap">
                   <span
-                    className="font-display text-[10px] font-semibold uppercase tracking-[0.22em]"
-                    style={{ color: "#C9A84C" }}
+                    className="text-[10px] font-semibold uppercase tracking-normal"
+                    style={{ color: "var(--public-accent,#C9A84C)" }}
                   >
                     Section {fullIdx + 1} of {chapter.sections.length}
                   </span>
-                  <span className="text-[11px] text-[#555555]">Reading</span>
+                  <span className="text-[11px] text-[color:var(--public-muted,#555555)]">Reading</span>
                   {idx === 0 && publicSections.length > 1 && (
-                    <span className="text-[11px] text-[#666666] ml-auto">
+                    <span className="text-[11px] text-[color:var(--public-muted,#666666)] ml-auto">
                       Two readings shown
                     </span>
                   )}
                 </div>
-                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F0F0F0] tracking-tight leading-tight mb-5">
+                <h2 className="text-2xl sm:text-3xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-normal leading-tight mb-5">
                   {section.title}
                 </h2>
                 {section.intro && (
-                  <div className="text-[#888888] italic mb-5">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]}>
+                  <div className="text-[color:var(--public-muted,#888888)] italic mb-5">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]} components={sampleMarkdownComponents}>
                       {section.intro}
                     </ReactMarkdown>
                   </div>
                 )}
                 <div>
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]}>
-                    {section.body}
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]} components={{
+                    ...sampleMarkdownComponents,
+                    p: ({ children }) => renderChapterAnswer(children) ?? <p>{children}</p>,
+                  }}>
+                    {transformChapterPrompts(section.body)}
                   </ReactMarkdown>
                 </div>
               </section>
@@ -190,17 +185,25 @@ export default function SampleChapterRenderer({
           })}
         </div>
 
+        {sampleQuestion && <SampleQuestion
+          key={sampleQuestion.id}
+          prompt={<>{sampleQuestion.context && markdown(sampleQuestion.context)}{markdown(sampleQuestion.prompt)}</>}
+          options={sampleQuestion.options.map(markdown)}
+          correctAnswer={sampleQuestion.correctAnswer}
+          explanation={markdown(sampleQuestion.explanation)}
+        />}
+
         {/* Locked sections */}
         <div className="mt-16">
           <div className="flex items-baseline gap-3 mb-5">
             <span
-              className="font-display text-[10px] font-semibold uppercase tracking-[0.22em]"
-              style={{ color: "#C9A84C" }}
+              className="text-[10px] font-semibold uppercase tracking-normal"
+              style={{ color: "var(--public-accent,#C9A84C)" }}
             >
               The rest of this chapter
             </span>
           </div>
-          <p className="text-[14px] text-[#C0C0C0] leading-relaxed mb-6 max-w-xl">
+          <p className="text-[14px] text-[color:var(--public-body,#C0C0C0)] leading-relaxed mb-6 max-w-xl">
             {lockedSections.length} more reading sections, two pre-test
             questions, and {totalProblems} graded practice questions across
             three difficulty tiers — all included with the platform.
@@ -209,16 +212,16 @@ export default function SampleChapterRenderer({
             {lockedSections.map((section) => (
               <div
                 key={section.id}
-                className="flex items-center gap-3 p-3.5 rounded-xl border border-white/[0.06] bg-[#0D0D0D]"
+                className="flex items-center gap-3 p-3.5 rounded-xl border border-[var(--public-line,rgba(255,255,255,0.06))] bg-[var(--public-surface,#0D0D0D)]"
               >
                 <Lock
                   className="w-4 h-4 flex-shrink-0"
-                  style={{ color: "#555555" }}
+                  style={{ color: "var(--public-muted,#555555)" }}
                 />
-                <span className="text-[14px] text-[#C0C0C0] flex-1">
+                <span className="text-[14px] text-[color:var(--public-body,#C0C0C0)] flex-1">
                   {section.title}
                 </span>
-                <span className="text-[10px] uppercase tracking-[0.15em] text-[#555555]">
+                <span className="text-[10px] uppercase tracking-[0.15em] text-[color:var(--public-muted,#555555)]">
                   Reading
                 </span>
               </div>
@@ -226,21 +229,21 @@ export default function SampleChapterRenderer({
             <div
               className="flex items-center gap-3 p-3.5 rounded-xl border"
               style={{
-                borderColor: "rgba(201,168,76,0.2)",
-                backgroundColor: "rgba(201,168,76,0.04)",
+                borderColor: "var(--public-accent-line,rgba(201,168,76,0.2))",
+                backgroundColor: "var(--public-tint,rgba(201,168,76,0.04))",
               }}
             >
               <Sparkles
                 className="w-4 h-4 flex-shrink-0"
-                style={{ color: "#C9A84C" }}
+                style={{ color: "var(--public-accent,#C9A84C)" }}
               />
-              <span className="text-[14px] text-[#F0F0F0] flex-1 font-semibold">
+              <span className="text-[14px] text-[color:var(--public-ink,#F0F0F0)] flex-1 font-semibold">
                 {totalProblems} graded practice questions across easy /
                 medium / hard tiers
               </span>
               <span
                 className="text-[10px] uppercase tracking-[0.15em]"
-                style={{ color: "#C9A84C" }}
+                style={{ color: "var(--public-accent,#C9A84C)" }}
               >
                 Question bank
               </span>
@@ -252,49 +255,47 @@ export default function SampleChapterRenderer({
         <div
           className="mt-16 p-7 sm:p-9 rounded-2xl border overflow-hidden relative"
           style={{
-            borderColor: "rgba(201,168,76,0.28)",
-            backgroundColor: "#111111",
+            borderColor: "var(--public-accent-line,rgba(201,168,76,0.28))",
+            backgroundColor: "var(--public-surface,#111111)",
             boxShadow:
-              "0 0 80px rgba(201,168,76,0.1), inset 0 1px 0 rgba(255,255,255,0.04)",
+              "0 0 80px var(--public-tint,rgba(201,168,76,0.1)), inset 0 1px 0 var(--public-line,rgba(255,255,255,0.04))",
           }}
         >
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                "radial-gradient(ellipse 70% 80% at 100% 0%, rgba(201,168,76,0.08) 0%, transparent 60%)",
+                "radial-gradient(ellipse 70% 80% at 100% 0%, var(--public-tint,rgba(201,168,76,0.08)) 0%, transparent 60%)",
             }}
             aria-hidden
           />
           <div className="relative">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-[#C9A84C] font-semibold mb-2">
-              What you just read is one of more than fifty chapters
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--public-accent,#C9A84C)] font-semibold mb-2">
+              Explore the full curriculum
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.1] mb-4">
-              The full curriculum is{" "}
+            <h2 className="text-2xl sm:text-3xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-normal leading-[1.2] mb-4">
+              The full curriculum includes{" "}
               <span
-                className="font-display-italic"
-                style={{ color: "#C9A84C" }}
+                style={{ color: "var(--public-accent,#C9A84C)" }}
               >
-                50+ chapters
-              </span>{" "}
-              like this one.
+                {inventory.chapters} interactive chapters
+              </span>.
             </h2>
-            <p className="text-[15px] text-[#C0C0C0] leading-relaxed max-w-xl mb-6">
+            <p className="text-[15px] text-[color:var(--public-body,#C0C0C0)] leading-relaxed max-w-xl mb-6">
               Plus the adaptive study plan, the error log with six-tag
               taxonomy, the spaced review queue, and the full question bank
               tagged by topic and difficulty.{" "}
               {PAYWALL_ENABLED
                 ? "Free to start; full access on every paid plan."
-                : "Full access, free while in beta — no card required."}
+                : "Full access free for 7 days — no card required."}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/signup"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-200 hover:opacity-90 hover:scale-[1.02]"
-                style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
+                style={{ backgroundColor: "var(--public-action,#C9A84C)", color: "var(--public-on-accent,#0A0A0A)" }}
               >
-                Start Free
+                Start {TRIAL_DAYS}-day trial
                 <ArrowRight className="w-4 h-4" />
               </Link>
               {siblings.map((s) => (
@@ -303,9 +304,9 @@ export default function SampleChapterRenderer({
                   href={s.href}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold border transition-all duration-200"
                   style={{
-                    borderColor: "rgba(201,168,76,0.32)",
-                    color: "#C9A84C",
-                    backgroundColor: "rgba(201,168,76,0.04)",
+                    borderColor: "var(--public-accent-line,rgba(201,168,76,0.32))",
+                    color: "var(--public-accent,#C9A84C)",
+                    backgroundColor: "var(--public-tint,rgba(201,168,76,0.04))",
                   }}
                 >
                   Try the {s.sectionLabel} sample
@@ -313,85 +314,85 @@ export default function SampleChapterRenderer({
               ))}
               <Link
                 href="/signup"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold border border-white/[0.1] text-[#C0C0C0] hover:border-white/[0.18] hover:text-[#F0F0F0] transition-all duration-200"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold border border-[var(--public-line,rgba(255,255,255,0.1))] text-[color:var(--public-body,#C0C0C0)] hover:border-[var(--public-line,rgba(255,255,255,0.18))] hover:text-[color:var(--public-ink,#F0F0F0)] transition-all duration-200"
               >
                 Create a free account
               </Link>
             </div>
-            <div className="flex items-center gap-2 mt-5 text-[12px] text-[#888888]">
+            <div className="flex items-center gap-2 mt-5 text-[12px] text-[color:var(--public-muted,#888888)]">
               <ShieldCheck
                 className="w-3.5 h-3.5"
-                style={{ color: "#3ECF8E" }}
+                style={{ color: "var(--public-success,#3ECF8E)" }}
               />
               {PAYWALL_ENABLED
                 ? "No card required to start. 14-day money-back guarantee on self-study plans."
-                : "No card required. Free while in beta. 14-day money-back on paid self-study tiers."}
+                : "No card required. Free 7-day full-access trial. 14-day money-back on paid self-study tiers."}
             </div>
           </div>
         </div>
       </article>
 
       <style>{`
-        .prose-zk { color: #C0C0C0; font-size: 17px; line-height: 1.75; }
-        .prose-zk p { color: #C0C0C0; margin-bottom: 1em; }
-        .prose-zk strong { color: #F0F0F0; font-weight: 600; }
-        .prose-zk em { color: #E8E8E8; font-style: italic; }
-        .prose-zk h3 {
-          font-family: var(--font-display, serif);
-          color: #F0F0F0;
+        .public-sample-reader .prose-zk { color: var(--public-body,#C0C0C0); font-size: 17px; line-height: 1.75; }
+        .public-sample-reader .prose-zk p { color: var(--public-body,#C0C0C0); margin-bottom: 1em; }
+        .public-sample-reader .prose-zk strong { color: var(--public-ink,#F0F0F0); font-weight: 600; }
+        .public-sample-reader .prose-zk em { color: var(--public-ink,#E8E8E8); font-style: italic; }
+        .public-sample-reader .prose-zk h3 {
+          font-family: inherit;
+          color: var(--public-ink,#F0F0F0);
           font-size: 22px;
           font-weight: 600;
           margin-top: 2.4em;
           margin-bottom: 0.6em;
-          letter-spacing: -0.01em;
+          letter-spacing: 0;
           line-height: 1.3;
         }
-        .prose-zk h4 {
-          color: #F0F0F0;
+        .public-sample-reader .prose-zk h4 {
+          color: var(--public-ink,#F0F0F0);
           font-size: 16px;
           font-weight: 600;
           margin-top: 1.6em;
           margin-bottom: 0.4em;
         }
-        .prose-zk ol, .prose-zk ul { padding-left: 22px; margin-bottom: 1em; }
-        .prose-zk ol > li, .prose-zk ul > li { margin-bottom: 8px; }
-        .prose-zk a { color: #C9A84C; text-decoration: underline; }
-        .prose-zk blockquote {
+        .public-sample-reader .prose-zk ol, .public-sample-reader .prose-zk ul { padding-left: 22px; margin-bottom: 1em; }
+        .public-sample-reader .prose-zk ol > li, .public-sample-reader .prose-zk ul > li { margin-bottom: 8px; }
+        .public-sample-reader .prose-zk a { color: var(--public-accent,#C9A84C); text-decoration: underline; }
+        .public-sample-reader .prose-zk blockquote {
           margin: 1.5em 0;
           padding: 1em 1.25em;
-          border-left: 2px solid rgba(201,168,76,0.5);
-          background-color: rgba(201,168,76,0.04);
+          border-left: 2px solid var(--public-accent-line,rgba(201,168,76,0.5));
+          background-color: var(--public-tint,rgba(201,168,76,0.04));
           border-radius: 0 8px 8px 0;
-          color: #D8D8D8;
+          color: var(--public-ink,#D8D8D8);
         }
-        .prose-zk blockquote p { margin-bottom: 0; }
-        .prose-zk blockquote strong { color: #C9A84C; }
-        .prose-zk table {
+        .public-sample-reader .prose-zk blockquote p { margin-bottom: 0; }
+        .public-sample-reader .prose-zk blockquote strong { color: var(--public-accent,#C9A84C); }
+        .public-sample-reader .prose-zk table {
           width: 100%;
           border-collapse: collapse;
           margin: 1.5em 0;
           font-size: 14px;
         }
-        .prose-zk th, .prose-zk td {
+        .public-sample-reader .prose-zk th, .public-sample-reader .prose-zk td {
           padding: 8px 12px;
-          border: 1px solid rgba(255,255,255,0.06);
+          border: 1px solid var(--public-line,rgba(255,255,255,0.06));
           text-align: left;
         }
-        .prose-zk th {
-          background-color: #0F0F0F;
-          color: #C9A84C;
+        .public-sample-reader .prose-zk th {
+          background-color: var(--public-surface,#0F0F0F);
+          color: var(--public-accent,#C9A84C);
           font-weight: 600;
           text-transform: uppercase;
           font-size: 11px;
           letter-spacing: 0.1em;
         }
-        .prose-zk td { color: #C0C0C0; }
-        .prose-zk code {
-          background-color: rgba(255,255,255,0.05);
+        .public-sample-reader .prose-zk td { color: var(--public-body,#C0C0C0); }
+        .public-sample-reader .prose-zk code {
+          background-color: var(--public-line,rgba(255,255,255,0.05));
           padding: 2px 6px;
           border-radius: 4px;
           font-size: 0.9em;
-          color: #E8C97A;
+          color: var(--public-accent,#E8C97A);
         }
       `}</style>
     </div>

@@ -29,34 +29,22 @@ The correct answer is C.
 **takeaway:** When the stem asks for a single value and the choices are sorted numbers, test C first — one substitution either confirms the answer or tells you which half to discard.
 **related_reading:** quant-01-backsolving
 
----
-
-## Q2
+## Q54
 **difficulty:** Medium
 **type:** Problem Solving
 **topic:** Backsolving
 
-A rectangular garden is 4 meters longer than it is wide, and its area is 96 square meters. What is the width of the garden, in meters?
+A store sold 30 tickets at either $8 or $13 each. It collected $315 in total. How many $13 tickets did the store sell?
 
-- A) 6
-- B) 7
-- C) 8
-- D) 9
-- E) 10
+- A) 9
+- B) 12
+- C) 15
+- D) 18
+- E) 21
 
 **answer:** C
-**fastest_path:** Plug each width into "width times (width + 4)" and look for the product 96 — no quadratic required.
-**explanation:** The algebraic route is w(w + 4) = 96, which expands to a quadratic. Backsolving skips all of it: each choice is a candidate width, and the length is just width + 4, so you only multiply.
-
-Test the median choice (C), width = 8: length = 8 + 4 = 12, and 8 times 12 = 96. Exact match on the first test.
-
-Had C come out too small, you would move up to D or E; too big, down to A or B.
-
-The correct answer is C.
-**common_trap:** Setting up w^2 + 4w - 96 = 0 and mis-factoring under time pressure. The choices hand you the answer to verify directly.
-**takeaway:** A quadratic word problem with numeric choices is prime backsolving territory — never factor when you can multiply a given number.
-**hint_nudge:** You do not need to solve the quadratic. The choices are candidate widths.
-**hint_strategy:** For each width w, the length is w + 4. Multiply and compare to 96.
+**explanation:** Try the middle choice, 15. That leaves 15 tickets at $8. Each pair brings in $21, so 15 pairs bring in 15 × $21 = $315. That matches exactly. Each extra $13 ticket in place of an $8 ticket would increase revenue by $5, so only 15 can work.
+**common_trap:** A trial value fixes both counts. Subtract it from the total before calculating revenue.
 **related_reading:** quant-01-backsolving
 
 ---
@@ -282,7 +270,7 @@ The correct answer is D.
 ---
 
 ## Q11
-**difficulty:** Hard
+**difficulty:** Medium
 **type:** Problem Solving
 **topic:** Backsolving
 
@@ -882,7 +870,7 @@ The correct answer is C.
 ---
 
 ## Q28
-**difficulty:** Advanced
+**difficulty:** Hard
 **type:** Problem Solving
 **topic:** Backsolving
 
@@ -1231,21 +1219,22 @@ After a 20 percent discount, a backpack sells for 60 dollars. What was the origi
 
 ---
 
-## Q45
+## Q55
 **difficulty:** Medium
 **type:** Problem Solving
 **topic:** Backsolving
 
-A rectangular field is 5 meters longer than it is wide, and its area is 126 square meters. What is the width of the field, in meters?
+A team planned to review 240 files at a constant daily rate. By reviewing 4 more files per day than planned, it finished 5 days early. How many days did the review actually take?
 
-- A) 9
-- B) 10
-- C) 11
-- D) 12
-- E) 13
+- A) 15
+- B) 16
+- C) 20
+- D) 24
+- E) 30
 
 **answer:** A
-**explanation:** The algebraic route is w(w + 5) = 126, a quadratic, but backsolving skips it: each choice is a candidate width and the length is just width + 5, so you only multiply. Testing choice A, width = 9: the length is 9 + 5 = 14, and 9 times 14 = 126, an exact match. Had A come out too small you would move up the list, but the median is not always the answer, and here the smallest choice lands it directly because the product grows quickly with width.
+**explanation:** Start with 20 actual days. The plan would have been 25 days, giving rates of 12 and 9.6. The gap is only 2.4 files per day. A fixed five-day difference creates a bigger rate gap when the durations are shorter. At 16 days the gap is 15 - 240/21, still less than 4. At 15 days, the rates are 240/15 = 16 and 240/20 = 12. The gap is exactly 4.
+**common_trap:** The planned duration is five days longer than the answer choice, not shorter.
 **related_reading:** quant-01-backsolving
 
 ---
@@ -1293,7 +1282,7 @@ A jar contains 30 coins, all of which are dimes (10 cents) and quarters (25 cent
 **type:** Problem Solving
 **topic:** Backsolving
 
-A mother is currently five times as old as her daughter. In 6 years, the mother will be three times as old as her daughter will be then. How old is the mother now?
+A mother is currently three times as old as her daughter. In 10 years, the mother will be twice as old as her daughter will be then. How old is the mother now?
 
 - A) 25
 - B) 30
@@ -1302,7 +1291,7 @@ A mother is currently five times as old as her daughter. In 6 years, the mother 
 - E) 45
 
 **answer:** B
-**explanation:** Each choice is the mother's current age, and since she is five times her daughter's age, the daughter's age is that choice divided by 5. Testing choice B, mother = 30: the daughter is 6 now, so in 6 years the mother is 36 and the daughter is 12, and 36 is exactly three times 12. Both conditions hold, and checking the plain-English future condition against concrete ages avoids the classic mistranslation that forgets the daughter also ages six years.
+**explanation:** Each choice is the mother's current age, and since she is three times her daughter's age, the daughter's age is that choice divided by 3. Testing choice B, mother = 30: the daughter is 10 now, so in 10 years the mother is 40 and the daughter is 20, and 40 is exactly twice 20. Both conditions hold, and several wrong choices announce themselves immediately because dividing by 3 gives a non-integer current age for the daughter. Checking the plain-English future condition against concrete ages avoids the classic mistranslation that forgets the daughter also ages ten years.
 **related_reading:** quant-01-backsolving
 
 ---
@@ -1312,7 +1301,7 @@ A mother is currently five times as old as her daughter. In 6 years, the mother 
 **type:** Problem Solving
 **topic:** Backsolving
 
-Service X charges a one-time setup fee of 36 dollars plus 3 dollars per month. Service Y charges no setup fee and 9 dollars per month. After how many months is the total amount paid to Service X equal to the total amount paid to Service Y?
+A gym charges a one-time enrollment fee of 42 dollars plus 5 dollars per visit. A drop-in studio charges no enrollment fee and 12 dollars per visit. After how many visits is the total amount paid to the gym equal to the total amount paid to the studio?
 
 - A) 2
 - B) 3
@@ -1321,13 +1310,13 @@ Service X charges a one-time setup fee of 36 dollars plus 3 dollars per month. S
 - E) 6
 
 **answer:** E
-**explanation:** Each choice is a candidate number of months; Service X's total is the flat 36 plus 3 per month, and Service Y's total is 9 per month, so compute both and compare. Testing choice E, m = 6: Service X costs 36 + 3(6) = 54, and Service Y costs 9(6) = 54, so the totals are equal. The setup fee is paid once rather than monthly, and the gap between the two totals shrinks by 6 dollars each month, so exactly one month count balances them.
+**explanation:** Each choice is a candidate number of visits; the gym's total is the flat 42 plus 5 per visit, and the studio's total is 12 per visit, so compute both and compare. Testing choice E, v = 6: the gym costs 42 + 5(6) = 72, and the studio costs 12(6) = 72, so the totals are equal. The enrollment fee is paid once rather than per visit, and the gap between the two totals shrinks by 7 dollars each visit, so exactly one visit count balances them.
 **related_reading:** quant-01-backsolving
 
 ---
 
 ## Q50
-**difficulty:** Hard
+**difficulty:** Medium
 **type:** Data Sufficiency
 **topic:** Backsolving
 
@@ -1388,6 +1377,40 @@ If n is a positive integer, what is the value of n?
 
 **answer:** C
 **explanation:** The question asks for a single value of n, so a statement is sufficient only if it isolates exactly one value. Statement (1) factors as (n - 2)(n - 3) = 0, allowing n = 2 or n = 3, two values, so it is not sufficient alone. Statement (2) says n is even, which permits infinitely many positive integers, so it is not sufficient alone. Combining them, n must be a root of the quadratic and even, which leaves only n = 2 since 3 is odd, so both statements together are sufficient and the answer is C.
+**related_reading:** quant-01-backsolving
+
+---
+
+## Q53
+**difficulty:** Hard
+**type:** Problem Solving
+**topic:** Backsolving
+
+A theater sold 240 tickets consisting only of adult, student, and balcony tickets. Adult tickets cost $18, student tickets cost $12, and balcony tickets cost $9. The theater sold twice as many student tickets as balcony tickets and collected $3,270 in total. How many adult tickets did the theater sell?
+
+- A) 70
+- B) 80
+- C) 90
+- D) 100
+- E) 110
+
+**answer:** C
+**fastest_path:** Backsolve the middle choice. If 90 tickets were adult tickets, the remaining 150 split in a 2:1 student-to-balcony ratio, giving 100 student and 50 balcony tickets. Revenue is 18(90) + 12(100) + 9(50) = 3,270.
+**common_trap:** The 2:1 ratio applies only to student and balcony tickets, so first subtract the proposed adult count from 240 and then divide the remainder into three ratio parts.
+**takeaway:** When choices represent one category and the remaining categories have a fixed ratio, each choice determines the complete allocation and can be checked directly.
+**explanation:** Each answer choice gives a possible number of adult tickets. Once that number is chosen, the remaining tickets must be divided between student and balcony tickets in the ratio 2:1.
+
+Start with the middle choice, 90 adult tickets. That leaves 240 - 90 = 150 tickets for students and balcony customers. Because the student-to-balcony ratio is 2:1, the 150 tickets divide into three equal parts of 50: 100 student tickets and 50 balcony tickets.
+
+The resulting revenue is
+
+18(90) + 12(100) + 9(50) = 1,620 + 1,200 + 450 = 3,270.
+
+This matches the stated total exactly, so 90 adult tickets satisfies every constraint.
+
+For uniqueness, increasing the adult count by 10 reduces the combined student-and-balcony count by 10. Under the 2:1 ratio, that substitution raises total revenue, because adult tickets cost more than either other ticket type. Therefore only one listed adult count can produce $3,270.
+
+The correct answer is C.
 **related_reading:** quant-01-backsolving
 
 ---

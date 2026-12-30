@@ -1,32 +1,29 @@
 import type { Metadata } from "next"
+import Image from "next/image"
 import Link from "next/link"
-import {
-  ArrowRight,
-  BookOpen,
-  Target,
-  ClipboardList,
-  BarChart3,
-  AlertCircle,
-  Users,
-} from "lucide-react"
-import SectionWrapper from "@/components/shared/SectionWrapper"
-import { getAllChapters, getContentStats } from "@/lib/content"
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
+import { ArrowRight, ArrowUpRight } from "lucide-react"
+import { getAllChapters, getQuestionsByIds } from "@/lib/content"
+import { getPublicInventory } from "@/components/marketing/content-inventory"
+import { TRIAL_DAYS } from "@/lib/entitlements"
+import rehypeCaretSup from "@/lib/rehype-caret-sup"
+import SampleQuestion from "../sample-chapter/SampleQuestion"
+import CourseSamples from "./CourseSamples"
 import CurriculumTopics from "./CurriculumTopics"
+import styles from "./Course.module.css"
+import quantLessonPreview from "../../../../public/images/home/quant-lesson.jpg"
 
 export const metadata: Metadata = {
   title: "Course",
   alternates: { canonical: "/course" },
-  description:
-    "A complete GMAT prep system. One guided path through 50+ chapters.",
+  description: "A guided GMAT curriculum across Quant, Verbal, and Data Insights, with supporting readings and practice.",
 }
 
-// The guided path, phase by phase. Each phase lists the slugs of a few
-// representative chapters; their display titles are derived from the real
-// curriculum at render time so this section can never drift from the
-// product (CHAPTER_PATH_ORDER in src/lib/content.ts is the actual order).
 const PHASES: Array<{
   num: string
   title: string
+  navTitle: string
   sections: string
   description: string
   exampleSlugs: string[]
@@ -34,9 +31,10 @@ const PHASES: Array<{
   {
     num: "01",
     title: "Foundations first",
+    navTitle: "Foundations",
     sections: "Quant · Verbal · DI",
     description:
-      "The arithmetic and section fundamentals everything else builds on — designed to ease you in even with a weaker math background.",
+      "Arithmetic, active reading and Data Insights fundamentals provide a starting point before the more specialised chapters.",
     exampleSlugs: [
       "quant-05-order-and-signed-numbers",
       "quant-06-fractions-decimals",
@@ -48,9 +46,10 @@ const PHASES: Array<{
   {
     num: "02",
     title: "The strategy toolkit",
+    navTitle: "Methods",
     sections: "Quant",
     description:
-      "Backsolving, plugging in numbers, estimation, answer-choice tactics — the quick-win methods that turn algebra into arithmetic.",
+      "Learn when backsolving, plugging in and estimation can simplify a problem, and when straightforward algebra is the better choice.",
     exampleSlugs: [
       "quant-01-backsolving",
       "quant-02-plugging-in-numbers",
@@ -61,9 +60,10 @@ const PHASES: Array<{
   {
     num: "03",
     title: "Core topics, three sections in rotation",
+    navTitle: "Core topics",
     sections: "Quant · Verbal · DI",
     description:
-      "A couple of Quant chapters, then Verbal, then Data Insights — every section builds in parallel instead of months apart.",
+      "Build Quant, Verbal and Data Insights in parallel, rotating between sections as you work through the core topics.",
     exampleSlugs: [
       "quant-13-linear-equations-systems",
       "quant-19-percents",
@@ -75,10 +75,11 @@ const PHASES: Array<{
   },
   {
     num: "04",
-    title: "Advanced ground and trap immunity",
+    title: "Advanced reasoning and answer traps",
+    navTitle: "Advanced reasoning",
     sections: "Quant · Verbal · DI",
     description:
-      "Counting, probability, boldface, the answer-trap chapters — the second-tier patterns that separate a 645 from a 705.",
+      "Work through counting, probability, argument roles and reading traps, alongside more complex Data Insights problems.",
     exampleSlugs: [
       "quant-25-permutations-combinations",
       "quant-27-probability",
@@ -89,357 +90,154 @@ const PHASES: Array<{
   },
   {
     num: "05",
-    title: "Timing and mixed pressure",
+    title: "Timing and mixed practice",
+    navTitle: "Timed practice",
     sections: "Quant · Verbal · DI",
     description:
-      "Once the content is in, train the clock: per-section pacing frameworks and mixed sets under real exam pressure.",
+      "Use section timing guides and mixed-topic practice to bring the work together under time pressure.",
     exampleSlugs: ["quant-30-timing", "verbal-21-mixed-timing", "di-timing-mixed"],
   },
 ]
 
-const weeks = [
-  { week: "Week 1–2", focus: "Baseline + Mindset" },
-  { week: "Week 3–5", focus: "Quant deep dive" },
-  { week: "Week 6–7", focus: "Verbal precision" },
-  { week: "Week 8", focus: "Data Insights" },
-  { week: "Week 9–11", focus: "Mixed practice + error review" },
-  { week: "Week 12–13", focus: "Mock exams + debrief" },
-  { week: "Week 14–15", focus: "Targeted weak spots" },
-  { week: "Week 16", focus: "Final week protocol" },
-]
 
 export default function CoursePage() {
-  const stats = getContentStats()
-
-  // Resolve each phase's example slugs to live chapter titles so the
-  // curriculum section always reflects the real guided path.
-  const titleBySlug = new Map(getAllChapters().map((c) => [c.slug, c.title]))
-  const modules = PHASES.map((phase) => ({
-    num: phase.num,
-    title: phase.title,
-    section: phase.sections,
-    duration: `${phase.exampleSlugs.length}+ chapters`,
-    description: phase.description,
-    topics: phase.exampleSlugs
-      .map((slug) => titleBySlug.get(slug))
-      .filter((t): t is string => !!t),
-  }))
-
-  const included = [
-    {
-      icon: BookOpen,
-      title: "50+ research-backed chapters",
-      description:
-        "Reading-first curriculum with in-chapter checks and graded problem sets. No video filler — built to be worked through, not watched.",
-    },
-    {
-      icon: Target,
-      title: `${stats.totalQuestions} original practice questions`,
-      description: "Original questions tagged by type, topic, and difficulty.",
-    },
-    {
-      icon: ClipboardList,
-      title: "Mock exams",
-      description: "Full-length timed mocks with detailed debrief tools.",
-    },
-    {
-      icon: AlertCircle,
-      title: "Error log system",
-      description: "Built-in mistake tracker with pattern analysis.",
-    },
-    {
-      icon: BarChart3,
-      title: "Analytics dashboard",
-      description: "Score trends, accuracy by topic, pacing metrics.",
-    },
-    {
-      icon: Users,
-      title: "1:1 Coaching (select plans)",
-      description: "Weekly sessions with Adam. Not an outsourced tutor.",
-    },
-  ]
+  const chapters = getAllChapters()
+  const inventory = getPublicInventory()
+  const titleBySlug = new Map(chapters.map((chapter) => [chapter.slug, chapter.title]))
+  // Use only questions already exposed by the corresponding public samples.
+  const samples = [
+    { id: "quant", subject: "Quant", slug: "quant-13-linear-equations-systems", sections: ["linear-equations-one-unknown", "systems-of-equations"], href: "/sample-chapter/quant" },
+    { id: "verbal", subject: "Verbal", slug: "verbal-01-foundations", sections: ["how-verbal-works", "active-reading"], href: "/sample-chapter" },
+    { id: "di", subject: "Data Insights", slug: "data-sufficiency", sections: ["the-five-answer-framework", "rephrasing-the-question"], href: "/sample-chapter/data-insights" },
+  ].flatMap((sample) => {
+    const chapter = chapters.find((item) => item.slug === sample.slug)
+    if (!chapter) return []
+    const question = getQuestionsByIds(chapter.sections.filter((section) => sample.sections.includes(section.id)).flatMap((section) => section.checkQuestionIds))
+      .find((item) => !item.twoPartColumns && !item.chartSpec && item.correctAnswer >= 0 && item.correctAnswer < item.options.length)
+    const markdown = (text: string, key?: number) => <ReactMarkdown key={key} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCaretSup]}>{text}</ReactMarkdown>
+    return [{ ...sample, title: chapter.title.replaceAll(" & ", " and "), summary: chapter.summary,
+      readings: chapter.sections.filter((section) => sample.sections.includes(section.id)).map((section) => section.title),
+      question: question ? <SampleQuestion key={question.id}
+        prompt={<>{question.context && markdown(question.context)}{markdown(question.prompt)}</>}
+        options={question.options.map(markdown)} correctAnswer={question.correctAnswer}
+        explanation={markdown(question.explanation)}
+      /> : <Link href={sample.href} className={styles.textLink}>Open the sample lesson <ArrowRight size={17} aria-hidden="true" /></Link>,
+    }]
+  })
 
   return (
-    <div style={{ backgroundColor: "#0A0A0A" }}>
-      {/* Hero */}
-      <section className="relative pt-32 pb-20 overflow-hidden">
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 90% 55% at 50% -5%, rgba(201,168,76,0.16) 0%, transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 55% 40% at 85% 25%, rgba(201,168,76,0.06) 0%, transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div
-          className="absolute inset-0 pointer-events-none bg-grain opacity-[0.035] mix-blend-overlay"
-          aria-hidden
-        />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <p
-              className="text-[10px] font-semibold uppercase tracking-[0.22em] mb-5"
-              style={{ color: "#C9A84C" }}
-            >
-              Platform
-            </p>
-            <h1 className="font-display text-4xl sm:text-6xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.02] mb-6">
-              A complete prep{" "}
-              <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-                system.
-              </span>
-              <br />
-              <span className="text-[#888888]">Not a collection of videos.</span>
-            </h1>
-            <p className="text-[17px] sm:text-[18px] text-[#C0C0C0] leading-relaxed max-w-2xl">
-              One guided path through 50+ chapters, built around how the GMAT
-              actually tests you. Each chapter connects to the next. Every
-              mistake feeds into the system.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link
-                href="/sample-chapter"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-[13px] font-semibold border transition-all duration-200 hover:opacity-90"
-                style={{
-                  borderColor: "rgba(201,168,76,0.32)",
-                  color: "#C9A84C",
-                  backgroundColor: "rgba(201,168,76,0.04)",
-                }}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                Read a sample chapter
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-              <span className="text-[12px] text-[#666666]">
-                Two full readings from the Verbal Foundations chapter, no signup.
-              </span>
-            </div>
+    <div className={styles.page}>
+      <div className={styles.container}>
+        <header className={styles.intro}>
+          <p className={styles.eyebrow}>Quant. Verbal. Data Insights.</p>
+          <h1><span>Zakarian GMAT.</span><span>The course.</span></h1>
+          <p className={styles.lede}>A guided path from the fundamentals to timed practice. With room to understand the reasoning, try it yourself, and return to what needs more work.</p>
+          <div className={styles.actions}>
+            <Link href="#lesson-preview" className={styles.button} data-motion-action>Explore a lesson <ArrowRight data-motion-arrow size={17} aria-hidden="true" /></Link>
+            <Link href="/signup" className={styles.textLink}>Start {TRIAL_DAYS}-day trial <ArrowRight size={17} aria-hidden="true" /></Link>
           </div>
+          <p className={styles.note}>Public samples need no account. No credit card for the trial.</p>
+        </header>
+        <nav className={styles.pageNav} aria-label="Course sections">
+          <a href="#lesson-preview">Inside a lesson</a>
+          <a href="#curriculum">The curriculum</a>
+          <a href="#chapter-flow">How you study</a>
+          <span>{inventory.chapters} interactive chapters</span>
+        </nav>
+      </div>
+
+      <section id="lesson-preview" className={`${styles.section} ${styles.previewSection}`} aria-labelledby="preview-title">
+        <div className={styles.container}>
+          <div className={`${styles.sectionHeader} ${styles.previewHeader}`}>
+            <div><p className={styles.eyebrow}>Inside a lesson</p><h2 id="preview-title">See how the teaching works.</h2></div>
+            <p>A practice question, its explanation, and two full readings from each section. All available here without an account.</p>
+          </div>
+          <CourseSamples samples={samples} />
         </div>
       </section>
 
-      {/* Modules */}
-      <SectionWrapper variant="darker">
-        <div className="text-center mb-14 max-w-2xl mx-auto">
-          <p
-            className="text-[10px] font-semibold uppercase tracking-[0.22em] mb-3"
-            style={{ color: "#C9A84C" }}
-          >
-            Curriculum
-          </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-4">
-            One guided path. Five{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              phases.
-            </span>
-          </h2>
-          <p className="text-[15px] text-[#C0C0C0] leading-relaxed">
-            Foundations first, strategy early, the three sections built in
-            rotation — easier chapters in, advanced and timing work last. A
-            real sequence, built to compound.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          {modules.map((mod) => (
-            <div
-              key={mod.num}
-              className="group relative p-7 rounded-2xl border border-white/[0.08] bg-[#111111] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.16] hover:bg-[#141414] hover:shadow-[0_10px_40px_-12px_rgba(201,168,76,0.15)]"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-start gap-5">
-                <div className="flex items-start gap-5 flex-1">
-                  <span
-                    className="font-display text-3xl font-semibold flex-shrink-0 tabular-nums leading-none mt-0.5"
-                    style={{ color: "rgba(201,168,76,0.55)" }}
-                    aria-hidden
-                  >
-                    {mod.num}
-                  </span>
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
-                      <h3 className="font-display text-lg font-semibold text-[#F0F0F0] tracking-tight">
-                        {mod.title}
-                      </h3>
-                      <span
-                        className="px-2 py-0.5 rounded text-[11px] font-semibold tracking-wide"
-                        style={{
-                          backgroundColor: "rgba(201,168,76,0.08)",
-                          color: "#C9A84C",
-                        }}
-                      >
-                        {mod.section}
-                      </span>
-                      <span className="text-[11px] text-[#555555] tracking-wide">
-                        {mod.duration}
-                      </span>
-                    </div>
-                    <p className="text-[15px] text-[#C0C0C0] leading-relaxed mb-4">
-                      {mod.description}
-                    </p>
-                    <CurriculumTopics topics={mod.topics} />
+      <div className={styles.container}>
+        <section id="curriculum" className={styles.section} aria-labelledby="curriculum-title">
+          <div className={styles.sectionHeader} data-motion="reveal">
+            <div><p className={styles.eyebrow}>The complete path</p><h2 id="curriculum-title">The curriculum.</h2></div>
+            <p>Five stages give the work an order. Your study plan helps you prioritise weaker areas within that path.</p>
+          </div>
+          <dl className={styles.inventory}>
+            <div><dt>Interactive chapters</dt><dd>{inventory.chapters}</dd></div>
+            <div><dt>Original bank questions</dt><dd>{inventory.questions.toLocaleString("en-US")}</dd></div>
+            <div><dt>Supporting readings</dt><dd>{inventory.readings}</dd></div>
+            <div><dt>Supplementary references</dt><dd>{inventory.references}</dd></div>
+          </dl>
+          <p className={styles.note}>Topics below are representative examples. Interactive chapters combine readings, recall checks, and graded problem sets. Supporting readings and references are separate resources, not extra interactive chapters.</p>
+          <div className={styles.curriculumLayout}>
+            <nav className={styles.phaseNav} aria-label="Curriculum stages">
+              <p>Five stages</p>
+              {PHASES.map((phase) => (
+                <a key={phase.num} href={`#stage-${phase.num}`}>
+                  <span>{phase.num}</span><span>{phase.navTitle}</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </a>
+              ))}
+              <Link href="/chapters" className={styles.textLink}>Complete chapter path <ArrowUpRight size={15} aria-hidden="true" /></Link>
+              <p className={styles.smallNote}>Account required for the complete course.</p>
+            </nav>
+            <div className={styles.phases}>
+            {PHASES.map((phase) => {
+              const topics = phase.exampleSlugs.map((slug) => titleBySlug.get(slug)).filter((title): title is string => Boolean(title))
+              return (
+                <article key={phase.num} id={`stage-${phase.num}`} className={styles.phase}>
+                  <div className={styles.phaseHeading}>
+                    <span className={styles.phaseNumber} aria-hidden="true">{phase.num}</span>
+                    <div><p>{phase.sections}</p><h3>{phase.title}</h3></div>
                   </div>
-                </div>
-              </div>
+                  <div className={styles.phaseBody}>
+                    <p>{phase.description}</p>
+                    <CurriculumTopics topics={topics} />
+                  </div>
+                </article>
+              )
+            })}
             </div>
-          ))}
-        </div>
-      </SectionWrapper>
-
-      {/* Study timeline */}
-      <SectionWrapper>
-        <div className="max-w-2xl mx-auto">
-          <div className="text-center mb-12">
-            <p
-              className="text-[10px] font-semibold uppercase tracking-[0.22em] mb-3"
-              style={{ color: "#C9A84C" }}
-            >
-              Timeline
-            </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-4">
-              Sixteen weeks, written for{" "}
-              <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-                real
-              </span>{" "}
-              schedules.
-            </h2>
-            <p className="text-[15px] text-[#C0C0C0] leading-relaxed">
-              Designed for 90 min/day, 5 days/week. Adapt to your calendar, not the other
-              way around.
-            </p>
           </div>
+        </section>
+      </div>
 
-          <div className="space-y-2.5">
-            {weeks.map((w, i) => (
-              <div
-                key={w.week}
-                className="group flex items-center gap-5 p-5 rounded-2xl border border-white/[0.06] bg-[#0D0D0D] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.14] hover:bg-[#111111] hover:shadow-[0_10px_40px_-12px_rgba(201,168,76,0.12)]"
-              >
-                <span
-                  className="font-display text-[11px] font-semibold tabular-nums flex-shrink-0"
-                  style={{ color: "rgba(201,168,76,0.55)" }}
-                  aria-hidden
-                >
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <div
-                  className="h-px flex-1 max-w-[48px]"
-                  style={{
-                    background:
-                      "linear-gradient(to right, rgba(201,168,76,0.35), transparent)",
-                  }}
-                  aria-hidden
-                />
-                <span className="text-[11px] uppercase tracking-[0.18em] text-[#555555] w-28 flex-shrink-0 font-semibold">
-                  {w.week}
-                </span>
-                <span className="text-[15px] text-[#C0C0C0] leading-relaxed">
-                  {w.focus}
-                </span>
-              </div>
-            ))}
+      <section id="chapter-flow" className={`${styles.section} ${styles.chapterSection}`} aria-labelledby="chapter-flow-title">
+        <div className={styles.container}>
+          <div className={styles.sectionHeader} data-motion="reveal">
+            <div><p className={styles.eyebrow}>How you study</p><h2 id="chapter-flow-title">One chapter. Several chances to learn.</h2></div>
+            <p>Read, recall, practise, review. Each part gives you a different way to work with the same idea.</p>
           </div>
-        </div>
-      </SectionWrapper>
-
-      {/* What's included */}
-      <SectionWrapper variant="darker">
-        <div className="text-center mb-14 max-w-2xl mx-auto">
-          <p
-            className="text-[10px] font-semibold uppercase tracking-[0.22em] mb-3"
-            style={{ color: "#C9A84C" }}
-          >
-            Included
-          </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-4">
-            Everything in the{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              platform.
-            </span>
-          </h2>
-          <p className="text-[15px] text-[#C0C0C0] leading-relaxed">
-            Curriculum, question bank, analytics, error log, coaching — one environment,
-            built to reinforce itself.
-          </p>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {included.map((item) => {
-            const Icon = item.icon
-            return (
-              <div
-                key={item.title}
-                className="group relative p-7 rounded-2xl border border-white/[0.08] bg-[#111111] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.16] hover:bg-[#141414] hover:shadow-[0_10px_40px_-12px_rgba(201,168,76,0.18)]"
-              >
-                <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center mb-5 transition-all duration-300 group-hover:scale-105"
-                  style={{ backgroundColor: "rgba(201,168,76,0.1)" }}
-                >
-                  <Icon className="w-5 h-5" style={{ color: "#C9A84C" }} />
-                </div>
-                <h3 className="font-display text-lg font-semibold text-[#F0F0F0] mb-2 tracking-tight">
-                  {item.title}
-                </h3>
-                <p className="text-[14px] text-[#888888] leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-            )
-          })}
-        </div>
-      </SectionWrapper>
-
-      {/* Final CTA */}
-      <section
-        className="relative py-28 overflow-hidden"
-        style={{ backgroundColor: "#0A0A0A" }}
-      >
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 70% 70% at 50% 100%, rgba(201,168,76,0.14) 0%, transparent 65%)",
-          }}
-          aria-hidden
-        />
-        <div
-          className="absolute inset-0 pointer-events-none bg-grain opacity-[0.03] mix-blend-overlay"
-          aria-hidden
-        />
-        <div className="relative max-w-3xl mx-auto text-center px-4">
-          <h2 className="font-display text-3xl sm:text-5xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-5">
-            Ready to{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
-              begin?
-            </span>
-          </h2>
-          <p className="text-[15px] sm:text-[17px] text-[#888888] leading-relaxed mb-10">
-            Choose your plan and start your first lesson today.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link
-              href="/signup"
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:opacity-90 hover:scale-[1.02]"
-              style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
-            >
-              Start Free
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/pricing"
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-sm font-semibold border border-white/[0.12] text-[#C0C0C0] hover:border-white/[0.2] hover:text-[#F0F0F0] transition-all duration-200"
-            >
-              View Pricing
-            </Link>
+          <div className={styles.chapterFlow}>
+            <ol className={styles.studySteps}>
+              <li><span aria-hidden="true">01</span><div><h3>Understand the method</h3><p>Read the chapter and follow its worked examples, at your own pace.</p></div></li>
+              <li><span aria-hidden="true">02</span><div><h3>Check what you remember</h3><p>Use the recall checks and self-explanation prompts before moving on.</p></div></li>
+              <li><span aria-hidden="true">03</span><div><h3>Put it into practice</h3><p>Apply the ideas in the chapter&apos;s graded problem sets. Review the reasoning behind your answers.</p></div></li>
+              <li><span aria-hidden="true">04</span><div><h3>Return to your mistakes</h3><p>Record what went wrong in your error log and revisit work through the review queue.</p></div></li>
+            </ol>
+            <figure className={styles.lessonImage} data-motion="product">
+              <Link href="/sample-chapter/quant" aria-label="Open the Quant lesson shown in the preview">
+                <Image src={quantLessonPreview} width={760} height={570} alt="Actual public Quant lesson: Linear Equations and Systems, with its introduction and reading." sizes="(max-width: 800px) calc(100vw - 40px), 560px" />
+              </Link>
+              <figcaption>From the public Quant sample. <Link href="/sample-chapter/quant">Open the lesson <ArrowUpRight size={15} aria-hidden="true" /></Link></figcaption>
+            </figure>
           </div>
         </div>
       </section>
+
+      <div className={styles.container}>
+        <section className={`${styles.section} ${styles.finish}`} data-motion="reveal">
+          <p className={styles.eyebrow}>Your starting point</p>
+          <h2>See where you stand.<br />Then make a plan.</h2>
+          <p className={styles.lede}>Start with an official practice-exam baseline. Use the guided sequence alongside focused practice and review; plan an exam date around the time you have available.</p>
+          <div className={styles.actions}>
+            <Link href="/signup" className={styles.button} data-motion-action>Start {TRIAL_DAYS}-day trial <ArrowRight data-motion-arrow size={17} aria-hidden="true" /></Link>
+            <Link href="/study-schedule" className={styles.textLink}>Build a study schedule <ArrowRight size={17} aria-hidden="true" /></Link>
+          </div>
+          <p className={styles.note}>No credit card required. <Link href="/pricing">Compare plans and payment options.</Link></p>
+          <p className={styles.note}>The question bank is the full inventory. Chapter problem sets use selected questions from it; the bank total is not an additional set of chapter-test questions.</p>
+        </section>
+      </div>
     </div>
   )
 }

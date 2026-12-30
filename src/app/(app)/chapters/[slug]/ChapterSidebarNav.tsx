@@ -13,6 +13,7 @@ export interface SidebarSectionItem {
 interface Props {
   sections: SidebarSectionItem[]
   hasProblemSets: boolean
+  hasChallenge?: boolean
   problemSetsAnchorId: string
   /** Optional — invoked after the user taps an entry. Used by the mobile
    *  drawer to close itself once the user has chosen a section to scroll to. */
@@ -33,6 +34,7 @@ interface Props {
 export default function ChapterSidebarNav({
   sections,
   hasProblemSets,
+  hasChallenge,
   problemSetsAnchorId,
   onNavigate,
 }: Props) {
@@ -44,6 +46,7 @@ export default function ChapterSidebarNav({
     const ids = [
       ...sections.map((s) => s.id),
       ...(hasProblemSets ? [problemSetsAnchorId] : []),
+      ...(hasChallenge ? ["chapter-challenge"] : []),
     ]
     const elements = ids
       .map((id) => document.getElementById(id))
@@ -72,7 +75,7 @@ export default function ChapterSidebarNav({
 
     elements.forEach((el) => observer.observe(el))
     return () => observer.disconnect()
-  }, [sections, hasProblemSets, problemSetsAnchorId])
+  }, [sections, hasProblemSets, problemSetsAnchorId, hasChallenge])
 
   function handleClick(e: React.MouseEvent, id: string) {
     e.preventDefault()
@@ -148,37 +151,40 @@ export default function ChapterSidebarNav({
             </li>
           )
         })}
-        {hasProblemSets && (
-          <li>
+        {[
+          ...(hasProblemSets ? [{ id: problemSetsAnchorId, title: "Chapter review", Icon: Target }] : []),
+          ...(hasChallenge ? [{ id: "chapter-challenge", title: "Chapter challenge", Icon: Award }] : []),
+        ].map(({ id, title, Icon }) => (
+          <li key={id}>
             <a
-              href={`#${problemSetsAnchorId}`}
-              onClick={(e) => handleClick(e, problemSetsAnchorId)}
+              href={`#${id}`}
+              onClick={(e) => handleClick(e, id)}
               className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md transition-colors mt-2"
               style={{
                 backgroundColor:
-                  problemSetsAnchorId === activeId
+                  id === activeId
                     ? "var(--read-gold-soft)"
                     : "transparent",
                 color:
-                  problemSetsAnchorId === activeId
+                  id === activeId
                     ? "var(--read-text)"
                     : "var(--read-text-muted)",
-                fontWeight: problemSetsAnchorId === activeId ? 600 : 400,
+                fontWeight: id === activeId ? 600 : 400,
               }}
             >
-              <Target
+              <Icon
                 className="w-3.5 h-3.5 flex-shrink-0"
                 style={{
                   color:
-                    problemSetsAnchorId === activeId
+                    id === activeId
                       ? "var(--read-gold)"
                       : "var(--read-text-faint)",
                 }}
               />
-              <span className="flex-1 leading-snug">Graded problem sets</span>
+              <span className="flex-1 leading-snug">{title}</span>
             </a>
           </li>
-        )}
+        ))}
       </ul>
 
       {/* Compact progress meter at the bottom of the rail */}
@@ -187,7 +193,7 @@ export default function ChapterSidebarNav({
           className="flex items-center justify-between text-[10px] uppercase tracking-[0.2em] font-semibold mb-2"
           style={{ color: "var(--read-text-faint)" }}
         >
-          <span>Progress</span>
+          <span>Sections read</span>
           <span
             className="font-display tabular-nums normal-case tracking-normal text-[11px]"
             style={{ color: "var(--read-text-body)" }}

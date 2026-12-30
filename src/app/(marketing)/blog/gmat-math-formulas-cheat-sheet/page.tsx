@@ -9,7 +9,7 @@ import BlogInlineCTA from "@/components/marketing/BlogInlineCTA"
 
 const TITLE = "GMAT Math Formulas: The Cheat Sheet You Actually Need (2026)"
 const DESCRIPTION =
-  "Every formula tested on GMAT Focus Quant, organized by topic with a one-line when-to-use note for each — arithmetic, number properties, algebra, word problems, stats, counting, and geometry. No calculator, no formula sheet on test day, so memorize the high-frequency ones."
+  "A guide to the arithmetic, algebra, statistics and counting formulas used in GMAT Quant, with examples of when to use each one and how to work without a calculator."
 const PUBLISHED_DATE = "2026-06-15"
 const READ_MINUTES = 12
 
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 
 export default function PostPage() {
   return (
-    <div style={{ backgroundColor: "#0A0A0A" }}>
+    <div style={{ backgroundColor: "var(--public-bg,#0A0A0A)" }}>
       <JsonLd
         data={articleLd({
           path: "/blog/gmat-math-formulas-cheat-sheet",
@@ -50,28 +50,26 @@ export default function PostPage() {
         />
 
         <header className="mb-10">
-          <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-[#888888] mb-4">
+          <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-[color:var(--public-muted,#888888)] mb-4">
             <span className="tabular-nums">{PUBLISHED_DATE}</span>
-            <span className="text-[#444444]">·</span>
+            <span className="text-[color:var(--public-muted,#444444)]">·</span>
             <span className="inline-flex items-center gap-1.5">
               <Clock className="w-3 h-3" />
               {READ_MINUTES} min read
             </span>
-            <span className="text-[#444444]">·</span>
+            <span className="text-[color:var(--public-muted,#444444)]">·</span>
             <span>Adam Zakarian</span>
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#F0F0F0] tracking-[-0.02em] leading-[1.05] mb-4">
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-[-0.02em] leading-[1.05] mb-4">
             GMAT math formulas:{" "}
-            <span className="font-display-italic" style={{ color: "#C9A84C" }}>
+            <span className="font-display-italic" style={{ color: "var(--public-accent,#C9A84C)" }}>
               the cheat sheet
             </span>{" "}
             you actually need.
           </h1>
-          <p className="text-[18px] text-[#C0C0C0] leading-[1.55]">
-            Every formula tested on GMAT Focus Quant, organized by topic
-            with a one-line when-to-use note for each. No calculator and no
-            formula sheet on test day &mdash; so the high-frequency ones
-            have to live in your head.
+          <p className="text-[18px] text-[color:var(--public-body,#C0C0C0)] leading-[1.55]">
+            The key formulas for arithmetic, algebra, statistics and
+            counting, with a short note on when each one helps.
           </p>
         </header>
 
@@ -98,8 +96,7 @@ export default function PostPage() {
           <p>
             Quant on the Focus Edition is Problem Solving only: 21
             questions in 45 minutes, multiple choice. Data Sufficiency now
-            lives in Data Insights. The formulas below cover the full Quant
-            content map. Each table pairs the formula with a one-line note
+            lives in Data Insights. Each table pairs the formula with a one-line note
             on when to reach for it, because knowing a formula and knowing
             <em> when</em> it applies are two different skills, and the GMAT
             tests the second one harder.
@@ -521,150 +518,22 @@ export default function PostPage() {
             </tbody>
           </table>
 
-          <H2>Geometry</H2>
-          <p>
-            The longest list, because geometry is formula-dense. The figures
-            are usually not drawn to scale, so you reason from given values
-            and these relationships, not from how the picture looks.
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Formula</th>
-                <th>Use it when&hellip;</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  Angles: triangle sums to 180&deg;; straight line 180&deg;;
-                  full circle 360&deg;
-                </td>
-                <td>
-                  any figure with unknown angles. Chase angles using these
-                  sums plus vertical and parallel-line rules.
-                </td>
-              </tr>
-              <tr>
-                <td>Triangle area = &frac12; &times; base &times; height</td>
-                <td>
-                  you have a base and the perpendicular height. The height
-                  must be perpendicular to the chosen base, not a slanted
-                  side.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  Pythagorean theorem: a&sup2; + b&sup2; = c&sup2;
-                </td>
-                <td>
-                  a right triangle. Memorize the common triples 3-4-5 and
-                  5-12-13 to skip the radical.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  45-45-90 sides in ratio 1 : 1 : &radic;2
-                </td>
-                <td>
-                  an isosceles right triangle, or a square&apos;s diagonal.
-                  The hypotenuse is a leg times &radic;2.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  30-60-90 sides in ratio 1 : &radic;3 : 2
-                </td>
-                <td>
-                  a 30-60-90 triangle, or half of an equilateral. The side
-                  opposite 30&deg; is the smallest.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  Circle: circumference = 2&pi;r; area = &pi;r&sup2;
-                </td>
-                <td>
-                  any circle problem. Diameter d = 2r; arcs and sectors are
-                  fractions of these by the central angle over 360&deg;.
-                </td>
-              </tr>
-              <tr>
-                <td>Slope = (y&#8322; &minus; y&#8321;)/(x&#8322; &minus; x&#8321;)</td>
-                <td>
-                  comparing line steepness or testing parallel (equal
-                  slopes) and perpendicular (negative reciprocals).
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  Distance = &radic;[(x&#8322; &minus; x&#8321;)&sup2; +
-                  (y&#8322; &minus; y&#8321;)&sup2;]
-                </td>
-                <td>
-                  finding the length of a segment in the coordinate plane.
-                  It&apos;s the Pythagorean theorem in disguise.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  Midpoint = ((x&#8321; + x&#8322;)/2, (y&#8321; +
-                  y&#8322;)/2)
-                </td>
-                <td>
-                  you need the point halfway between two coordinates. Average
-                  the x-values and the y-values separately.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  Box: volume = lwh; surface area = 2(lw + lh + wh)
-                </td>
-                <td>
-                  a rectangular solid. Volume fills it; surface area wraps
-                  the six faces.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  Cylinder: volume = &pi;r&sup2;h; surface area = 2&pi;r&sup2;
-                  + 2&pi;rh
-                </td>
-                <td>
-                  a cylinder. The lateral surface is the circumference times
-                  the height; add the two circular caps.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
           <H2>What to actually memorize</H2>
           <p>
-            You cannot brute-force this list by rote and expect it to hold
-            under pressure. Split it in two. A small set of high-frequency
-            formulas appears so often that hesitation costs you real time
-            and points &mdash; those must be reflexive: <Strong>percent
-            change</Strong>, <Strong>D = RT</Strong>, the <Strong>combined
-            work rate</Strong>, the <Strong>30-60-90 and 45-45-90 special
-            triangles</Strong>, and <Strong>nCr</Strong>. Drill those until
-            they fire without conscious effort.
+            Start with percent change, distance = rate × time, combined
+            work rates, weighted averages and counting pairs. For each,
+            know what the numbers represent before reaching for a formula.
           </p>
           <p>
-            Everything else, you derive from understanding rather than
-            store as a fact. If you understand that area is base times
-            height for a parallelogram, the triangle&apos;s half follows.
-            If you understand FOIL, the perfect-square and
-            difference-of-squares identities are just patterns you&apos;ve
-            seen enough times to recognize. The distance formula is the
-            Pythagorean theorem with coordinates plugged in. Memorize the
-            handful that need to be instant; build the rest on a foundation
-            you can reconstruct when memory fails.
+            For example, how many one-on-one meetings would 12 colleagues
+            need for every pair to meet once? Each person can meet 11
+            others. That gives 12 × 11 = 132, but a meeting between Ana
+            and Sam also appears as a meeting between Sam and Ana. Divide
+            by 2 to get <Strong>66 meetings</Strong>.
           </p>
-
           <Pull>
-            Memorize the high-frequency five cold. Derive the rest from
-            understanding. A cheat sheet you can rebuild from principles is
-            worth more than one you&apos;ve only ever read.
+            If you forget the formula for counting pairs, ask yourself how
+            many times you counted each meeting.
           </Pull>
 
           <H2>The platform</H2>
@@ -682,7 +551,7 @@ export default function PostPage() {
             <Link
               href="/sample-chapter/quant"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-[13px] font-semibold transition-transform duration-200 hover:-translate-y-0.5"
-              style={{ backgroundColor: "#C9A84C", color: "#0A0A0A" }}
+              style={{ backgroundColor: "var(--public-action,#C9A84C)", color: "var(--public-on-accent,#0A0A0A)" }}
             >
               Read the free Quant sample chapter
               <ArrowRight className="w-4 h-4" />
@@ -691,8 +560,8 @@ export default function PostPage() {
               href="/blog/gmat-quant-timing-strategy"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-[13px] font-semibold border transition-colors"
               style={{
-                borderColor: "rgba(255,255,255,0.10)",
-                color: "#C0C0C0",
+                borderColor: "var(--public-line,rgba(255,255,255,0.10))",
+                color: "var(--public-body,#C0C0C0)",
               }}
             >
               Read the Quant timing strategy
@@ -702,16 +571,16 @@ export default function PostPage() {
         <RelatedPosts currentSlug="gmat-math-formulas-cheat-sheet" />
       </article>
       <style>{`
-        .prose-zk { color: #C0C0C0; font-size: 17px; line-height: 1.75; }
-        .prose-zk p { color: #C0C0C0; }
-        .prose-zk strong { color: #F0F0F0; font-weight: 600; }
-        .prose-zk em { color: #E8E8E8; font-style: italic; }
+        .prose-zk { color: var(--public-body,#C0C0C0); font-size: 17px; line-height: 1.75; }
+        .prose-zk p { color: var(--public-body,#C0C0C0); }
+        .prose-zk strong { color: var(--public-ink,#F0F0F0); font-weight: 600; }
+        .prose-zk em { color: var(--public-ink,#E8E8E8); font-style: italic; }
         .prose-zk ol, .prose-zk ul { padding-left: 22px; }
         .prose-zk ol > li, .prose-zk ul > li { margin-bottom: 8px; }
-        .prose-zk a { color: #C9A84C; text-decoration: underline; }
+        .prose-zk a { color: var(--public-accent,#C9A84C); text-decoration: underline; }
         .prose-zk table { width:100%; border-collapse:collapse; margin:8px 0; font-size:15px; }
-        .prose-zk th,.prose-zk td { border:1px solid rgba(255,255,255,0.08); padding:8px 10px; text-align:left; }
-        .prose-zk th { color:#F0F0F0; font-weight:600; }
+        .prose-zk th,.prose-zk td { border:1px solid var(--public-line,rgba(255,255,255,0.08)); padding:8px 10px; text-align:left; }
+        .prose-zk th { color: var(--public-ink,#F0F0F0); font-weight:600; }
       `}</style>
     </div>
   )
@@ -719,21 +588,21 @@ export default function PostPage() {
 
 function H2({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F0F0F0] tracking-tight leading-tight mt-12 mb-3">
+    <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[color:var(--public-ink,#F0F0F0)] tracking-tight leading-tight mt-12 mb-3">
       {children}
     </h2>
   )
 }
 
 function Strong({ children }: { children: React.ReactNode }) {
-  return <strong className="text-[#F0F0F0] font-semibold">{children}</strong>
+  return <strong className="text-[color:var(--public-ink,#F0F0F0)] font-semibold">{children}</strong>
 }
 
 function Pull({ children }: { children: React.ReactNode }) {
   return (
     <blockquote
       className="my-8 pl-6 border-l-2 italic font-display text-[20px] leading-[1.6]"
-      style={{ borderColor: "#C9A84C", color: "#F0F0F0" }}
+      style={{ borderColor: "var(--public-accent-line,#C9A84C)", color: "var(--public-ink,#F0F0F0)" }}
     >
       {children}
     </blockquote>

@@ -2,9 +2,9 @@
 slug: quant-28-classic-word-problems
 title: "Classic Word Problems"
 section: Quant
-estimated_minutes: 10
+estimated_minutes: 85
 prerequisites:
-  - quant-27-probability
+  - quant-17-translating-word-problems
 summary: |
   Profit/markup, ages-coins-digits setups, and max/min optimization under constraints.
 sections:
@@ -26,8 +26,8 @@ sections:
       - word-problems-q50
       - word-problems-q51
       - word-problems-q53
-      - word-problems-q58
-      - word-problems-q60
+      - word-problems-q87
+      - ratios-percents-q59
   - id: ages-coins-digits
     type: reading
     title: "Ages, coins, and digit problems"
@@ -35,13 +35,17 @@ sections:
       - word-problems-q12
       - word-problems-q15
       - word-problems-q16
-      - word-problems-q18
+      - word-problems-q28
       - word-problems-q57
   - id: max-min-optimization
     type: reading
     title: "Max/min and optimization — extremes under constraint"
     check_question_ids:
       - word-problems-q62
+  - id: summary
+    type: summary
+    title: "What to remember"
+    check_question_ids: []
 problem_sets:
   easy:
     target_accuracy_by_score:
@@ -63,9 +67,15 @@ problem_sets:
       - word-problems-q66
 ---
 
+## @summary
+
+- Translate ages, coins, digits, and distribution constraints into variables and equations before chasing arithmetic.
+- For profit and optimization, identify the correct base and the feasible domain before comparing outcomes.
+- Reject solutions that violate real-world constraints such as integer counts, digit limits, nonnegative ages, or capacity.
+
 ## @profit-and-percent
 
-Profit, markup, and discount problems run on a small set of identities. The trickiest part isn't the formulas — it's that the GMAT loves *compound* percent changes that students reflexively add when they should multiply, plus a relentless ambiguity about *which number is the base*. Master those two ideas and this entire family collapses into arithmetic you can do in your head. The 700+ scorers don't compute faster; they decide faster what each percent is a percent *of*, and they convert every percent into a multiplier before they touch a single number.
+Profit, markup, and discount problems run on a small set of identities. The trickiest part isn't the formulas — it's that the GMAT loves *compound* percent changes that students reflexively add when they should multiply, plus a relentless ambiguity about *which number is the base*. Master those two ideas and this entire family collapses into arithmetic you can do in your head. Top scorers don't compute faster; they decide faster what each percent is a percent *of*, and they convert every percent into a multiplier before they touch a single number.
 
 **The core identities.** Memorize these four; everything else is a recombination.
 
@@ -198,7 +208,7 @@ Simple interest is rare on the modern GMAT; **compound is the default assumption
 
 ## @ages-coins-digits
 
-Four classic "setup two equations" subgenres — **ages, coins, digits, and consecutive integers** — plus a few cousins the GMAT folds in with them. The good news: the underlying algebra is almost always the same skeleton, *two linear equations in two unknowns*. Only the flavor text differs. The bad news at the 700+ level: the trap is never the algebra. It's the **translation** — turning one sentence of English into one correct equation. Miss a parenthesis, anchor the wrong variable, or mix your units, and you'll solve a clean system to the wrong answer with total confidence. The GMAT knows this, which is why the wrong answers in these problems are not random — they are precisely the values you get from the most tempting mistranslations. This section drills the translation discipline first, then layers in the shortcuts, edge cases, and feasibility checks that separate fast, accurate solvers from slow, confident-but-wrong ones.
+Four classic "setup two equations" subgenres — **ages, coins, digits, and consecutive integers** — plus a few cousins the GMAT folds in with them. The good news: the underlying algebra is almost always the same skeleton, *two linear equations in two unknowns*. Only the flavor text differs. The bad news on the hardest versions: the trap is never the algebra. It's the **translation** — turning one sentence of English into one correct equation. Miss a parenthesis, anchor the wrong variable, or mix your units, and you'll solve a clean system to the wrong answer with total confidence. The GMAT knows this, which is why the wrong answers in these problems are not random — they are precisely the values you get from the most tempting mistranslations. This section drills the translation discipline first, then layers in the shortcuts, edge cases, and feasibility checks that separate fast, accurate solvers from slow, confident-but-wrong ones.
 
 A unifying idea before we start: **every problem here gives you exactly as many independent equations as you have unknowns.** Two unknowns, two facts. Three unknowns, three facts. If you've written your variables and you're short an equation, you missed a sentence — reread before you guess. And one more unifying idea: every answer here must be **feasible in the real world.** Ages and coin counts are non-negative integers; digits live in 0–9; a leading digit is at least 1. A fractional or negative result is not a number to round — it is an alarm telling you the translation slipped.
 
@@ -225,13 +235,17 @@ There is a deeper structural reason this works that's worth internalizing: ratio
 
 Algebra works (A = 2B; A − 10 = 3(B − 10) → 2B − 10 = 3B − 30 → B = 20, A = 40), but watch the **backsolving** tactic, which is often faster and dodges sign errors entirely. Test (D) 40: if A = 40 now, then B = 20 (since A is twice B). Ten years ago A was 30, B was 10, and 30 = 3 × 10 ✓. Answer **(D)**. Backsolving shines here because the answers are A's age directly, and verifying a candidate is a 10-second arithmetic check versus a multi-line solve. Start with a middle value if you're not sure which way to move; here (D) hit on the first or second try. Note the trap answer baked in: (B) 30 is what you get if you sloppily set A − 10 = 3B − 10 (dropping the parenthesis), yielding A = 30 — the GMAT planted it precisely for parenthesis-droppers.
 
-**Worked example (three-person age chain, hard).** "Carla is twice as old as her brother Ben. Their mother is 4 years older than the sum of Carla's and Ben's current ages. In 6 years, the mother will be exactly twice Carla's age. How old is Ben now?"
+**Worked example.** Carla is twice her brother Ben's age. Their mother is 16 years older than the sum of their current ages. In 6 years, their mother will be twice Carla's age. How old is Ben now?
 
-- Let Ben = b. Then Carla = 2b. Mother = (b + 2b) + 4 = 3b + 4.
-- In 6 years: mother = 3b + 10, Carla = 2b + 6.
-- Condition: 3b + 10 = 2(2b + 6) → 3b + 10 = 4b + 12 → −2 = b → b = −2.
+Let Ben's current age be b. Carla is 2b, so their mother is 3b + 16.
 
-A **negative age** is impossible — the alarm fires. This forces a careful reread: suppose the real clause was "the mother will be twice Carla's age in 6 years" but the mother is "4 *more than twice* the sum," i.e. the costume hides a different relationship. The teaching point is what matters: when three quantities chain through one base variable, a negative result almost always means you mis-assigned the "older/younger" direction or a multiplier. Define the smallest person as the base (here Ben), express everyone in terms of it, and a sign error becomes visible immediately rather than buried.
+In six years, their mother will be 3b + 22 and Carla will be 2b + 6. Double Carla's **future** age, including the six years:
+
+- 3b + 22 = 2(2b + 6)
+- 3b + 22 = 4b + 12
+- b = **10**
+
+Check: today Ben is 10, Carla is 20 and their mother is 46. In six years, 52 is twice 26.
 
 **Coin problems.** Two facts almost always: a count equation and a value equation. The golden rule: **work in the smallest unit — cents — to avoid decimal errors.** A penny is 1, a nickel is 5, a dime is 10, a quarter is 25. Set up `(count of each) = total count` and `(value of each in cents) = total value in cents`.
 
@@ -241,17 +255,13 @@ A **negative age** is impossible — the alarm fires. This forces a careful rere
 - 5n + 10d = 360 (value, in cents)
 - Substitute n = 48 − d: 5(48 − d) + 10d = 360 → 240 + 5d = 360 → 5d = 120 → d = **24**.
 
-**Worked example (three coin types — harder).** A jar has nickels, dimes, and quarters. There are twice as many dimes as nickels, and three more quarters than dimes. The total value is $4.40. How many nickels?
+**Worked example.** A jar contains twice as many dimes as nickels and three more quarters than dimes. The coins are worth $4.50. How many nickels are there?
 
-Three unknowns, so we need three facts — and we have them. Let n = nickels.
-- Dimes = 2n.
-- Quarters = 2n + 3.
-- Value in cents: 5n + 10(2n) + 25(2n + 3) = 440.
-- Expand: 5n + 20n + 50n + 75 = 440 → 75n + 75 = 440 → 75n = 365 → n = 365/75, which is **not an integer**.
+Set the three extra quarters aside. That leaves $4.50 − $0.75 = $3.75. For each nickel left in the jar there are two dimes and two quarters. One such group is worth 5 + 20 + 50 = 75 cents.
 
-That non-integer is a feature, not a bug — it's the GMAT's way of testing whether you blindly trust algebra or sanity-check feasibility. On the real exam this signals you misread a clause (perhaps "$4.40" was "$4.65"). Rework with $4.65: 75n = 390 → n = 5.2, still no. With three more quarters than *nickels*: 5n + 10(2n) + 25(n + 3) = 440 → 5n + 20n + 25n + 75 = 440 → 50n = 365, no. The teaching point stands cold: **coin counts must be non-negative integers**, so a fractional result means recheck the translation, not the arithmetic.
+There are 375 ÷ 75 = **5 groups**, so there are **5 nickels**. Check: 5 nickels, 10 dimes and 13 quarters are worth 25 + 100 + 325 = 450 cents.
 
-**Worked example (coins via elimination + parity, hard).** "A piggy bank holds only dimes and quarters, 30 coins in total, worth $5.70. How many quarters?" Try the **parity shortcut** before the full system. In cents: 10d + 25q = 570. Every term is a multiple of 5, so divide through: 2d + 5q = 114. Now read it for parity: 2d is even and 114 is even, so 5q must be even, which forces q to be even. With d + q = 30, substitute d = 30 − q: 2(30 − q) + 5q = 114 → 60 + 3q = 114 → 3q = 54 → **q = 22**. Check: q even ✓, d = 8, value = 80 + 550 = $6.30 — wait, recheck: 8 dimes = 80¢, 22 quarters = 550¢, total 630¢, not 570. The arithmetic flag fires: 3q = 54 gives q = 18, not 22 (54/3 = 18). With q = 18: d = 12, value = 120 + 450 = 570 ✓. **q = 18.** Two lessons fused: the parity read (q must be even, and 18 is) is a free correctness check, and always finish by plugging back into cents — a slipped division is the most common coin-problem arithmetic error.
+> **Recall check.** A jar holds 30 coins, all dimes and quarters, worth $5.70. How many are quarters? Can you solve it without writing two equations? (If all 30 were dimes, they would be worth $3. Replacing a dime with a quarter adds 15 cents without changing the coin count. The extra 270 cents require 270 ÷ 15 = **18 quarters**. The remaining 12 dimes contribute $1.20, bringing the total to $5.70.)
 
 > **Recall check.** Why do we convert everything to cents before writing the value equation in a coin problem? (Answer: to keep every coefficient a whole number — 5, 10, 25 — which eliminates the decimal-place slips that cause most coin-problem errors.)
 
@@ -318,7 +328,7 @@ Non-integer again — and again it's diagnostic. Real GMAT data would give clean
 - **The 9-multiple fact (digits):** any two-digit-reversal difference is 9 × (digit difference), turning one equation into instant arithmetic; eliminate choices that aren't consistent.
 - **Parity read (coins):** after dividing the value equation by its common factor, check whether a count must be even or odd — a free correctness filter.
 
-**Trap to watch.** Age problems with "X years ago" or "in X years" clauses — students write `J − 5 = 4N − 5` instead of `J − 5 = 4(N − 5)`. The parenthesis is non-negotiable: *both* people were 5 years younger then, so both sides of the equation shift. Forgetting the parenthesis on the multiplied side is the single most common 700-level miss in this genre, because the algebra after it is clean and the wrong answer looks plausible — and, as we saw, the GMAT routinely lists that wrong value as a trap choice.
+**Trap to watch.** Age problems with "X years ago" or "in X years" clauses — students write `J − 5 = 4N − 5` instead of `J − 5 = 4(N − 5)`. The parenthesis is non-negotiable: *both* people were 5 years younger then, so both sides of the equation shift. Forgetting the parenthesis on the multiplied side is the single most common hard-item miss in this genre, because the algebra after it is clean and the wrong answer looks plausible — and, as we saw, the GMAT routinely lists that wrong value as a trap choice.
 
 **Common mistakes.**
 
@@ -336,7 +346,7 @@ Non-integer again — and again it's diagnostic. Real GMAT data would give clean
 
 "Max/min" problems ask you to find the *greatest* or *least* possible value of some quantity, subject to a list of constraints. These are the final skill-set that separates 685 scorers from 725 scorers — they have no formula, just a strategy: **push everything else to the opposite extreme**. There is nothing to memorize except a way of thinking, which is exactly why they feel hard: the test writers have removed the procedural crutch and forced you to reason about feasibility. Get the reasoning habit right and these become some of the most *reliable* points on the section, because the answer is forced once you set up the constraints correctly. A formula can be misremembered; a clean feasibility argument cannot — once you have proved that no legal configuration does better, the answer is locked.
 
-**The core strategy: to maximize X, minimize everything competing with X. To minimize X, maximize everything competing with X.** "Competing" means sharing a fixed budget. If five numbers must sum to a fixed total and you want one of them large, the other four must absorb as little of the total as possible. If a product must stay under a ceiling and you want one factor large, the other factor must shrink. Almost every GMAT max/min problem is a disguised version of "fixed budget, allocate it." Find the budget, find the competitors, and shove the competitors as far the other way as the rules allow. The budget is not always a sum — it can be a fixed product, a fixed count of items, a fixed perimeter, or a fixed total of "upgrades" you can afford. The first job on every problem is to name the budget out loud.
+**The core strategy: to maximize X, minimize everything competing with X. To minimize X, maximize everything competing with X.** "Competing" means sharing a fixed budget. If five numbers must sum to a fixed total and you want one of them large, the other four must absorb as little of the total as possible. If a product must stay under a ceiling and you want one factor large, the other factor must shrink. Almost every GMAT max/min problem is a disguised version of "fixed budget, allocate it." Find the budget, find the competitors, and shove the competitors as far the other way as the rules allow. The budget is not always a sum — it can be a fixed product, a fixed count of items, a fixed amount of time, or a fixed total of "upgrades" you can afford. The first job on every problem is to name the budget out loud.
 
 > **Self-explanation prompt.** Before reading on, say out loud *why* "minimize the competitors" maximizes the target. (Because the competitors and the target draw from one fixed pool — a sum, a ceiling, a count — so every unit you deny a competitor is a unit the target can claim. Max/min is allocation of a fixed resource.)
 
@@ -450,4 +460,4 @@ The named tactic — **start backsolving from the extreme the question asks for*
 - **Rounding the wrong way.** Rounding a fractional corner *outward* and stepping outside the feasible region — always round inward.
 - **Backsolving from the wrong end.** Starting from the middle choice instead of the extreme the question targets, doubling your work.
 
-**Recap.** Max/min has no formula, only a reflex: find the fixed budget, identify what competes with your target, and shove the competitors to the opposite extreme — while honoring ordering, distinctness, and integer rules. Write constraints explicitly, push, then re-check feasibility. For products of ranges, test the four endpoint corners. For "smallest n such that," bracket with powers. For answer-choice problems asking for a maximum or minimum, backsolve starting from the extreme choice and take the first feasible one. The two traps that cost 700+ scorers points are the strict-vs-inclusive boundary and the hidden negative factor — slow down on the inequality symbol and on the sign of every variable, and these become free points.
+**Recap.** Max/min has no formula, only a reflex: find the fixed budget, identify what competes with your target, and shove the competitors to the opposite extreme — while honoring ordering, distinctness, and integer rules. Write constraints explicitly, push, then re-check feasibility. For products of ranges, test the four endpoint corners. For "smallest n such that," bracket with powers. For answer-choice problems asking for a maximum or minimum, backsolve starting from the extreme choice and take the first feasible one. The two traps that cost even strong test-takers points are the strict-vs-inclusive boundary and the hidden negative factor — slow down on the inequality symbol and on the sign of every variable, and these become free points.

@@ -529,24 +529,25 @@ Which of the following is closest to (0.0382 × 815) / 0.0206 ?
 
 ---
 
-## Q20
+## Q36
 **difficulty:** Medium
 **type:** Data Sufficiency
 **topic:** Estimation
 
-A rectangular plot of land has an area of A square meters. Is A greater than 2,000?
+A company bought an integer number of identical licenses at the same price. Did it spend more than $10,000 in total?
 
-(1) The length of the plot is between 38 and 44 meters.
-(2) The width of the plot is between 45 and 52 meters.
+(1) It bought between 195 and 205 licenses, inclusive.
+(2) Each license cost between $49 and $51, inclusive.
 
-- A) Statement (1) ALONE is sufficient, but statement (2) alone is not sufficient.
-- B) Statement (2) ALONE is sufficient, but statement (1) alone is not sufficient.
+- A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
+- B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
 - C) BOTH statements TOGETHER are sufficient, but NEITHER statement ALONE is sufficient.
 - D) EACH statement ALONE is sufficient.
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** E
-**explanation:** Each statement alone fixes only one dimension within a range and says nothing about the other, so neither is sufficient on its own. Combining them, the area can be as small as 38 × 45 = 1,710 (which is not greater than 2,000) or as large as 44 × 52 = 2,288 (which is greater than 2,000). Because the possible area straddles 2,000, the two statements together still do not settle the yes/no question, so the answer is E.
+**explanation:** Even using both statements, 200 licenses at $49 cost $9,800, while 200 at $51 cost $10,200. Both purchases meet both conditions but give opposite answers. Neither statement alone can resolve the question either.
+**common_trap:** An estimate near the cutoff is not a decision. Look for allowed values on both sides.
 **related_reading:** quant-03-estimation
 
 ---
@@ -766,24 +767,25 @@ Which of the following is closest to (0.0594 × 1,980) / 0.0289 ?
 
 ---
 
-## Q33
+## Q37
 **difficulty:** Medium
 **type:** Data Sufficiency
 **topic:** Estimation
 
-A rectangular courtyard has an area of A square meters. Is A greater than 5,000?
+A print shop produced the same positive number of brochures each day of a campaign. Did it produce at least 15,000 brochures in total?
 
-(1) The length of the courtyard is between 60 and 66 meters.
-(2) The width of the courtyard is between 72 and 80 meters.
+(1) The campaign lasted between 28 and 32 days, inclusive.
+(2) The shop produced more than 480 but fewer than 500 brochures each day.
 
-- A) Statement (1) ALONE is sufficient, but statement (2) alone is not sufficient.
-- B) Statement (2) ALONE is sufficient, but statement (1) alone is not sufficient.
+- A) Statement (1) ALONE is sufficient, but statement (2) ALONE is not sufficient.
+- B) Statement (2) ALONE is sufficient, but statement (1) ALONE is not sufficient.
 - C) BOTH statements TOGETHER are sufficient, but NEITHER statement ALONE is sufficient.
 - D) EACH statement ALONE is sufficient.
 - E) Statements (1) and (2) TOGETHER are NOT sufficient.
 
 **answer:** E
-**explanation:** Each statement alone fixes only one dimension within a range and says nothing about the other, so neither is sufficient on its own. Combining them, the area can be as small as 60 × 72 = 4,320 (which is not greater than 5,000) or as large as 66 × 80 = 5,280 (which is greater than 5,000). Because the possible area straddles 5,000, the two statements together still do not settle the yes/no question, so the answer is E.
+**explanation:** Use the same daily output for two possible campaigns. At 490 per day, 30 days give 14,700 brochures and 31 days give 15,190. Both satisfy both statements. The first misses the target and the second meets it, so even the pair is insufficient.
+**common_trap:** When a range straddles a target, two concrete cases are enough to prove insufficiency.
 **related_reading:** quant-03-estimation
 
 ---

@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest"
-import { buildWeeklyCadence, pickNextChapters } from "@/lib/study-plan-engine"
+import {
+  dailyStudyBudgetLabel,
+  normalizeWeeklyHoursTarget,
+  perDayMinutes,
+} from "@/lib/study-hours"
+import { buildWeeklyCadence, computeStudyPlan } from "@/lib/study-plan-engine"
+import { guidedPathFor, pickNextChapters } from "@/lib/guided-path"
+import { adaptiveReadings } from "@/lib/adaptive-plan-engine"
+import { getAllChapters } from "@/lib/content"
 import type {
   StudyPlanOutput,
   WeakArea,
@@ -117,6 +125,32 @@ describe("buildWeeklyCadence — pool composition reacts to inputs", () => {
     expect(days.some((d) => d.type === "chapter")).toBe(false)
   })
 
+  it("low weekly hours put the weak-area chapter FIRST in the rotation", () => {
+    const p = plan({
+      reviewDueCount: 3,
+      weakAreas: [weakArea("Algebra", "algebra")],
+    })
+    // Without hours (or medium hours) review leads; at a low-hours target the
+    // scarce first day goes to the weakest area instead.
+    expect(buildWeeklyCadence(p, [])[0].type).toBe("review")
+    expect(buildWeeklyCadence(p, [], 10)[0].type).toBe("review")
+    const low = buildWeeklyCadence(p, [], 4)
+    expect(low[0].type).toBe("chapter")
+    expect(low[0].href).toBe("/chapters/algebra")
+  })
+
+  it("high weekly hours reserve the last day as a light review/rest day", () => {
+    const high = buildWeeklyCadence(plan(), [], 20)
+    expect(high.length).toBe(7)
+    expect(high[6]).toEqual({
+      type: "review",
+      label: "Light review + rest",
+      href: "/review",
+    })
+    // Medium hours leave the seventh day alone.
+    expect(buildWeeklyCadence(plan(), [], 10)[6].type).toBe("practice")
+  })
+
   it("readings in the queue surface as chapter days with /chapters/<slug> hrefs", () => {
     const days = buildWeeklyCadence(plan(), [
       reading("quant-18-ratios-proportions", "Ratios & Proportions"),
@@ -221,15 +255,30 @@ describe("buildWeeklyCadence — output varies with inputs (not a fixed rotation
     expect(types(heavy)).not.toEqual(types(empty))
   })
 
-  it("review count changes only labels, not the type pattern, for same structure", () => {
+  it("review count below the urgent threshold changes only labels, not the type pattern", () => {
     const a = buildWeeklyCadence(plan({ reviewDueCount: 5 }), [])
-    const b = buildWeeklyCadence(plan({ reviewDueCount: 25 }), [])
+    const b = buildWeeklyCadence(plan({ reviewDueCount: 9 }), [])
     expect(types(a)).toEqual(types(b))
     const la = a.find((d) => d.type === "review")!.label
     const lb = b.find((d) => d.type === "review")!.label
     expect(la).toBe("Review 5 due")
-    expect(lb).toBe("Review 25 due")
+    expect(lb).toBe("Review 9 due")
     expect(la).not.toBe(lb)
+  })
+
+  it("an urgent review backlog (>= 10 due) earns a second weekly review slot", () => {
+    const readings = [reading("r1", "R1"), reading("r2", "R2")]
+    const calm = buildWeeklyCadence(
+      plan({ reviewDueCount: 5, weakAreas: [weakArea("W", "w")] }),
+      readings
+    )
+    const urgent = buildWeeklyCadence(
+      plan({ reviewDueCount: 25, weakAreas: [weakArea("W", "w")] }),
+      readings
+    )
+    const reviewDays = (days: typeof calm) =>
+      days.filter((d) => d.type === "review").length
+    expect(reviewDays(urgent)).toBeGreaterThan(reviewDays(calm))
   })
 
   it("full pool (review + weak chapter + reading + practice) yields review, chapter, and practice days", () => {
@@ -251,55 +300,134 @@ describe("buildWeeklyCadence — output varies with inputs (not a fixed rotation
   })
 })
 
-describe("pickNextChapters — recency-aware recommendation", () => {
-  type Ch = { slug: string; read: boolean; engaged: boolean }
-  const ch = (slug: string, read: boolean, engaged: boolean): Ch => ({ slug, read, engaged })
-  const run = (chapters: Ch[]) =>
-    pickNextChapters(
-      chapters,
-      (c) => c.read,
-      (c) => c.engaged,
-    )
+describe("pickNextChapters — guided reading order", () => {
+  type Ch = { slug: string; read: boolean }
+  const ch = (slug: string, read: boolean): Ch => ({ slug, read })
+  const run = (chapters: Ch[]) => pickNextChapters(chapters, c => c.read)
   const slugs = (cs: Ch[]) => cs.map((c) => c.slug)
 
   it("brand-new student (no engagement) gets chapter 1 as next", () => {
-    const r = run([ch("a", false, false), ch("b", false, false), ch("c", false, false)])
+    const r = run([ch("a", false), ch("b", false), ch("c", false)])
     expect(r.nextUp?.slug).toBe("a")
     expect(slugs(r.upcoming)).toEqual(["a", "b", "c"])
     expect(r.skippedEarlier).toEqual([])
   })
 
-  it("the Mikayel case: an early chapter left 1 section short no longer pins as next", () => {
-    // a = "Welcome" (engaged but not fully read), b/c read, d/e untouched.
+  it("defers an unfinished welcome once the next two lessons are complete", () => {
     const r = run([
-      ch("welcome", false, true),
-      ch("b", true, true),
-      ch("c", true, true),
-      ch("d", false, false),
-      ch("e", false, false),
+      ch("gmat-welcome", false),
+      ch("b", true),
+      ch("c", true),
+      ch("d", false),
+      ch("e", false),
     ])
-    expect(r.nextUp?.slug).toBe("d") // forward from furthest engaged (c), NOT welcome
+    expect(r.nextUp?.slug).toBe("d")
     expect(slugs(r.upcoming)).toEqual(["d", "e"])
-    expect(slugs(r.skippedEarlier)).toEqual(["welcome"]) // not lost, just deprioritized
-    // welcome still appears in the cadence queue — after the forward work.
-    expect(slugs(r.readingQueue)).toEqual(["d", "e", "welcome"])
+    expect(slugs(r.skippedEarlier)).toEqual(["gmat-welcome"])
+    expect(slugs(r.readingQueue)).toEqual(["d", "e", "gmat-welcome"])
   })
 
-  it("continues the furthest chapter when it is itself incomplete", () => {
-    const r = run([ch("a", true, true), ch("b", false, true), ch("c", false, false)])
-    expect(r.nextUp?.slug).toBe("b") // continue b, the furthest engaged + incomplete
+  it("never defers an unfinished lesson just because later ones are done", () => {
+    const r = run([ch("a", true), ch("b", false), ch("c", true), ch("d", true)])
+    expect(r.nextUp?.slug).toBe("b")
+    expect(slugs(r.upcoming)).toEqual(["b"])
   })
 
-  it("falls back to a skipped-earlier chapter when everything forward is done", () => {
-    // skipped a; engaged + read b and c; nothing forward left.
-    const r = run([ch("a", false, false), ch("b", true, true), ch("c", true, true)])
-    expect(r.nextUp?.slug).toBe("a")
-    expect(slugs(r.skippedEarlier)).toEqual(["a"])
+  it("does not show the curriculum as complete if only Welcome is left", () => {
+    const r = run([ch("gmat-welcome", false), ch("b", true), ch("c", true)])
+    expect(r.nextUp?.slug).toBe("gmat-welcome")
+    expect(slugs(r.upcoming)).toEqual(["gmat-welcome"])
+    expect(slugs(r.skippedEarlier)).toEqual(["gmat-welcome"])
   })
 
   it("returns null next when every chapter is read", () => {
-    const r = run([ch("a", true, true), ch("b", true, true)])
+    const r = run([ch("a", true), ch("b", true)])
     expect(r.nextUp).toBeNull()
     expect(r.upcoming).toEqual([])
+  })
+})
+
+describe("guided path after a detour into Reading Comprehension", () => {
+  const chapters = getAllChapters()
+  const rc = chapters[37]
+  const progressThrough = (n: number) => Object.fromEntries(chapters.slice(0, n).map(ch =>
+    [ch.slug, { sectionsRead: Object.fromEntries(ch.sections.filter(s => s.type === "reading").map(s => [s.id, true])) }]))
+  const topic = "Reading Comprehension"
+  const signal = { chapterSlug: rc.slug, section: "Verbal" as const, title: topic,
+    reason: "Missed questions", priority: 90, drivingQuestionIds: [] }
+
+  it("doesn't skip earlier lessons after a pretest, one reading, or an obsolete section", () => {
+    expect(rc.slug).toBe("verbal-13-rc-reading-process")
+    for (const id of ["obsolete", ...rc.sections.map(s => s.id)]) {
+      const progress = { ...progressThrough(3), [rc.slug]: { sectionsRead: { [id]: true }, lastSeenAt: 99 } }
+      const original = structuredClone(progress)
+      const path = guidedPathFor(chapters, progress)
+      expect(path.upcoming).toEqual(chapters.slice(3, 6))
+      expect(path.readingQueue).toContain(rc)
+      expect(path.eligible.has(rc.slug)).toBe(false)
+      expect(progress).toEqual(original)
+    }
+  })
+
+  it("keeps chapter 38 credit and skips it only when the learner reaches it", () => {
+    const finished = progressThrough(38)[rc.slug]
+    const path = guidedPathFor(chapters, { ...progressThrough(3), [rc.slug]: finished })
+    expect(path.nextUp?.slug).toBe(chapters[3].slug)
+    expect(path.read.size).toBe(4)
+    expect(path.readingQueue).not.toContain(rc)
+    expect(path.eligible.has(rc.slug)).toBe(false)
+    expect(guidedPathFor(chapters, progressThrough(37)).nextUp?.slug).toBe(rc.slug)
+    expect(guidedPathFor(chapters, progressThrough(38)).nextUp?.slug).toBe(chapters[38].slug)
+  })
+
+  it("keeps RC weaknesses visible without promoting a future lesson into today's focus", async () => {
+    const db = { from: () => ({ select: () => ({ eq: () => ({
+      limit: () => ({ data: [false, true, false].map((is_correct, id) => ({ id, topic, section: "Verbal", is_correct })) }),
+      in: () => ({ data: [] }),
+    }) }) }) } as unknown as Parameters<typeof computeStudyPlan>[0]
+    for (const n of [3, 37]) {
+      const result = await computeStudyPlan(db, "test", {
+        path: guidedPathFor(chapters, progressThrough(n)), reviewQueue: [], officialExamCount: 1,
+        targetScore: null, examDate: null,
+      })
+      expect(result.weakAreas[0].chapterSlug).toBe(rc.slug)
+      expect(result.todaysFocus[0].href).toBe("/chapters/" + chapters[n].slug)
+    }
+  })
+
+  it("keeps both intake and diagnostic signals from skipping ahead in the detailed plan", () => {
+    for (const signals of [[], [signal]]) {
+      const readings = adaptiveReadings(progressThrough(3), signals, [topic])
+      expect(readings.map(r => r.chapterSlug)).toEqual(chapters.slice(3, 9).map(c => c.slug))
+    }
+    expect(adaptiveReadings(progressThrough(37), [signal])[0]).toEqual(signal)
+  })
+})
+
+describe("perDayMinutes — honest per-STUDY-day budget", () => {
+  it("divides the high band by 6 days (the plan reserves a rest day)", () => {
+    // 18 hrs = 1080 min. Over 7 days that reads 155/day, but the high-band
+    // plan schedules only 6 study days — the honest figure is 180.
+    expect(perDayMinutes(18)).toBe(180)
+    expect(perDayMinutes(40)).toBe(400)
+  })
+
+  it("divides low and medium bands by all 7 days", () => {
+    expect(perDayMinutes(7)).toBe(60) // 420 / 7
+    expect(perDayMinutes(3.5)).toBe(30) // 210 / 7
+  })
+
+  it("never returns less than a 10-minute floor", () => {
+    expect(perDayMinutes(0)).toBe(10)
+  })
+
+  it("formats intensive daily budgets without a wall of minutes", () => {
+    expect(dailyStudyBudgetLabel(40)).toBe("6 hr 40 min per study day")
+  })
+
+  it("preserves valid intensive targets and clamps only outside the range", () => {
+    expect(normalizeWeeklyHoursTarget(30)).toBe(30)
+    expect(normalizeWeeklyHoursTarget(40)).toBe(40)
+    expect(normalizeWeeklyHoursTarget(50)).toBe(40)
   })
 })

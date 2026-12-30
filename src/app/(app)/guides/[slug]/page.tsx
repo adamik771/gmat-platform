@@ -35,10 +35,13 @@ function headingText(children: unknown): string {
 
 export default async function GuideDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>
+  searchParams: Promise<{chapter?:string}>
 }) {
   const { slug } = await params
+  const { chapter } = await searchParams
   const guide = getGuideBySlug(slug)
   if (!guide) notFound()
 
@@ -172,6 +175,7 @@ export default async function GuideDetailPage({
 
   return (
     <GuideReaderShell
+      fromChapter={typeof chapter==="string" && /^[a-z0-9-]+$/.test(chapter) ? chapter : undefined}
       section={guide.section}
       title={guide.title}
       description={guide.description}

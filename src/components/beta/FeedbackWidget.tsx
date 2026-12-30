@@ -17,7 +17,7 @@ import {
 } from "@/lib/beta-feedback"
 
 /**
- * FeedbackWidget — floating bottom-right launcher with a 3-tab modal.
+ * FeedbackWidget — header launcher with a 3-tab panel.
  *
  * Tabs:
  *   1. General   — free-form note + optional 1-5 star rating
@@ -99,29 +99,10 @@ export default function FeedbackWidget() {
     })
   }
 
-  if (!state.open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setState((s) => ({ ...s, open: true }))}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[12px] font-semibold tracking-tight transition-all hover:scale-[1.04]"
-        style={{
-          backgroundColor: "#0D0D0D",
-          color: "#C9A84C",
-          border: "1px solid rgba(201,168,76,0.3)",
-          boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
-        }}
-        aria-label="Send beta feedback"
-      >
-        <MessageSquare className="w-3.5 h-3.5" />
-        Beta feedback
-      </button>
-    )
-  }
-
-  return (
+  const panel = state.open && (
     <div
-      className="fixed bottom-5 right-5 z-40 w-[360px] max-w-[calc(100vw-2.5rem)] rounded-2xl border"
+      className="fixed top-16 right-3 sm:right-5 z-40 w-[360px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg border"
+      onKeyDown={(event) => { if (event.key === "Escape") close() }}
       style={{
         backgroundColor: "#0A0A0A",
         borderColor: "rgba(201,168,76,0.25)",
@@ -134,7 +115,7 @@ export default function FeedbackWidget() {
           className="text-[10px] uppercase tracking-[0.22em] font-semibold"
           style={{ color: "#C9A84C" }}
         >
-          Beta feedback
+          Feedback
         </p>
         <button
           type="button"
@@ -245,6 +226,25 @@ export default function FeedbackWidget() {
         )}
       </div>
     </div>
+  )
+
+  const label = state.open ? "Close feedback" : "Send feedback"
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setState((s) => ({ ...s, open: !s.open }))}
+        onKeyDown={(event) => { if (event.key === "Escape") close() }}
+        className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-[4px] text-xs font-semibold text-[#C9A84C] hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-[#C9A84C] sm:px-2"
+        aria-label={label}
+        title={label}
+        aria-expanded={state.open}
+      >
+        <MessageSquare className="h-4 w-4" aria-hidden />
+        <span className="hidden sm:inline">Feedback</span>
+      </button>
+      {panel}
+    </>
   )
 }
 
